@@ -84,6 +84,9 @@ function pixels(before: Buffer, after: Buffer) {
 test.beforeAll(async () => {
   tokens = await login();
   socket = await connect(tokens);
+  const config = await socket.call<{ title: string }>({ type: "lovelace/config", url_path: "lovelace" })
+    .catch(() => { throw Error("The lab dashboard is not ready. Run tests/lab/persistence.mjs after provisioning."); });
+  expect(config.title).toBe("MHA Lab");
 });
 test.afterAll(() => socket?.close());
 test.beforeEach(async ({ page }) => {
@@ -236,7 +239,7 @@ test("native gauge, chart, header, icons and navigation can be customized and re
   await page.goto("/lovelace/sub");
   await expect(page.locator("ha-icon-button-arrow-prev")).toBeVisible();
   await page.goto(dashboard + "?edit=1");
-  await expect(page.locator("hui-root .edit-mode")).toBeVisible();
+  await expect(page.locator("hui-root .toolbar ha-button.exit-edit-mode")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Sensors" })).toBeVisible();
   await page.goto(dashboard);
   await expect(page.locator("[data-mha-gauge=ring]")).toBeVisible();
