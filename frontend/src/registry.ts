@@ -5,7 +5,7 @@ export type Definition = {
   label: string;
   group: string;
   type: "boolean" | "number" | "length" | "color" | "enum" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor";
-  application?: "dashboards";
+  application?: Application;
   device?: true;
   modes?: true;
   token?: string;
@@ -17,7 +17,8 @@ export type Definition = {
 
 export const definitions: Readonly<Record<string, Definition>> = source as typeof source & Record<string, Definition>;
 export const sections = {
-  apparence: ["Palette", "Formes", "Cartes", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Arrière-plan", "Cadre flottant", "Icônes"],
+  apparence: ["Palette", "Formes", "Cartes", "Arrière-plan"],
+  interface: ["Cadre flottant", "Dialogues", "Pages natives", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Icônes"],
   graphiques: ["Graphiques", "Jauges"],
   portee: [],
   mur: ["Mode mural", "Jour et nuit", "Fond mural", "Écran de veille"],
@@ -88,7 +89,8 @@ export function sanitizeEntries(input: unknown, device: boolean, dashboard: bool
     const def = setting(key);
     if (!def || (def.device && !device) || !entry || typeof entry !== "object") continue;
     const apply = entry.apply;
-    if (apply !== "dashboards" && (apply !== "frontend" || def.application || dashboard)) continue;
+    if (apply !== "dashboards" && apply !== "frontend") continue;
+    if ((def.application && apply !== def.application) || (dashboard && apply !== "dashboards")) continue;
     if (validValue(def, entry.value)) entries[key] = { value: entry.value, apply };
   }
   return entries;

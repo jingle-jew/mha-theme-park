@@ -8,6 +8,25 @@ export function themeTokens(values: Values): string {
       tokens.set(def.token, value);
     }
   }
+  if (typeof values["palette.secondaryBackground"] === "string") {
+    tokens.set("sidebar-background-color", values["palette.secondaryBackground"]);
+  }
+  const primary = values["palette.primary"];
+  if (typeof primary === "string") {
+    const quietFill = (strength: number) => `color-mix(in srgb,${primary} ${strength}%,var(--primary-background-color))`;
+    tokens.set("ha-color-on-primary-quiet", primary);
+    tokens.set("ha-color-on-primary-normal", primary);
+    tokens.set("ha-color-fill-primary-normal-resting", quietFill(14));
+    tokens.set("ha-color-fill-primary-normal-hover", quietFill(22));
+    tokens.set("ha-color-fill-primary-normal-active", quietFill(18));
+    tokens.set("ha-color-border-primary-loud", primary);
+  }
+  if (typeof values["palette.onPrimary"] === "string") {
+    tokens.set("ha-color-on-primary-loud", values["palette.onPrimary"]);
+  }
+  if (typeof values["dialog.blur"] === "string") {
+    tokens.set(definitions["dialog.blur"]!.token!, `blur(${values["dialog.blur"]})`);
+  }
   return tokens.size ? `:root{${[...tokens].map(([token, value]) => `--${token}:${value}!important`).join(";")}}` : "";
 }
 

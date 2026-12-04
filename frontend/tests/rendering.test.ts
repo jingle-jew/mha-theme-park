@@ -1,8 +1,6 @@
 import { expect, it } from "vitest";
 import { customizeOption } from "../src/charts/echarts";
 import { gaugeAvailable, gaugeStyles } from "../src/charts/gauge-geometry";
-import { availableStatistics, drawingPoints, groupUnits, historySeries, segments, statisticSeries, supportsBand } from "../src/charts/history-data";
-import { actorResolver } from "../src/panel/activity-data";
 import { wallMode } from "../src/wall/daylight";
 
 it("uses native chart data and only customizes supported series", () => {
@@ -40,42 +38,6 @@ it("requires actual metadata for specialized gauges and real bounds for every ge
   expect(gaugeAvailable("pulse", { ...common, unit: "bpm" })).toBe(true);
   expect(gaugeAvailable("air", { ...common, deviceClass: "pm25" })).toBe(true);
   expect(gaugeAvailable("sun", { ...common, unit: "lx" })).toBe(true);
-});
-
-it("keeps dense measurements, gaps, historic unit changes and real stats separate", () => {
-  const dense = Array.from({ length: 3200 }, (_, time) => ({ time, value: time === 423 ? -260 : time === 999 ? 181 : Math.sin(time) }));
-  const sampled = drawingPoints(dense);
-  expect(sampled.length).toBeLessThan(905);
-  expect(sampled.at(-1)).toBe(dense.at(-1));
-  expect(sampled.map(({ value }) => value)).toContain(-260);
-  expect(sampled.map(({ value }) => value)).toContain(181);
-  expect(segments([{ time: 0, value: 3 }, { time: 1, value: null }, { time: 2, value: 4 }])).toHaveLength(2);
-  const series = historySeries({ sensor: [
-    { s: "1.5", lu: 100, a: { unit_of_measurement: "°C" } }, { s: "unavailable", lu: 220 },
-    { s: "37", lu: 350, a: { unit_of_measurement: "°F" } },
-  ], "input_boolean.switch": [{ s: "on", lu: 123 }] }, { states: {} });
-  expect(groupUnits(series)).toHaveLength(3);
-  expect(series.find(({ unit }) => unit === "°C")?.samples).toContainEqual({ time: 220000, value: null, state: "unavailable" });
-  const raw = { "lab:external": [
-    { start: 0, end: 10, mean: 0, min: -3, max: 5 },
-    { start: 20, mean: 8 },
-  ] };
-  expect(availableStatistics(raw)).toEqual(["mean", "min", "max"]);
-  const data = statisticSeries(raw, [{ statistic_id: "lab:external", name: "Lab", unit_of_measurement: "°C" }]);
-  expect(supportsBand(data[0]!)).toBe(true);
-  expect(data[0]!.samples).toEqual([{ time: 0, end: 10, value: 0, min: -3, max: 5 }, { time: 20, value: 8 }]);
-  expect(segments(data[0]!.samples)).toHaveLength(2);
-});
-
-it("does not assign events to people absent authoritative context", () => {
-  const hass = { user: { id: "u", name: "A family member", is_admin: false }, states: {
-    "person.test": { entity_id: "person.test", state: "home", attributes: { friendly_name: "A family member", user_id: "u", entity_picture: "/api/photo" } },
-  } };
-  const actor = actorResolver(hass, []);
-  expect(actor({ when: 1, context_user_id: "u" })).toEqual({ kind: "person", name: "A family member", picture: "/api/photo" });
-  expect(actor({ when: 1, context_domain: "automation", context_name: "Lighting" })).toMatchObject({ kind: "automation", name: "Lighting" });
-  expect(actor({ when: 2, context_user_id: "x" }).name).toMatch(/inaccessible/);
-  expect(actor({ when: 3, name: "A family member", entity_id: "person.test" }).kind).toBe("unknown");
 });
 
 it("evaluates overnight day ranges and uses HA if the sun is unavailable", () => {

@@ -25,6 +25,8 @@ export interface Hass {
   connection: Connection;
   callWS<T>(message: Message): Promise<T>;
   panels?: Record<string, HassPanel>;
+  userData?: { default_panel?: string | null };
+  systemData?: { default_panel?: string | null };
   states: Record<string, HassState>;
   themes?: { darkMode?: boolean; theme?: string };
   config?: { version?: string; safe_mode?: boolean; recovery_mode?: boolean; time_zone?: string; components?: string[] };
@@ -43,11 +45,18 @@ export interface Route {
   panel: boolean;
 }
 
+export function isDashboard(panel: HassPanel | undefined): boolean {
+  return panel?.component_name === "lovelace" || panel?.component_name === "home";
+}
+
 export function route(hass: Hass | undefined, pathname = location.pathname): Route {
   const path = pathname.split("/")[1] || "";
-  const isDashboard = hass?.panels && Object.hasOwn(hass.panels, path) &&
-    hass.panels[path]?.component_name === "lovelace";
-  return { path, dashboard: isDashboard ? path : undefined, settings: path === "config", panel: path === "mha-theme-park" };
+  return {
+    path,
+    dashboard: hass?.panels && Object.hasOwn(hass.panels, path) && isDashboard(hass.panels[path]) ? path : undefined,
+    settings: path === "config",
+    panel: path === "mha-theme-park",
+  };
 }
 
 export function navigate(path: string): void {

@@ -1,4 +1,7 @@
 import { makeBackground, type Values } from "../registry";
+import { frameRules } from "./frame";
+import { nativePageRules } from "./native-pages";
+import { acrossShadow } from "./shadow";
 
 type Rule = [selector: string, declarations: string];
 const shadows: Record<string, string> = {
@@ -52,9 +55,6 @@ function controlRules(type: string, selector: string, values: Values, suffix: st
 function dashboardRules(values: Values): Rule[] {
   const tabs = get(values, "tabs.style");
   const header = ".header:where(:not(.edit-mode .header))";
-  const frame = values["frame.enabled"] === true;
-  const frameMargin = get(values, "frame.margin") ?? "12px";
-  const margin = `min(${frameMargin}, 5vw)`;
   const separator = values["header.divider"];
   const background = makeBackground(values["background.kind"], values["background.color"], values["background.end"],
     values["background.image"], values["background.angle"]);
@@ -95,6 +95,13 @@ function dashboardRules(values: Values): Rule[] {
     ["[data-mha-views] nav", "inset-inline-start:0;inset-inline-end:auto"],
     ["[data-mha-menu] :is(a,button)", "display:block;width:100%;box-sizing:border-box;padding:10px;text-align:start;text-decoration:none;font:inherit;color:inherit;background:none;border:none;cursor:pointer"],
     ["[data-mha-menu] :is(a,button):hover", "background:var(--secondary-background-color)"],
+    ["[data-mha-action-menu]", "--wa-border-radius-m:16px;--ha-dropdown-font-size:14px;flex:none"],
+    ["[data-mha-action-menu]::part(menu)", "min-width:12rem;border-radius:16px"],
+    ["[data-mha-action-menu] ha-dropdown-item", "border-radius:10px"],
+    ["[data-mha-action-trigger]", "display:grid;place-items:center;width:44px;height:40px;margin-inline:4px;color:inherit;background:color-mix(in srgb,currentColor 9%,transparent);border:none;border-radius:var(--ha-button-border-radius,14px);cursor:pointer;transition:background-color .15s ease"],
+    ["[data-mha-action-trigger]:is(:hover,[aria-expanded=true])", "background:color-mix(in srgb,currentColor 17%,transparent)"],
+    ["[data-mha-action-trigger]:focus-visible", "outline:2px solid currentColor;outline-offset:2px"],
+    ["[data-mha-action-trigger] ha-svg-icon", "--mdc-icon-size:22px;pointer-events:none"],
     ["hui-view-background", css({
       "--view-background": background,
       "--view-background-opacity": background ? "1" : undefined,
@@ -104,15 +111,6 @@ function dashboardRules(values: Values): Rule[] {
     })],
     ["hui-view-background::after", dim === undefined ? "" :
       `content:"";position:absolute;inset:0;pointer-events:none;background:rgb(0 0 0 / ${dim}%);`],
-    ["hui-view-container:not(.has-tab-bar)", frame ? css({
-      "margin-inline": `max(${margin},var(--safe-area-inset-left,0px)) max(${margin},var(--safe-area-inset-right,0px))`,
-      "margin-block": `${margin} max(${margin},var(--safe-area-inset-bottom,0px))`,
-      "border-radius": get(values, "frame.radius"),
-      outline: values["frame.border"] !== undefined ? `1px solid ${get(values, "frame.border")}` : undefined,
-      "outline-offset": values["frame.border"] !== undefined ? "-1px" : undefined,
-      isolation: "isolate",
-    }) : ""],
-    ["hui-view-container:not(.has-tab-bar) > hui-view-background", frame && values["frame.radius"] !== undefined ? "border-radius:inherit!important" : ""],
   ];
 }
 
@@ -124,8 +122,11 @@ export function styleFlags(values: Values): Record<string, boolean> {
   const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
   return {
     cards: has("cards.", "shape.tiles"),
-    sidebar: has("sidebar."),
-    dashboard: has("header.", "tabs.", "title.", "background.", "frame."),
+    sidebar: has("sidebar.", "shape.buttons"),
+    dashboard: has("header.", "tabs.", "title.", "background."),
+    frame: values["frame.enabled"] === true,
+    dialog: has("dialog."),
+    native: values["native.activity"] === true || values["native.history"] === true,
     controls: has("buttons.", "shape.chips"),
     fields: has("fields.", "shape.fields"),
     icons: has("icons."),
@@ -153,9 +154,16 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         "border-inline-end": width === undefined ? undefined : `${width} solid ${border ?? "var(--divider-color)"}`,
       })],
       [".menu, hr, .divider", css({ "border-color": divider === false ? "transparent" : border })],
+      ["ha-list-item-button, ha-list-item-button::part(base), ha-list-item-button.selected::before",
+        css({ "border-radius": get(values, "shape.buttons") })],
     );
   }
-  if (name === "hui-root" && flags.dashboard) rules.push(...dashboardRules(values));
+  const mainDashboard = name === "hui-root" && !root.host.hasAttribute("embedded") &&
+    !!acrossShadow(root.host, "ha-panel-lovelace,ha-panel-home");
+  if (mainDashboard && flags.dashboard) rules.push(...dashboardRules(values));
+  if (flags.dialog && name === "ha-drawer") {
+    rules.push(["wa-drawer::part(dialog)::backdrop", "backdrop-filter:var(--ha-dialog-scrim-backdrop-filter,none)"]);
+  }
   if (flags.icons && ["ha-sidebar", "ha-config-navigation-list"].includes(name)) rules.push(["[data-mha-original-icon]", "display:none!important"]);
   if (flags.controls) {
     if (root.querySelector("ha-button")) rules.push(...controlRules("buttons.button", "ha-button", values, "::part(base)"));
@@ -186,5 +194,8 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
       css({ "border-radius": get(values, "shape.fields") }),
     ]);
   }
-  return rules.filter(([, declarations]) => declarations).map(([selector, declarations]) => `${selector}{${declarations}}`).join("\n");
+  const targeted = rules.filter(([, declarations]) => declarations).map(([selector, declarations]) => `${selector}{${declarations}}`).join("\n");
+  return targeted +
+    (flags.native ? nativePageRules(root, values) : "") +
+    (flags.frame && (name !== "hui-root" || mainDashboard) ? frameRules(name, values) : "");
 }

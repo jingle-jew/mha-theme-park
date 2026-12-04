@@ -163,14 +163,14 @@ export class Runtime extends EventTarget {
     const theme = `${mode}:${hass?.themes?.theme ?? ""}:${document.documentElement.getAttribute("style") ?? ""}`;
     let values: Values = {};
     if (hass && this.loaded && this.snapshot.enabled && !this.safe && !hass.config?.safe_mode && !hass.config?.recovery_mode) {
-      const docs = this.#preview && activeRoute.dashboard === this.#previewRoute ? replaceDocument(this.documents, this.#preview) : this.documents;
+      const docs = this.#preview && activeRoute.path === this.#previewRoute ? replaceDocument(this.documents, this.#preview) : this.documents;
       values = resolve(docs, activeRoute.dashboard, mode);
     }
-    if (this.#preview && this.#lastRoute?.dashboard === this.#previewRoute && activeRoute.dashboard !== this.#previewRoute) {
+    if (this.#preview && this.#lastRoute?.path === this.#previewRoute && activeRoute.path !== this.#previewRoute) {
       this.#preview = undefined;
       this.#previewRoute = undefined;
     }
-    this.#paintPreviewButton(activeRoute.dashboard);
+    this.#paintPreviewButton(activeRoute.path);
     if (theme === this.#theme && sameValue(values, this.values) && sameValue(activeRoute, this.#lastRoute)) return;
     this.#theme = theme;
     this.#lastRoute = activeRoute;
@@ -184,14 +184,14 @@ export class Runtime extends EventTarget {
     return hass ? { hass, route: route(hass), values: this.values, mode: this.mode } : undefined;
   }
 
-  setPreview(document?: PreferenceDocument, dashboard?: string): void {
+  setPreview(document?: PreferenceDocument, path?: string): void {
     this.#preview = document;
-    this.#previewRoute = dashboard;
+    this.#previewRoute = path;
     this.refresh();
   }
 
-  #paintPreviewButton(dashboard: string | undefined): void {
-    if (!this.#preview || this.safe || !this.snapshot.enabled || !dashboard || dashboard !== this.#previewRoute) {
+  #paintPreviewButton(path: string): void {
+    if (!this.#preview || this.safe || !this.snapshot.enabled || path !== this.#previewRoute) {
       this.#previewButton?.remove();
       this.#previewButton = undefined;
       return;

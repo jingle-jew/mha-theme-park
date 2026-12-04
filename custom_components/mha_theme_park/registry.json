@@ -1,5 +1,6 @@
 {
   "palette.primary": {"label":"Couleur primaire","group":"Palette","type":"color","modes":true,"token":"primary-color"},
+  "palette.onPrimary": {"label":"Texte sur la couleur primaire","group":"Palette","type":"color","modes":true,"token":"text-primary-color"},
   "palette.accent": {"label":"Couleur d’accent","group":"Palette","type":"color","modes":true,"token":"accent-color"},
   "palette.text": {"label":"Texte principal","group":"Palette","type":"color","modes":true,"token":"primary-text-color"},
   "palette.secondaryText": {"label":"Texte secondaire","group":"Palette","type":"color","modes":true,"token":"secondary-text-color"},
@@ -61,6 +62,9 @@
   "frame.margin": {"label":"Marge du cadre","group":"Cadre flottant","type":"length","min":0,"max":64,"application":"dashboards"},
   "frame.radius": {"label":"Rayon du cadre","group":"Cadre flottant","type":"length","min":0,"max":80,"application":"dashboards"},
   "frame.border": {"label":"Bordure du cadre","group":"Cadre flottant","type":"color","application":"dashboards"},
+  "dialog.blur": {"label":"Flou derrière les dialogues","group":"Dialogues","type":"length","min":0,"max":32,"token":"ha-dialog-scrim-backdrop-filter"},
+  "native.activity": {"label":"Mise en forme d’Activité","group":"Pages natives","type":"boolean","application":"frontend"},
+  "native.history": {"label":"Mise en forme d’Historique","group":"Pages natives","type":"boolean","application":"frontend"},
   "icons.sidebar": {"label":"Icônes des destinations latérales","group":"Icônes","type":"icons"},
   "icons.settings": {"label":"Icônes des entrées des paramètres","group":"Icônes","type":"icons"},
   "chart.style": {"label":"Style graphique","group":"Graphiques","type":"enum","choices":["classic","soft","glow","minimal","step","bars","columns","band"]},

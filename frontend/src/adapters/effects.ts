@@ -14,12 +14,13 @@ import { rulesFor, styleFlags } from "./styles";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
+  "ha-dialog", "ha-panel-logbook", "ha-panel-history",
   "ha-chart-base", "ha-gauge", "ha-card", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function needsAdapters(env: Environment | undefined): boolean {
   return !!env && Object.keys(env.values).some((key) =>
-    !key.startsWith("palette.") && !["shape.cards", "shape.buttons", "shape.badges"].includes(key));
+    !key.startsWith("palette.") && !["shape.cards", "shape.badges"].includes(key));
 }
 
 export class Effects {
@@ -104,7 +105,7 @@ export class Effects {
     watch.dirty.clear();
 
     const roots = watch.of("hui-root");
-    const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace") && !element.hasAttribute("embedded"));
+    const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace,ha-panel-home") && !element.hasAttribute("embedded"));
     const wrapper = dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar")?.parentElement?.parentElement ?? undefined;
     if (wrapper !== this.#wrapper) {
       this.#editObserver?.disconnect();
@@ -129,7 +130,10 @@ export class Effects {
     this.#presence("Champs", !!flags.fields, fields.some((tag) => watch.of(tag).size));
     this.#presence("Onglets", Object.keys(env.values).some((key) => key.startsWith("tabs.")), !!dashboard?.shadowRoot?.querySelector(".toolbar ha-tab-group"));
     this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background"));
-    this.#presence("Cadre flottant", env.values["frame.enabled"] === true, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
+    this.#presence("Cadre flottant", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
+    this.#presence("Flou des dialogues", !!flags.dialog, !!watch.of("ha-dialog").size);
+    this.#presence("Activité native", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
+    this.#presence("Historique natif", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
     try { this.#runIcons(env, watch); } catch { this.runtime.report("Icônes", "erreur"); }
     try { this.#runCharts(env, watch); } catch { this.runtime.report("Graphiques", "erreur"); }
     try { this.#runGauges(env, watch); } catch { this.runtime.report("Jauges", "erreur"); }

@@ -2,17 +2,17 @@
 
 MHA Theme Park ajoute un panneau de personnalisation à Home Assistant. Vous gardez vos dashboards, vos cartes et votre thème. Chaque réglage enregistré surcharge une propriété précise et peut être retiré indépendamment.
 
-La bêta privée `0.1.0-beta.1` cible Home Assistant 2026.11.3 et 2026.12.0. Consultez la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md) pour savoir quels composants ont été essayés et quels réglages conservent le rendu natif.
+La bêta privée `0.1.0-beta.2` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
 
 ## Installer la bêta
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.1-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant.
+Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.2-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.
 3. Ouvrez **MHA Theme Park** dans la barre latérale. Actualisez l’onglet si la barre latérale était déjà chargée.
-4. Dans **Portée**, choisissez le profil à modifier. Ouvrez **Apparence** ou **Graphiques**, modifiez un réglage et choisissez **Enregistrer**.
-5. **Essayer sur le dashboard** applique le brouillon dans l’onglet courant. **Terminer l’essai MHA** ramène à l’éditeur. **Annuler** écarte le brouillon. La flèche à côté d’un réglage rétablit sa valeur héritée après l’enregistrement.
+4. Dans **Apparence**, choisissez une palette ou des formes. Les couleurs et rayons individuels se règlent plus bas. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
+5. **Essayer sur le dashboard** applique temporairement le brouillon dans l’onglet courant. **Terminer l’essai MHA** ramène à l’éditeur. **Enregistrer** applique vos choix au profil sélectionné. L’icône de remise à zéro à côté d’un réglage rétablit l’héritage après enregistrement.
 
 Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par HACS et Marketplace. La distribution locale utilise l’archive manuelle. La disponibilité via le catalogue ou **Ajouter depuis un lien** requiert une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
@@ -21,15 +21,17 @@ Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zi
 - **Partagé** s’applique aux utilisateurs ayant accès à la surface. Un administrateur peut le modifier.
 - **Mes préférences** suit votre compte Home Assistant. Vous pouvez sélectionner un dashboard particulier en plus du profil général.
 - **Cet appareil** conserve ses réglages dans ce navigateur et pour ce compte. Le mode mural utilise ce profil.
-- **Application** indique si la surcharge intervient sur les dashboards ou dans tout le frontend. Certains composants existent uniquement dans Lovelace.
+- **Application** indique si la surcharge intervient sur les dashboards ou dans tout Home Assistant. L’icône cible à côté d’un réglage existant permet de modifier son application quand les deux portées sont disponibles.
 
 La résolution s’effectue réglage par réglage, du profil partagé général au profil de cet appareil. Les profils d’un dashboard prennent le dessus dans leur catégorie. Les couleurs peuvent aussi avoir une valeur claire ou sombre. La génération d’une palette est une action manuelle dans l’éditeur.
 
-## Graphiques et données
+## Interface et pages natives
 
-L’intégration personnalise les graphiques et jauges de cartes compatibles. Les commandes natives des cartes restent disponibles. Les sections **Activité** et **Historique** utilisent le journal et l’enregistreur de votre instance. Elles proposent chacune un accès à la vue native.
+Dans **Interface**, réglez le cadre flottant, le flou derrière les dialogues et le regroupement des actions de l’en-tête. Les boutons de la barre latérale suivent le **Rayon des boutons** dans **Apparence → Rayons individuels**.
 
-Dans **Historique**, ajoutez plusieurs entités, choisissez la période puis chargez les données. Les unités sont affichées séparément. **Band** apparaît lorsque l’enregistreur fournit des bornes et des intervalles. **Qui l’a fait** repose sur le contexte enregistré et les profils accessibles à votre compte.
+Sous **Pages natives**, activez la mise en forme d’**Activité** ou d’**Historique** dans un profil général. Ouvrez ensuite la page correspondante depuis la barre de Home Assistant, ou utilisez le bouton d’essai dans l’éditeur. Les filtres, les données et les commandes appartiennent à Home Assistant.
+
+Dans **Graphiques**, choisissez le style des tracés et des jauges compatibles. **Band** s’applique aux séries natives qui contiennent déjà leurs bornes min et max.
 
 ## Mode mural
 

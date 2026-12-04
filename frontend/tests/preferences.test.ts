@@ -62,6 +62,7 @@ describe("differential preferences", () => {
       ...raw,
       "palette.primary": entry("#01020300"), "cards.opacity": entry(0), "wall.enabled": entry(true),
       "header.color": entry("red;display:none"), "shape.cards@dark": entry("8px"), "buttons.hover": entry("transparent", "frontend"),
+      "native.activity": entry(true, "frontend"), "native.history": entry(true),
     }, false, true);
     expect(entries).toEqual({ "palette.primary": entry("#01020300"), "cards.opacity": entry(0) });
     expect(validValue(definitions["title.visible"]!, 0)).toBe(false);
@@ -70,13 +71,33 @@ describe("differential preferences", () => {
     expect(imageUrl("//example.org")).toBe(false);
     expect(imageUrl("https://name:password@example.org/image")).toBe(false);
     expect(imageUrl("/local/approved-image.jpg")).toBe(true);
+    expect(sanitizeEntries({ "native.activity": entry(false, "frontend") }, false, false))
+      .toEqual({ "native.activity": entry(false, "frontend") });
+    expect(themeTokens({ "dialog.blur": "0px" })).toBe(":root{--ha-dialog-scrim-backdrop-filter:blur(0px)!important}");
   });
 
-  it("generates all palette roles only when the generator is called with a valid seed", () => {
+  it("generates contrasting text and independent light and dark palettes from valid seeds", () => {
     expect(generatePalette("transparent", "light")).toBeUndefined();
-    const colors = generatePalette("#328184", "dark")!;
-    expect(Object.keys(colors).sort()).toEqual(Object.keys(definitions).filter((key) => key.startsWith("palette.")).sort());
-    expect(colors["palette.primary"]).toBe("#328184");
-    expect(colors["palette.background"]).not.toBe(generatePalette("#328184", "light")?.["palette.background"]);
+    const roles = Object.keys(definitions).filter((key) => key.startsWith("palette.")).sort();
+    const luminance = (hex: string) => {
+      const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
+        .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+      return .2126 * channels[0]! + .7152 * channels[1]! + .0722 * channels[2]!;
+    };
+    const contrast = (first: unknown, second: unknown) => {
+      const values = [luminance(String(first)), luminance(String(second))];
+      return (Math.max(...values) + .05) / (Math.min(...values) + .05);
+    };
+    for (const seed of ["#000", "#fff", "#328184", "#f00", "#0f0", "#00f", "#ff0", "#ac674f"]) {
+      const dark = generatePalette(seed, "dark")!;
+      const light = generatePalette(seed, "light")!;
+      expect(dark["palette.background"]).not.toBe(light["palette.background"]);
+      for (const palette of [light, dark]) {
+        expect(Object.keys(palette).sort()).toEqual(roles);
+        expect(contrast(palette["palette.primary"], palette["palette.onPrimary"])).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(palette["palette.text"], palette["palette.background"])).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(palette["palette.secondaryText"], palette["palette.secondaryBackground"])).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

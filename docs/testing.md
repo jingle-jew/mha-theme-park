@@ -33,32 +33,35 @@ L’image officielle Playwright `mcr.microsoft.com/playwright:v1.61.0-noble` fou
 
 - Le scénario d’installation retire puis réinstalle l’entrée du banc. Il compare la carte Entités pixel par pixel. Pour la barre du dashboard, il tolère de faibles écarts d’anticrénelage sur au plus 0,05 % des pixels. Il vérifie ensuite la navigation avec les onglets natifs.
 - Les tests de portée combinent un profil partagé, personnel et un dashboard ciblé. Ils changent le thème actif sans recharger la page, vérifient l’héritage puis retirent les surcharges.
-- Les tests de données utilisent Recorder, des états HA et des statistiques importées dans le banc. Les tests unitaires ajoutent des séries denses et des cas limites de validation.
+- Le test des pages natives utilise Recorder et les états des entités du banc. Il contrôle les filtres et graphiques HA, l’essai temporaire et la restauration du style.
 - Le test de redémarrage écrit un profil, redémarre uniquement le conteneur lié à la configuration du banc, puis vérifie le document et sa révision.
 - Les captures et traces de Playwright sont dans `test-results/`. Les tests Python utilisent le Python de l’image Home Assistant.
 - Le job de paquet vérifie le contenu des deux archives et leur intégrité. Hassfest valide le manifeste, les traductions et le Config Flow.
 
-## Résultats du 4 décembre 2026
+## Bêta 2 du 4 décembre 2026
 
-| Home Assistant Core | Chromium 149.0.7827.55 | Firefox 151.0 | WebKit 26.5 |
+Le ZIP manuel est essayé sur Home Assistant Core 2026.11.3 (frontend 20261028.8) et 2026.12.0 (frontend 20261125.4). Le banc utilise Playwright 1.61.0 et ses moteurs Linux Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5. Le scénario tactile utilise Chromium à 390 × 844 px. L’éditeur est vérifié à 320, 768, 1024 et 1440 px, avec une analyse axe. Les essais sur Companion, lecteurs d’écran et tablettes murales physiques restent à effectuer.
+
+| Home Assistant Core | Chromium | Firefox | WebKit |
 | --- | ---: | ---: | ---: |
-| 2026.11.3 | 10 réussis | 9 réussis | 9 réussis |
-| 2026.12.0 | 10 réussis | 9 réussis | 9 réussis |
+| 2026.11.3 | 11 réussis | 10 réussis | 10 réussis |
+| 2026.12.0 | 11 réussis | 10 réussis | 10 réussis |
 
-Les 56 scénarios de bout en bout utilisent le ZIP manuel de la bêta. Le scénario tactile s’exécute uniquement sur Chromium avec un écran émulé de 390 × 844. Les autres scénarios utilisent les versions Linux sans interface de Playwright 1.61.0. L’éditeur est vérifié aux largeurs de 320, 768, 1024 et 1440 px. L’analyse axe couvre le panneau dans l’état vérifié. Companion, les lecteurs d’écran et les appareils muraux physiques restent à essayer.
+Les 62 résultats incluent les passages ciblés du scénario Activité et Historique après l’ajustement des styles des groupes de graphiques.
 
-Les 11 tests TypeScript et les 6 tests Python passent. Les tests Python et le redémarrage complet ont été exécutés sur les deux versions de Core. Hassfest a validé l’intégration. Les deux ZIP contiennent les mêmes 25 fichiers sous les chemins attendus. Les tests d’intégrité et les sommes SHA-256 passent. Un second build dans un répertoire indépendant, après `npm ci`, a produit des archives identiques octet pour octet.
+Les essais de la bêta couvrent les points suivants.
 
-La carte Entités comparée a zéro pixel différent dans les six combinaisons. La barre du dashboard a zéro différence sur Firefox et WebKit. Chromium a montré six pixels d’écart d’anticrénelage sur 57 344, avec un écart maximal de 11 sur un canal de couleur. La navigation native par onglets reste fonctionnelle.
+- Cadre de l’application, géométrie de l’en-tête sur Accueil et Lovelace, et restauration après remise à zéro.
+- Rayon du lien sélectionné de la barre latérale, fond de sélection et valeur explicite de zéro.
+- Ouverture et fermeture au clavier du menu d’en-tête, puis déclenchement de la commande native d’édition.
+- Flou du voile de la fenêtre d’un capteur, y compris la valeur explicite de zéro pendant l’ouverture.
+- Événement issu de Recorder dans Activité, graphique dans Historique et disponibilité de leurs contrôles natifs après la restauration.
+- Jauges sur les cartes HA du banc, édition et navigation Lovelace, premier geste de réveil, réveil par capteur et sortie du mode mural.
 
-Les 11 jauges ont été essayées sur des cartes Home Assistant avec valeurs et métadonnées du banc. Les huit rendus de l’Historique ont été activés sur des réponses de l’enregistreur. Le scénario mural vérifie une première interaction sans action sur l’interrupteur, le réveil par capteur, le retour d’une sous-vue et la sortie. L’essai tactile vérifie aussi que le deuxième appui actionne l’interrupteur et qu’une préférence locale explicite réapparaît après rechargement.
-
-Un essai supplémentaire sur 2026.12.0 et Chromium a vérifié le retrait de l’intégration dans un client connecté, la restauration de son profil après réinstallation, la fin d’une pause murale après rechargement et l’arrêt général répercuté chez un autre compte. La vue Accueil native a également été essayée avec un réglage de palette de portée frontend. Un autre essai Chromium a vérifié la transformation et la restauration du tracé dans les détails d’un capteur, ainsi que le remplacement et la restauration d’une icône dans Paramètres.
+Les 9 tests TypeScript et les 6 tests Python passent. Les tests Python et la vérification de persistance après redémarrage utilisent les deux versions de Core. Hassfest valide l’intégration. Les deux ZIP contiennent les mêmes 22 fichiers sous les chemins d’installation attendus. Les tests d’intégrité et les sommes SHA-256 passent. Un deuxième build dans un répertoire indépendant a produit des archives identiques octet pour octet.
 
 ## Mesures sur le banc
 
-Sur une installation vide, le navigateur télécharge un seul module MHA pour le dashboard observé. Le module d’amorçage mesure 26 668 octets, soit 8 167 octets avec gzip. Il n’ajoute aucune feuille de style. Les modules de l’éditeur et des adaptateurs sont chargés à la demande.
+Sur une installation vide, le navigateur télécharge le module d’amorçage MHA pour le dashboard observé. Ce module mesure environ 27,8 ko, soit 8,5 ko avec gzip. L’éditeur et les adaptateurs se chargent à la demande. La comparaison visuelle contrôle la carte Entités pixel par pixel et tolère de faibles écarts d’anticrénelage sur la barre d’outils.
 
-Avec les effets de carte et de jauge du scénario de mesure, le banc observe un pic de 55 observateurs MHA. Les quatre cycles d’application et retrait reviennent chacun à un seul observateur au repos et zéro feuille de style MHA. La première apparition d’un effet est observée entre 161 et 1 532 ms. Les cycles suivants sont observés entre 38 et 116 ms. Ces délais incluent l’écriture WebSocket, le chargement des modules au premier cycle et l’attente du test jusqu’au rendu visible.
-
-Les mesures concernent le dashboard de test. La consommation à long terme, les grandes installations et les performances sur tablette restent à mesurer.
+Après les cycles d’application et de retrait des effets sur le dashboard du banc, le scénario vérifie le retour au nombre d’observateurs du repos et le retrait des feuilles de style MHA. La consommation à long terme, les grandes installations et les performances sur tablette restent à mesurer.

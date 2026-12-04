@@ -15,6 +15,8 @@ ENTRIES = {
     "cards.opacity": {"value": 0, "apply": "dashboards"},
     "shape.cards": {"value": "0px", "apply": "dashboards"},
     "title.visible": {"value": False, "apply": "dashboards"},
+    "dialog.blur": {"value": "0px", "apply": "frontend"},
+    "native.history": {"value": False, "apply": "frontend"},
 }
 
 
@@ -36,6 +38,8 @@ class ValidationTests(unittest.TestCase):
             ("background.image", "https://u:p@example.org/image"),
             ("background.image", "https://example.org/x.png\"){}"),
             ("wall.enabled", True),
+            ("native.history", True),
+            ("dialog.blur", 12),
             ("icons.sidebar", {"lovelace": "<svg>"}),
             ("chart.colors", {"__proto__": "#fff"}),
         ]:

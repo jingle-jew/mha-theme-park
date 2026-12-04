@@ -28,6 +28,8 @@ export interface Control {
   inherited: string;
   raw?: string;
   dashboard: boolean;
+  description?: string;
+  resettable?: boolean;
   dashboards: [string, string][];
   sensors: [string, string][];
   set(value: Value | undefined, apply?: Application): void;
@@ -72,14 +74,33 @@ function editor(control: Control): TemplateResult {
     if (node.validity.badInput || (parsed !== undefined && !validValue(def, parsed))) control.invalid(node.value);
     else control.set(parsed);
   };
-  if (def.type === "enum" || def.type === "boolean") {
-    const choices: [string, string][] = def.type === "boolean" ? [["true", "Oui"], ["false", "Non"]] :
-      (def.choices ?? []).map((choice) => [choice, def.label === "Source jour et nuit" && choice === "sun" ? "Soleil (sun.sun)" :
+  if (id === "dialog.blur" && def.type === "length") {
+    const inherited = Number.parseFloat(control.inherited.replace(/^blur\(/, ""));
+    const amount = entry ? Number.parseFloat(String(entry.value)) : Number.isFinite(inherited) ? inherited : 0;
+    return html`<div class="range-line">
+      <input id=${id} type="range" min=${def.min!} max=${def.max!} step="any" .value=${live(String(amount))}
+        aria-describedby=${`${id}-description`} aria-valuetext=${`${amount} pixels`}
+        @input=${(event: Event) => {
+          const next = (event.target as HTMLInputElement).valueAsNumber;
+          control.set(`${Number(next.toFixed(2))}px`);
+        }}>
+      <output for=${id}>${amount} px</output>
+    </div>`;
+  }
+  if (def.type === "boolean") {
+    return html`<input class="switch" id=${id} type="checkbox" role="switch"
+      aria-describedby=${control.description ? `${id}-description` : nothing}
+      .checked=${live(entry ? entry.value === true : control.inherited === "Oui")}
+      @change=${(event: Event) => control.set((event.target as HTMLInputElement).checked)}>`;
+  }
+  if (def.type === "enum") {
+    const choices: [string, string][] = (def.choices ?? []).map((choice) => [
+      choice, def.label === "Source jour et nuit" && choice === "sun" ? "Soleil (sun.sun)" :
         def.label === "Style des jauges" && choice === "sun" ? "Sun" : choiceNames[choice] ?? choice]);
     const selected = entry ? String(entry.value) : "";
     return html`<select id=${id} .value=${live(selected)} @change=${(event: Event) => {
       const next = (event.target as HTMLSelectElement).value;
-      control.set(next === "" ? undefined : def.type === "boolean" ? next === "true" : next);
+      control.set(next === "" ? undefined : next);
     }}><option value="" ?selected=${selected === ""}>Hérité</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
   }
   if (def.type === "dashboards") {
@@ -105,7 +126,7 @@ function editor(control: Control): TemplateResult {
     <input id=${id} type=${def.type === "time" ? "time" : def.type === "number" || def.type === "length" ? "number" : "text"}
       .value=${live(value)} @input=${input} min=${def.min ?? nothing} max=${def.max ?? nothing} step="any"
       list=${def.type === "sensor" ? `${id}-sensors` : nothing} spellcheck="false"
-      placeholder=${def.type === "color" ? "Hérité · #rrggbb ou transparent" : def.type === "image" ? "/local/image.jpg ou https://…" : "Hérité"}
+      placeholder=${def.type === "color" ? pickerValue(control.inherited) ?? "#rrggbb" : def.type === "image" ? "/local/image.jpg" : "Hérité"}
       aria-invalid=${control.raw !== undefined ? "true" : "false"}>
     ${suffix ? html`<span class="muted">${suffix}</span>` : nothing}
     ${def.type === "sensor" ? html`<datalist id=${`${id}-sensors`}>${control.sensors.map(([key, label]) =>
@@ -114,21 +135,30 @@ function editor(control: Control): TemplateResult {
 }
 
 export function controlRow(control: Control): TemplateResult {
-  const { id, def, inherited, entry, dashboard } = control;
-  return html`<div class="setting">
+  const { id, def, entry, dashboard, description } = control;
+  return html`<div class="setting ${def.type === "boolean" ? "toggle-row" : ""}">
     <div class="setting-name">
       <label id=${`${id}-label`} for=${id}>${def.label}</label>
-      <small>${inherited ? `Hérité · ${inherited}` : "Hérité de Home Assistant"}</small>
+      ${description ? html`<small id=${`${id}-description`}>${description}</small>` : nothing}
     </div>
     <div class="setting-input">
       ${editor(control)}
       ${control.raw !== undefined ? html`<small class="error" role="status">Valeur invalide.</small>` : nothing}
-      ${entry && !dashboard && !def.application && !def.device ? html`<select class="apply" aria-label=${`Application · ${def.label}`}
-        .value=${live(entry.apply)} @change=${(event: Event) => control.set(entry.value, (event.target as HTMLSelectElement).value as Application)}>
-        <option value="dashboards" ?selected=${entry.apply === "dashboards"}>Dashboards</option><option value="frontend" ?selected=${entry.apply === "frontend"}>Tout Home Assistant</option>
-      </select>` : nothing}
     </div>
-    ${entry || control.raw !== undefined ? html`<button class="reset-one" type="button" aria-label=${`Réinitialiser · ${def.label}`}
-      title="Réinitialiser" @click=${() => control.set(undefined)}>↺</button>` : nothing}
+    <div class="setting-tools">
+      ${entry || control.resettable || control.raw !== undefined ? html`<button class="reset-one icon-button" type="button" aria-label=${`Réinitialiser · ${def.label}`}
+        title="Réinitialiser" @click=${() => control.set(undefined)}>
+        <ha-icon .icon=${"mdi:undo-variant"} aria-hidden="true"></ha-icon>
+      </button>` : nothing}
+      ${entry && !dashboard && !def.application && !def.device ? html`<details class="setting-scope">
+        <summary title=${entry.apply === "frontend" ? "Tout Home Assistant" : "Dashboards"}
+          aria-label=${`Portée · ${def.label}`}><ha-icon .icon=${"mdi:target"} aria-hidden="true"></ha-icon></summary>
+        <select class="apply" aria-label=${`Application · ${def.label}`} .value=${live(entry.apply)}
+          @change=${(event: Event) => control.set(entry.value, (event.target as HTMLSelectElement).value as Application)}>
+          <option value="dashboards" ?selected=${entry.apply === "dashboards"}>Dashboards</option>
+          <option value="frontend" ?selected=${entry.apply === "frontend"}>Tout Home Assistant</option>
+        </select>
+      </details>` : nothing}
+    </div>
   </div>`;
 }

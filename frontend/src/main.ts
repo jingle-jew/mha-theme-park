@@ -41,7 +41,7 @@ function refreshEffects(): void {
   const context = runtime.context();
   if (effects) effects.apply(context);
   else if (!loading && context && Object.keys(context.values).some((key) =>
-    !key.startsWith("palette.") && !["shape.cards", "shape.buttons", "shape.badges"].includes(key))) {
+    !key.startsWith("palette.") && !["shape.cards", "shape.badges"].includes(key))) {
     loading = true;
     void import("./adapters/effects").then(({ Effects }) => {
       effects = new Effects(runtime);

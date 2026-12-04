@@ -103,10 +103,13 @@ def validate_entries(
             raise ValueError("Unknown or inapplicable preference")
         if not isinstance(entry, dict) or set(entry) != {"value", "apply"}:
             raise ValueError("Invalid preference entry")
-        applications = ("dashboards",) if dashboard or definition.get("application") else (
-            "dashboards",
-            "frontend",
-        )
-        if entry["apply"] not in applications or not valid_value(definition, entry["value"]):
+        application = entry["apply"]
+        required = definition.get("application")
+        if (
+            application not in ("dashboards", "frontend")
+            or (required and application != required)
+            or (dashboard and application != "dashboards")
+            or not valid_value(definition, entry["value"])
+        ):
             raise ValueError(f"Invalid value or application for {base}")
     return entries

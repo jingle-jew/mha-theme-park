@@ -46,31 +46,86 @@ function labelOf(button: Element): string {
   return (button as HTMLElement & { label?: string }).label?.trim() || button.textContent?.trim() || "Action";
 }
 
-interface Action {
+interface ActionItem {
   label: string;
+  icon?: string;
   run: () => void;
   disabled: boolean;
 }
 
-function headerActions(container: Element): Action[] {
-  const buttons = [...container.querySelectorAll<HTMLElement>(":scope > ha-icon-button")];
-  const direct = buttons.map((button) => ({
-    label: labelOf(button),
-    disabled: button.hasAttribute("disabled"),
-    run: () => button.click(),
-  }));
-  const nested = [...container.querySelectorAll<HTMLElement>(":scope > ha-dropdown")].flatMap((dropdown) => {
-    const group = dropdown.querySelector('ha-icon-button[slot="trigger"]');
-    return [...dropdown.querySelectorAll<HTMLElement & { value?: string }>(":scope > ha-dropdown-item")]
-      .filter((item) => typeof item.value === "string")
-      .map((item) => ({
-        label: `${group ? labelOf(group) + " · " : ""}${labelOf(item)}`,
-        disabled: item.hasAttribute("disabled"),
-        // The native menu reads the selected item's own data, with action closures installed by HA.
-        run: () => dropdown.dispatchEvent(new CustomEvent("wa-select", { detail: { item }, bubbles: true, composed: true })),
-      }));
+type NativeItem = HTMLElement & { value?: string; disabled?: boolean };
+type NativeIcon = HTMLElement & { path?: string };
+const moreIcon = "M6,10A2,2 0 1,0 6,14A2,2 0 1,0 6,10M12,10A2,2 0 1,0 12,14A2,2 0 1,0 12,10M18,10A2,2 0 1,0 18,14A2,2 0 1,0 18,10";
+
+function actionMenu(container: Element): HTMLElement | undefined {
+  const menu = document.createElement("ha-dropdown");
+  menu.dataset.mhaOwned = "";
+  const actions = new Map<string, () => void>();
+  const icon = (path: string) => {
+    const node = document.createElement("ha-svg-icon") as NativeIcon;
+    node.path = path;
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  };
+  const itemNode = ({ label, icon: path }: { label: string; icon?: string }) => {
+    const node = document.createElement("ha-dropdown-item") as NativeItem;
+    if (path) {
+      const image = icon(path);
+      image.slot = "icon";
+      node.append(image);
+    }
+    node.append(label);
+    return node;
+  };
+  const add = (parent: HTMLElement, item: ActionItem, slot?: string) => {
+    const node = itemNode(item);
+    node.value = String(actions.size);
+    node.toggleAttribute("disabled", item.disabled);
+    if (slot) node.slot = slot;
+    actions.set(node.value, item.run);
+    parent.append(node);
+  };
+
+  for (const source of container.children) {
+    if (source.localName === "ha-icon-button") {
+      const button = source as NativeIcon;
+      add(menu, { label: labelOf(button), icon: button.path, disabled: button.hasAttribute("disabled"), run: () => button.click() });
+    } else if (source.localName === "ha-dropdown") {
+      const trigger = source.querySelector<NativeIcon>('ha-icon-button[slot="trigger"]');
+      const items = [...source.querySelectorAll<NativeItem>(":scope > ha-dropdown-item")].filter((item) => typeof item.value === "string");
+      if (!items.length) continue;
+      const group = trigger && trigger.id !== "dashboardmenu" && items.length > 1
+        ? itemNode({ label: labelOf(trigger), icon: trigger.path }) : undefined;
+      for (const item of items) {
+        add(group ?? menu, {
+          label: labelOf(item),
+          icon: item.querySelector<NativeIcon>("ha-svg-icon")?.path,
+          disabled: item.disabled === true || item.hasAttribute("disabled"),
+          run: () => source.dispatchEvent(new CustomEvent("wa-select", { detail: { item }, bubbles: true, composed: true })),
+        }, group ? "submenu" : undefined);
+      }
+      if (group) menu.append(group);
+    }
+  }
+  if (!actions.size) return;
+  menu.dataset.mhaActionMenu = "";
+  menu.setAttribute("placement", "bottom-end");
+  menu.setAttribute("distance", "8");
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.slot = "trigger";
+  trigger.dataset.mhaActionTrigger = "";
+  trigger.setAttribute("aria-label", "Actions du dashboard");
+  trigger.title = "Actions du dashboard";
+  trigger.append(icon(moreIcon));
+  menu.prepend(trigger);
+  menu.addEventListener("wa-select", (event) => {
+    const value = (event as CustomEvent<{ item?: NativeItem }>).detail?.item?.value;
+    if (value === undefined) return;
+    event.stopPropagation();
+    actions.get(value)?.();
   });
-  return [...direct, ...nested];
+  return menu;
 }
 
 export class DashboardControls {
@@ -89,7 +144,8 @@ export class DashboardControls {
     const title = toolbar.querySelector<HTMLElement>(".main-title");
     const actions = toolbar.querySelector<HTMLElement>(".action-items");
     const isSubview = subview(root);
-    const name = root.panel?.title || hass.panels?.[path]?.title ||
+    const name = path === "home" ? hass.localize?.("panel.home") || "Accueil" :
+      root.panel?.title || hass.panels?.[path]?.title ||
       (path === "lovelace" ? hass.localize?.("panel.lovelace") || "Overview" : undefined);
     const targets = [toolbar, ...tabs, ...(title ? [title] : []), ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
     const key = JSON.stringify([name, isSubview, values["title.visible"], values["tabs.style"], values["tabs.content"],
@@ -179,23 +235,11 @@ export class DashboardControls {
       added.push(details);
     }
     if (values["header.actions"] === true && actions) {
-      const items = headerActions(actions);
-      if (items.length) {
+      const menu = actionMenu(actions);
+      if (menu) {
         original.add(actions);
-        const [details, menu] = popover("Actions");
-        for (const item of items) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.textContent = item.label;
-          button.disabled = item.disabled;
-          button.onclick = () => {
-            details.open = false;
-            item.run();
-          };
-          menu.append(button);
-        }
-        actions.after(details);
-        added.push(details);
+        actions.after(menu);
+        added.push(menu);
       }
     }
     for (const node of original) node.dataset.mhaHide = "";

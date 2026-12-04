@@ -5,9 +5,9 @@
 | Frontend additionnel chargé par l’intégration | Les tableaux de bord restent gérés par Lovelace et les utilisateurs gardent leurs cartes. Le Config Flow contrôle l’installation. |
 | Registre JSON unique et documents clairsemés | Python valide les mêmes valeurs que TypeScript. La réinitialisation retire l’entrée. |
 | Store HA privé, révisions par document et annulation des brouillons | Les documents appartiennent au compte courant ou à un profil partagé administrateur. Un conflit conserve le brouillon et demande de recharger sa base. |
-| Adaptation hybride des graphiques | Les cartes conservent leur ECharts natif et ses outils. Le rendu SVG de la vue Historique affiche les barres horizontales et les bandes quand les données le permettent, avec une table des valeurs. |
+| Adaptation des graphiques sur place | Les cartes et la page Historique conservent leur instance ECharts et leurs outils natifs. Les choix de tracé s’appliquent aux séries compatibles. |
 | Géométries de jauge dans le composant existant | Les seuils, unités, valeurs, actions, états d’erreur et clics restent gérés par HA. |
-| Vues supplémentaires pour Activité et Historique | Le routeur et les panneaux natifs restent disponibles et accessibles par un lien. Les variations des panneaux natifs n’empêchent pas les vues MHA de se charger. |
+| Présentation des pages Activité et Historique de Home Assistant | Une feuille locale adapte la chronologie, les filtres et les groupes de graphiques sur les routes existantes. Le chargement, les données et les actions restent gérés par HA. |
 | Veille modale et compte par navigateur | Une surface de premier plan capte le geste entier de réveil. Les données locales restent par origine et compte. |
 | Interfaces provisoires en français | Le mandat et la documentation de bêta sont francophones. Le code et les noms d’API utilisent l’anglais. |
 | Deux ZIP avec mêmes fichiers d’intégration | L’installation manuelle attend `custom_components/mha_theme_park`. HACS et Marketplace décompressent l’archive de publication directement dans le dossier de l’intégration. |
