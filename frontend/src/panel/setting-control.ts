@@ -74,7 +74,7 @@ function editor(control: Control): TemplateResult {
     if (node.validity.badInput || (parsed !== undefined && !validValue(def, parsed))) control.invalid(node.value);
     else control.set(parsed);
   };
-  if (id === "dialog.blur" && def.type === "length") {
+  if ((id === "dialog.blur" || id === "dialog.surfaceBlur") && def.type === "length") {
     const inherited = Number.parseFloat(control.inherited.replace(/^blur\(/, ""));
     const amount = entry ? Number.parseFloat(String(entry.value)) : Number.isFinite(inherited) ? inherited : 0;
     return html`<div class="range-line">

@@ -404,6 +404,8 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const preferences = {
     "frame.enabled": setting(true), "frame.margin": setting("16px"), "frame.radius": setting("27px"),
     "shape.buttons": setting("19px"), "header.actions": setting(true), "dialog.blur": setting("12px", "frontend"),
+    "dialog.surfaceBlur": setting("8px", "frontend"), "dialog.surfaceColor": setting("#448899", "frontend"),
+    "dialog.surfaceOpacity": setting(50, "frontend"),
   };
   await write(personal, preferences);
   await page.goto(dashboard);
@@ -433,6 +435,8 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const blur = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter);
   await expect(dialog).toBeVisible();
   await expect.poll(blur).toBe("blur(12px)");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(8px)");
+  await expect(dialog).toHaveCSS("background-color", "color(srgb 0.266667 0.533333 0.6 / 0.5)");
   await write(personal, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
   await expect.poll(blur).toBe("blur(0px)");
   await expect(sidebar).toHaveCSS("border-radius", "0px");

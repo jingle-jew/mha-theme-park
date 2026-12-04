@@ -27,6 +27,16 @@ export function themeTokens(values: Values): string {
   if (typeof values["dialog.blur"] === "string") {
     tokens.set(definitions["dialog.blur"]!.token!, `blur(${values["dialog.blur"]})`);
   }
+  if (typeof values["dialog.surfaceBlur"] === "string") {
+    tokens.set("ha-dialog-surface-backdrop-filter", `blur(${values["dialog.surfaceBlur"]})`);
+  }
+  const surfaceColor = values["dialog.surfaceColor"];
+  const surfaceOpacity = values["dialog.surfaceOpacity"];
+  if (typeof surfaceColor === "string" || typeof surfaceOpacity === "number") {
+    const color = typeof surfaceColor === "string" ? surfaceColor : "var(--card-background-color,var(--ha-color-surface-default))";
+    tokens.set("ha-dialog-surface-background", typeof surfaceOpacity === "number"
+      ? `color-mix(in srgb,${color} ${surfaceOpacity}%,transparent)` : color);
+  }
   return tokens.size ? `:root{${[...tokens].map(([token, value]) => `--${token}:${value}!important`).join(";")}}` : "";
 }
 

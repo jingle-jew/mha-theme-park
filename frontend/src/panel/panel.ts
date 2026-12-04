@@ -24,6 +24,8 @@ const tabIcons = {
 const descriptions: Record<string, string> = {
   "frame.enabled": "Détache l’interface Home Assistant du bord de l’écran.",
   "dialog.blur": "Adoucit l’arrière-plan lorsque Home Assistant ouvre une fenêtre.",
+  "dialog.surfaceBlur": "Floute ce qui apparaît à travers la surface de la fenêtre.",
+  "dialog.surfaceOpacity": "Réduisez l’opacité pour voir le flou à travers la surface.",
   "native.activity": "Ajoute des surfaces et aère la chronologie d’origine.",
   "native.history": "Présente les graphiques et leurs filtres dans des panneaux distincts.",
   "header.actions": "Rassemble les commandes du dashboard sous un bouton à trois points.",
@@ -433,13 +435,18 @@ class ThemeParkEditor extends LitElement {
     </details>`;
     const shortcuts = (path: string, name: string) => html`<button class="secondary" ?disabled=${!this.#canPreview(path)}
       @click=${() => this.#startPreview(draft, path)}>${name}${glyph("mdi:arrow-top-right")}</button>`;
-    const primaryInterface = ["frame.enabled", "dialog.blur", "header.actions"] as const;
+    const primaryInterface = ["frame.enabled", "header.actions"] as const;
     const interfaceFields = html`
       <section class="surface" aria-labelledby="structure-title">
         <h3 id="structure-title">Structure</h3>
         ${primaryInterface.map((key) => field(key, definitions[key]!))}
         <details class="subsection"><summary>Dimensions du cadre</summary>${fields("Cadre flottant", "frame.enabled")}
           ${this.#resetGroups(draft, ["Cadre flottant"])}</details>
+      </section>
+      <section class="surface" aria-labelledby="dialog-title">
+        <h3 id="dialog-title">Dialogues</h3>
+        ${fields("Dialogues")}
+        ${this.#resetGroups(draft, ["Dialogues"])}
       </section>
       <section class="surface" aria-labelledby="native-title">
         <h3 id="native-title">Pages natives</h3>
