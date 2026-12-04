@@ -1,8 +1,6 @@
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { makeBackground, type Mode, type Values } from "../registry";
-import type { Hass } from "../ha";
-import { drawGauge, gaugeAvailable, gaugeMotionStyles, gaugeStyles, type GaugeData, type GaugeStyle } from "../charts/gauge-geometry";
 
 function token(values: Values, key: string, inherited: string): string {
   return typeof values[key] === "string" ? String(values[key]) : inherited;
@@ -81,34 +79,4 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
       </div>
     </div>
   </figure>`;
-}
-
-export function gaugePreview(values: Values, hass?: Hass) {
-  const style = values["gauge.style"] as GaugeStyle | undefined;
-  if (!style || !gaugeStyles.includes(style)) return nothing;
-  let example: { data: GaugeData; label: string } | undefined;
-  for (const entity of Object.values(hass?.states ?? {})) {
-    // A preview uses configured bounds when possible. Numeric entity states alone do not supply bounds.
-    const attrs = entity.attributes;
-    if (typeof attrs.min !== "number" || typeof attrs.max !== "number" || entity.state.trim() === "") continue;
-    const data: GaugeData = {
-      min: attrs.min, max: attrs.max, value: Number(entity.state),
-      deviceClass: typeof attrs.device_class === "string" ? attrs.device_class : undefined,
-      unit: typeof attrs.unit_of_measurement === "string" ? attrs.unit_of_measurement : undefined,
-    };
-    if (gaugeAvailable(style, data)) {
-      example = { data, label: String(attrs.friendly_name ?? entity.entity_id) };
-      break;
-    }
-  }
-  if (!example) {
-    // These normalized coordinates are an illustration of geometry, with no entity or measurement.
-    const geometry = drawGauge(style, { min: 0, max: 1, value: .62 }, token(values, "gauge.color", "var(--primary-color)"), false);
-    return html`<div class="gauge-preview">${geometry}<small>Illustration de la forme</small></div>`;
-  }
-  return html`<div class="gauge-preview">
-    <style>${gaugeMotionStyles}</style>
-    ${drawGauge(style, example.data, token(values, "gauge.color", "var(--primary-color)"), values["gauge.animate"] === true)}
-    <strong>${example.data.value} ${example.data.unit}</strong><small>${example.label}</small>
-  </div>`;
 }

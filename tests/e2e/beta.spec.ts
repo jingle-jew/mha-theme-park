@@ -232,27 +232,19 @@ test("editor previews, cancels, saves, reloads and resets with accessible contro
     .map(({ target }) => ({ id: violation.id, target })))).toEqual([]);
 });
 
-test("native gauge, chart, header, icons and navigation can be customized and restored", async ({ page }) => {
+test("header, icons and navigation can be customized and restored", async ({ page }) => {
   await write(personal, {
     "tabs.style": setting("hidden"), "tabs.content": setting("both"), "header.actions": setting(true),
     "header.color": setting("#2e4e58"), "header.divider": setting(false),
     "background.kind": setting("solid"), "background.color": setting("#ddeeee"), "frame.enabled": setting(true), "frame.margin": setting("10px"),
     "icons.sidebar": setting({ lovelace: "mdi:rocket-launch" }),
-    "chart.style": setting("step"), "chart.width": setting(5), "chart.details": setting(true),
-    "gauge.style": setting("ring"),
   });
   await page.goto(dashboard);
   await waitDashboard(page);
-  await expect(page.locator("svg[data-mha-gauge=ring]")).toBeVisible();
   await expect(page.locator("ha-sidebar [data-mha-original-icon]").first()).toBeHidden();
   await expect(page.locator("ha-sidebar ha-icon[data-mha-owned]").first()).toBeVisible();
   await expect(page.locator("hui-root .header")).toHaveCSS("background-color", "rgb(46, 78, 88)");
   await expect(page.locator("home-assistant-main ha-drawer").first()).toHaveCSS("margin-left", "10px");
-  const chart = page.locator("state-history-chart-line ha-chart-base").first();
-  await expect.poll(() => chart.evaluate((element) => {
-    const series = (element as HTMLElement & { chart?: { getOption(): { series?: { step?: string; lineStyle?: { width?: number } }[] } } }).chart?.getOption().series;
-    return series?.some((item) => item.step === "end" && item.lineStyle?.width === 5);
-  })).toBe(true);
   await page.getByText("Vues", { exact: true }).click();
   await page.getByRole("link", { name: "Sensors" }).click();
   await expect(page.getByText("Humidity", { exact: true })).toBeVisible();
@@ -262,11 +254,28 @@ test("native gauge, chart, header, icons and navigation can be customized and re
   await expect(page.locator("hui-root .toolbar ha-button.exit-edit-mode")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Sensors" })).toBeVisible();
   await page.goto(dashboard);
-  await expect(page.locator("[data-mha-gauge=ring]")).toBeVisible();
   await write(personal, {});
-  await expect(page.locator("[data-mha-gauge]")).toHaveCount(0);
   await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
   await expect(page.getByRole("tab", { name: "Sensors" })).toBeVisible();
+});
+
+test("heading cards keep a transparent surface while other cards are customized", async ({ page }) => {
+  const config = await socket.call<{ views: { cards?: unknown[] }[] }>({ type: "lovelace/config", url_path: "lovelace" });
+  const modified = structuredClone(config);
+  modified.views[0]!.cards!.unshift({ type: "heading", heading: "Lab heading" });
+  await socket.call({ type: "lovelace/config/save", url_path: "lovelace", config: modified });
+  try {
+    await write(personal, { "cards.color": setting("#ff0000"), "cards.blur": setting("12px"), "cards.borderWidth": setting("4px") });
+    await page.goto(dashboard);
+    const heading = page.locator("hui-heading-card ha-card").first();
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(heading).toHaveCSS("backdrop-filter", "none");
+    await expect(heading).toHaveCSS("border-top-width", "0px");
+    await expect(page.locator("hui-entities-card ha-card").first()).toHaveCSS("backdrop-filter", "blur(12px)");
+  } finally {
+    await socket.call({ type: "lovelace/config/save", url_path: "lovelace", config });
+  }
 });
 
 test("non-admin isolation, permissions and concurrent edits use the live WebSocket", async ({ page }) => {
@@ -447,26 +456,6 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
 });
 
-test("all gauge geometries use compatible live HA data and release their native layers", async ({ page }) => {
-  const key: DocumentKey = { owner: "personal", dashboard: "lab-alt" };
-  await page.goto("/lab-alt/gauges");
-  await expect(page.getByText("Gauge Temperature", { exact: true })).toBeVisible();
-  const cases = [
-    ["ticks", "Temperature"], ["dial", "Temperature"], ["ring", "Temperature"], ["ruler", "Temperature"], ["liquid", "Temperature"],
-    ["thermo", "Temperature"], ["tank", "Tank"], ["battery", "Battery"], ["pulse", "Pulse"], ["air", "Air"], ["sun", "Light"],
-  ] as const;
-  for (const [variant, fixture] of cases) {
-    await write(key, { "gauge.style": setting(variant) });
-    const card = page.locator("hui-gauge-card").filter({ hasText: `Gauge ${fixture}` });
-    await expect(card.locator(`svg[data-mha-gauge="${variant}"]`)).toBeVisible();
-    await expect(card.locator("ha-gauge svg.text")).toBeVisible();
-    if (variant === "battery") await expect(page.locator("hui-gauge-card").filter({ hasText: "Gauge Air" }).locator("svg.gauge")).toBeVisible();
-  }
-  await write(key, {});
-  await expect(page.locator("[data-mha-gauge]")).toHaveCount(0);
-  await expect(page.locator("hui-gauge-card svg.gauge").first()).toBeVisible();
-});
-
 test("returns to idle observer and stylesheet counts after repeated application", async ({ page }, info) => {
   await page.addInitScript(() => {
     const methods = window.MutationObserver.prototype;
@@ -497,11 +486,10 @@ test("returns to idle observer and stylesheet counts after repeated application"
   const measurements: number[] = [];
   for (let i = 0; i < 4; i++) {
     const start = performance.now();
-    await write(personal, { "cards.opacity": setting(i * 12), "cards.blur": setting("3px"), "gauge.style": setting("ring") });
-    await expect(page.locator("[data-mha-gauge=ring]")).toBeVisible();
-    measurements.push(Math.round(performance.now() - start));
+    await write(personal, { "cards.opacity": setting(i * 12), "cards.blur": setting("3px") });
+      measurements.push(Math.round(performance.now() - start));
     await write(personal, {});
-    await expect(page.locator("[data-mha-gauge=ring]")).toHaveCount(0);
+
     await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
     await expect.poll(async () => (await counts()).active).toBe(idle.active);
   }

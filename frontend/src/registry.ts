@@ -19,7 +19,6 @@ export const definitions: Readonly<Record<string, Definition>> = source as typeo
 export const sections = {
   apparence: ["Palette", "Formes", "Cartes", "Arrière-plan"],
   interface: ["Cadre flottant", "Dialogues", "Pages natives", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Icônes"],
-  graphiques: ["Graphiques", "Jauges"],
   portee: [],
   mur: ["Mode mural", "Jour et nuit", "Fond mural", "Écran de veille"],
 } as const;

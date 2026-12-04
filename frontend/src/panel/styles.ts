@@ -221,8 +221,6 @@ export const panelStyles = css`
   .sample-button[data-button="filled"] { background: var(--sample-primary); color: var(--sample-on-primary); }
   .sample-button[data-button="outline"] { background: transparent; box-shadow: inset 0 0 0 1px var(--sample-border); }
   .sample-badge { border: 1px solid var(--sample-border); border-radius: var(--sample-badge); }
-  .gauge-preview { display: grid; justify-items: center; gap: 4px; }
-  .gauge-preview svg { display: block; width: min(100%,250px); height: auto; }
   .diag { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
   .diag dt { font-weight: 600; }
   .diag dd { margin: 0; overflow-wrap: anywhere; }

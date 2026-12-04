@@ -20,13 +20,6 @@ Les états suivent le niveau de preuve disponible pour chaque ligne. **Testé** 
 | Barre latérale | Surface, séparateurs et rayon des boutons | Implémenté | Forme des boutons et de leur fond sélectionné |
 | Champs | Hérité, natif, Soft, Outline et Filled | Partiellement compatible | Intérieurs compatibles. Les états focus, erreur et désactivé gardent leur style natif |
 | Arrière-plan | Hérité, uni, dégradé, image, atténuation et flou | Implémenté | Atténuation et flou sur la couche de fond |
-| Graphiques | Classic, Soft, Glow, Minimal, Step | Partiellement compatible | Tracés des séries ECharts compatibles. La transformation Step est vérifiée sur une carte HA. |
-| Graphiques | Bars, Columns | Partiellement compatible | Barres horizontales et colonnes sur les axes natifs compatibles |
-| Graphiques | Band | Partiellement compatible | Statistiques natives déjà structurées en bande |
-| Graphiques | Épaisseur, remplissage, dégradé, halo, grille, points finaux, arrondis, temps, animation et couleurs | Partiellement compatible | Paramètres appliqués selon le type de série |
-| Jauges | Ticks, Dial, Ring, Ruler, Liquid | Validé sur Home Assistant réel | Géométries SVG essayées sur les cartes Gauge du banc. |
-| Jauges | Thermo, Tank, Battery, Pulse, Air, Sun | Partiellement compatible | Les six styles ont été essayés sur des cartes du banc avec les métadonnées adaptées. Le repli Battery sur un autre capteur est vérifié. |
-| Jauges | Valeurs, unités, bornes, seuils, actions et indisponibilité | Implémenté | Le texte, les interactions et les messages viennent de la carte HA |
 | Portée | Dashboards, frontend, dashboards sélectionnés | Validé sur Home Assistant réel | Résolution par route et par réglage |
 | Portée | Partagé, dashboard partagé, utilisateur, utilisateur sur dashboard, appareil | Validé sur Home Assistant réel | Les tests de résolution couvrent les cinq couches. Le banc vérifie les écritures partagées, les profils personnels, l’appareil et l’isolation entre comptes. |
 | Cadre flottant | Activation, marges, rayon, bordure et zones sûres | Partiellement compatible | Enveloppe Accueil et Lovelace, largeur de l’en-tête et barre latérale |
@@ -34,7 +27,6 @@ Les états suivent le niveau de preuve disponible pour chaque ligne. **Testé** 
 | Icônes | Remplacement et restauration de la barre latérale et de Paramètres | Partiellement compatible | Remplacement et restauration vérifiés dans la barre latérale et Paramètres. Les destinations compatibles fournissent une icône remplaçable. |
 | Activité | Filtres et chronologie natifs | Validé sur Home Assistant réel | Événements enregistrés et filtre d’entité dans `/logbook`. |
 | Historique | Panneau et graphiques natifs | Validé sur Home Assistant réel | Graphiques et filtres de `/history` avec des données de l’enregistreur. |
-| Détails | Surcharge de la portion graphique d’une entité | Partiellement compatible | Transformation et retour au tracé natif validés sur un capteur numérique. Les autres dialogues dépendent du composant graphique exposé. |
 | Mur | Appareil, dashboards, plein écran visuel, menu, en-tête, pause et sortie | Validé sur Home Assistant réel | Masquage, sortie, pause et reprise après rechargement du client de test. |
 | Mur | Veille, délai, horloge, fond, assombrissement, essai, réveil et Wake Lock | Partiellement compatible | Veille modale, capteur binaire autorisé, Wake Lock soumis au navigateur et à la visibilité |
 | Mur | Retour de sous-vue natif, bouton ou masqué | Validé sur Home Assistant réel | Le bouton suit le retour Lovelace, avec l’accès à la sortie murale. |

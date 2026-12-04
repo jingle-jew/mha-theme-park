@@ -122,6 +122,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
   const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
   return {
     cards: has("cards.", "shape.tiles"),
+    heading: keys.length > 0,
     sidebar: has("sidebar.", "shape.buttons"),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
@@ -143,6 +144,9 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
       "--ha-card-border-width": get(values, "cards.borderWidth"),
     })]);
     if (name === "hui-tile-card") rules.push([":host", css({ "--ha-card-border-radius": get(values, "shape.tiles") })]);
+  }
+  if (name === "hui-heading-card" && flags.heading) {
+    rules.push(["ha-card", "background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;box-shadow:none!important;--ha-card-background:transparent!important;--ha-card-border-width:0px!important;--ha-card-box-shadow:none!important"]);
   }
   if (name === "ha-sidebar" && flags.sidebar) {
     const divider = values["sidebar.dividers"];

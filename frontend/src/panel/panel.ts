@@ -7,17 +7,17 @@ import { definitions, sections, type Application, type Definition, type Mode, ty
 import { runtime } from "../runtime";
 import type { ScreenSaver } from "../wall/saver";
 import { generatePalette, palettes } from "./palette";
-import { appearancePreview, gaugePreview } from "./preview";
+import { appearancePreview } from "./preview";
 import { controlRow, formatted } from "./setting-control";
 import { panelStyles } from "./styles";
 
 const tabNames = {
-  apparence: "Apparence", interface: "Interface", graphiques: "Graphiques", mur: "Mur",
+  apparence: "Apparence", interface: "Interface", mur: "Mur",
   portee: "Portée", diagnostic: "Diagnostics",
 };
 
 const tabIcons = {
-  apparence: "mdi:palette-outline", interface: "mdi:layers-outline", graphiques: "mdi:chart-line",
+  apparence: "mdi:palette-outline", interface: "mdi:layers-outline",
   mur: "mdi:monitor-dashboard", portee: "mdi:target", diagnostic: "mdi:cog-outline",
 };
 
@@ -48,7 +48,7 @@ function glyph(icon: string) {
 
 type Tab = keyof typeof tabNames;
 const ownerNames: Record<Owner, string> = { personal: "Mes préférences", shared: "Partagé", device: "Cet appareil" };
-const configTabs = ["apparence", "interface", "graphiques", "mur"] as const;
+const configTabs = ["apparence", "interface", "mur"] as const;
 type ConfigTab = typeof configTabs[number];
 const drafts = new Map<string, Draft>();
 let lastActor: string | undefined;
@@ -467,7 +467,6 @@ class ThemeParkEditor extends LitElement {
           <section class="surface tuning-stack" aria-label=${tabNames[tab]}>
             ${sections[tab].map((group, index) => html`<details class="tuning" ?open=${index === 0}>
               <summary>${group}</summary>
-              ${group === "Graphiques" ? html`<p class="description">Le style Bande utilise les bornes min/max déjà fournies par Home Assistant.</p>` : nothing}
               ${fields(group)}${this.#resetGroups(draft, [group])}
             </details>`)}
           </section>`}
@@ -478,7 +477,7 @@ class ThemeParkEditor extends LitElement {
           <h3>${tab === "mur" ? "Essayer le mode mural" : "Aperçu"}</h3>
           ${tab === "apparence" || tab === "interface" ? html`<small>Exemple · ${mode === "dark" ? "Sombre" : "Clair"}</small>` : nothing}
         </div>
-        ${tab === "apparence" || tab === "interface" ? appearancePreview(values, mode, runtime.mode) : tab === "graphiques" ? gaugePreview(values, this.hass) : nothing}
+        ${tab === "apparence" || tab === "interface" ? appearancePreview(values, mode, runtime.mode) : nothing}
         <div class="try">
           <label for="preview-dashboard">Dashboard d’essai</label>
           <select id="preview-dashboard" .value=${preferredBoard} ?disabled=${!!profile.dashboard}
@@ -486,8 +485,8 @@ class ThemeParkEditor extends LitElement {
             ${board.map(([id, name]) => html`<option value=${id} ?selected=${id === preferredBoard}>${name}</option>`)}
           </select>
           ${shortcuts(preferredBoard, "Essayer sur le dashboard")}
-          ${(tab === "interface" || tab === "graphiques") && !profile.dashboard ? html`<div class="native-links">
-            ${nativePages.filter(([id]) => (this.hass ?? runtime.hass)?.panels?.[id] && (tab === "interface" || id === "history"))
+          ${tab === "interface" && !profile.dashboard ? html`<div class="native-links">
+            ${nativePages.filter(([id]) => (this.hass ?? runtime.hass)?.panels?.[id])
               .map(([id, name]) => shortcuts(id, `Essayer dans ${name}`))}
           </div>` : nothing}
           ${tab === "mur" ? html`<button class="secondary" @click=${() => void this.#saverPreview(draft)}>Aperçu de la veille</button>

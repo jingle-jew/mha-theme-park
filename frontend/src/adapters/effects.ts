@@ -1,10 +1,6 @@
 import { host } from "../ha";
-import { sameValue } from "../draft";
 import type { Environment, Runtime } from "../runtime";
 import type { PreferenceMap } from "../registry";
-import { type ChartProfile } from "../charts/profile";
-import type { NativeChartEffect } from "../charts/echarts";
-import type { GaugeEffect } from "../charts/gauge";
 import type { WallController } from "../wall/controller";
 import { DashboardControls, inEdit } from "./dashboard";
 import { Icons } from "./icons";
@@ -15,12 +11,11 @@ const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chi
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
   "ha-dialog", "ha-panel-logbook", "ha-panel-history",
-  "ha-chart-base", "ha-gauge", "ha-card", ...controls, ...fields]);
+  "hui-heading-card", "ha-card", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function needsAdapters(env: Environment | undefined): boolean {
-  return !!env && Object.keys(env.values).some((key) =>
-    !key.startsWith("palette.") && !["shape.cards", "shape.badges"].includes(key));
+  return !!env && Object.keys(env.values).length > 0;
 }
 
 export class Effects {
@@ -28,15 +23,9 @@ export class Effects {
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
   #icons = new Icons();
-  #charts = new Map<HTMLElement, NativeChartEffect>();
-  #gauges = new Map<HTMLElement, GaugeEffect>();
-  #chartLibrary?: typeof import("../charts/echarts");
-  #profiles?: typeof import("../charts/profile");
-  #gaugeLibrary?: typeof import("../charts/gauge");
   #wallLibrary?: typeof import("../wall/controller");
   #pending = new Set<string>();
   #unavailable = new Set<string>();
-  #profile?: ChartProfile;
   #wall?: WallController;
   #environment?: Environment;
   #wrapper?: HTMLElement;
@@ -135,8 +124,6 @@ export class Effects {
     this.#presence("Activité native", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
     this.#presence("Historique natif", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
     try { this.#runIcons(env, watch); } catch { this.runtime.report("Icônes", "erreur"); }
-    try { this.#runCharts(env, watch); } catch { this.runtime.report("Graphiques", "erreur"); }
-    try { this.#runGauges(env, watch); } catch { this.runtime.report("Jauges", "erreur"); }
     try { this.#runWall(env, watch, dashboard); } catch { this.runtime.report("Mode mural", "erreur"); }
   }
 
@@ -160,78 +147,6 @@ export class Effects {
     }
     this.#icons.prune(active);
     this.runtime.report("Icônes", !settings && !sidebar ? "inactif" : matches ? "actif" : "cible absente");
-  }
-
-  #runCharts({ values, route }: Environment, watch: ShadowWatch): void {
-    const label = "Graphiques";
-    const requested = Object.keys(values).some((key) => key.startsWith("chart.") && key !== "chart.details");
-    if (requested && !this.#chartLibrary && !this.#pending.has(label) && !this.#unavailable.has(label)) {
-      this.#load(label, Promise.all([import("../charts/echarts"), import("../charts/profile")]), ([lib, profile]) => {
-        this.#chartLibrary = lib;
-        this.#profiles = profile;
-      });
-    }
-    const targets = new Set<HTMLElement>();
-    if (requested && this.#chartLibrary && this.#profiles) {
-      const profile = this.#profiles.chartProfile(values, reduced.matches);
-      if (!sameValue(profile, this.#profile)) this.#profile = profile;
-      for (const node of watch.of("ha-chart-base")) {
-        const detail = acrossShadow(node, "ha-more-info-dialog,ha-more-info-history,more-info-content");
-        if (detail && values["chart.details"] !== true) continue;
-        if (!detail && !route.dashboard && !acrossShadow(node, "ha-panel-history")) continue;
-        if (!acrossShadow(node, "state-history-chart-line,statistics-chart")) continue;
-        targets.add(node);
-        try {
-          let adapter = this.#charts.get(node);
-          if (!adapter) {
-            adapter = new this.#chartLibrary.NativeChartEffect(node, this.#defer);
-            this.#charts.set(node, adapter);
-          }
-          adapter.apply(this.#profile!);
-        } catch {
-          this.#charts.get(node)?.dispose();
-          this.#charts.delete(node);
-        }
-      }
-    }
-    for (const [node, chart] of this.#charts) {
-      if (targets.has(node)) continue;
-      chart.dispose();
-      this.#charts.delete(node);
-    }
-    const statuses = [...this.#charts.values()].map((chart) => chart.status);
-    this.runtime.report(label, !requested ? "inactif" : this.#unavailable.has(label) ? "erreur" :
-      statuses.includes("repli natif") ? "repli natif" : statuses.includes("actif") ? "actif" : "cible absente");
-  }
-
-  #runGauges({ values, hass }: Environment, watch: ShadowWatch): void {
-    const label = "Jauges";
-    const requested = Object.keys(values).some((key) => key.startsWith("gauge."));
-    if (requested && !this.#gaugeLibrary && !this.#pending.has(label) && !this.#unavailable.has(label)) {
-      this.#load(label, import("../charts/gauge"), (lib) => { this.#gaugeLibrary = lib; });
-    }
-    const targets = requested ? watch.of("ha-gauge") : new Set<HTMLElement>();
-    let matches = 0;
-    if (this.#gaugeLibrary) for (const node of targets) {
-      try {
-        let adapter = this.#gauges.get(node);
-        if (!adapter) {
-          adapter = new this.#gaugeLibrary.GaugeEffect(node, this.#defer);
-          this.#gauges.set(node, adapter);
-        }
-        if (adapter.apply(values, hass)) matches++;
-      } catch {
-        this.#gauges.get(node)?.dispose();
-        this.#gauges.delete(node);
-      }
-    }
-    for (const [node, gauge] of this.#gauges) {
-      if (targets.has(node)) continue;
-      gauge.dispose();
-      this.#gauges.delete(node);
-    }
-    this.runtime.report(label, !requested ? "inactif" : this.#unavailable.has(label) ? "erreur" :
-      !targets.size ? "cible absente" : matches < targets.size ? "repli natif" : "actif");
   }
 
   #runWall(env: Environment, watch: ShadowWatch, dashboard?: HTMLElement): void {
@@ -262,10 +177,6 @@ export class Effects {
     this.#cssEnabled = false;
     this.#dashboards.prune();
     this.#icons.prune(new Set());
-    for (const chart of this.#charts.values()) chart.dispose();
-    this.#charts.clear();
-    for (const gauge of this.#gauges.values()) gauge.dispose();
-    this.#gauges.clear();
     this.#wall?.dispose();
     this.#wall = undefined;
     for (const feature of this.runtime.diagnostics.keys()) this.runtime.report(feature, "inactif");

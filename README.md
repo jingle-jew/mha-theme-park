@@ -2,11 +2,11 @@
 
 MHA Theme Park ajoute un panneau de personnalisation à Home Assistant. Vous gardez vos dashboards, vos cartes et votre thème. Chaque réglage enregistré surcharge une propriété précise et peut être retiré indépendamment.
 
-La bêta privée `0.1.0-beta.2` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
+La bêta privée `0.1.0-beta.4` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
 
 ## Installer la bêta
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.2-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
+Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.4-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.
@@ -31,7 +31,7 @@ Dans **Interface**, réglez le cadre flottant, le flou derrière les dialogues e
 
 Sous **Pages natives**, activez la mise en forme d’**Activité** ou d’**Historique** dans un profil général. Ouvrez ensuite la page correspondante depuis la barre de Home Assistant, ou utilisez le bouton d’essai dans l’éditeur. Les filtres, les données et les commandes appartiennent à Home Assistant.
 
-Dans **Graphiques**, choisissez le style des tracés et des jauges compatibles. **Band** s’applique aux séries natives qui contiennent déjà leurs bornes min et max.
+Les graphiques et jauges utilisent leur affichage Home Assistant.
 
 ## Mode mural
 

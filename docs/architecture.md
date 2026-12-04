@@ -24,7 +24,7 @@ Les rôles CSS reconnus utilisent une unique feuille ajoutée à la racine du do
 
 Un module différé découvre les Shadow DOM ouverts et les nouveaux sous-arbres. Il retire les observateurs des composants démontés et les styles devenus inutiles. Les adaptateurs ciblent des composants HA connus, vérifient les propriétés nécessaires et traitent indépendamment styles, commandes du dashboard, icônes, graphiques, jauges et mur. Le menu regroupé utilise le composant natif `ha-dropdown` et déclenche les callbacks des commandes d’origine. Le cadre adapte la géométrie de `home-assistant-main`, `ha-drawer` et `hui-root` sur Accueil et Lovelace. Le flou utilise le jeton du voile des dialogues HA.
 
-La couche graphique transforme les options d’une instance ECharts native lorsqu’une série est compatible. Les marqueurs, intervalles et bornes viennent des données existantes. La restauration reprend les options HA de l’instance. Les jauges remplacent la géométrie du composant `ha-gauge` dans une carte compatible, en laissant au composant HA le texte et à la carte les actions et les messages.
+Les graphiques et jauges utilisent les composants et données de Home Assistant. Les anciens réglages correspondants sont ignorés lors du chargement des préférences.
 
 ## Activité, Historique et Mur
 

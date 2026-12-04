@@ -70,6 +70,7 @@ const dashboard = {
     {
       title: "Overview lab", path: "main", icon: "mdi:flask",
       cards: [
+        { type: "heading", heading: "Lab heading" },
         { type: "entities", title: "Lab controls", entities: ["input_boolean.lab_switch", "input_boolean.lab_wake", "sensor.lab_temperature", "sensor.lab_humidity"] },
         { type: "gauge", name: "Temperature", entity: "sensor.lab_temperature", min: -20, max: 50, needle: true, severity: { green: -20, yellow: 20, red: 33 } },
         { type: "history-graph", title: "Lab readings", entities: ["sensor.lab_temperature", "sensor.lab_humidity", "input_boolean.lab_switch"], hours_to_show: 1 },

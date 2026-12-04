@@ -15,10 +15,6 @@ La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testin
 | Fond d’en-tête identique à la page | Fond uni choisi dans MHA, sinon couleur de surface principale HA | Les images et dégradés restent sur le fond du dashboard |
 | Cadre flottant | Enveloppe de Home Assistant sur Accueil et Lovelace, marge plafonnée à 4 % des dimensions du viewport avec zones sûres | Les dialogues gardent leur placement HA. Les zones sûres d’un appareil physique restent à essayer |
 | Flou des dialogues | Voile d’un `ha-dialog`, d’une feuille adaptative ou d’un tiroir modal compatible avec `backdrop-filter` | Les fenêtres qui utilisent leur propre voile gardent le rendu exposé par leur composant |
-| Graphiques ECharts | `ha-chart-base` expose son instance et des séries compatibles | Séries catégorielles, empilées, cartes tierces et graphiques spécialisés peuvent garder leur tracé. Les barres horizontales requièrent un graphique natif avec axe vertical catégoriel |
-| Band | Paire de séries min/max déjà structurée en bande par HA | Le rendu linéaire reste visible lorsqu’une borne manque |
-| Jauges | Carte `hui-gauge-card` et jauge `ha-gauge` avec valeur finie, bornes cohérentes et métadonnées adaptées | Message d’indisponibilité ou jauge native. Une unité seule ne suffit pas pour certains styles comme Battery et Air |
-| Détails | Fenêtre HA avec graphique historique ECharts et option explicite activée | Le reste de la fenêtre et les graphiques de composants non reconnus gardent leur rendu |
 | Activité | Panneau natif `/logbook` et chronologie HA. Les événements, leurs attributions et les filtres suivent le journal du compte | La vue native reste utilisable si un détail visuel change dans une autre version de Home Assistant |
 | Historique | Panneau natif `/history` et enregistreur actif. Les groupes de graphiques conservent les unités et outils fournis par HA | Les graphiques gardent leur rendu natif si leur type est incompatible |
 | Mur | Route Accueil ou Lovelace choisie par appareil et hors édition | Le panneau MHA demeure accessible. Une pause ou la sortie désactive les règles locales |
