@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MHA Theme Park",
+        "description": "Ajoute un panneau pour personnaliser l’interface Home Assistant."
+      }
+    },
+    "abort": {
+      "already_configured": "MHA Theme Park est déjà installé."
+    }
+  }
+}

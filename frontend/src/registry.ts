@@ -1,0 +1,109 @@
+import source from "../../custom_components/mha_theme_park/registry.json";
+
+export type Application = "dashboards" | "frontend";
+export type Definition = {
+  label: string;
+  group: string;
+  type: "boolean" | "number" | "length" | "color" | "enum" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor";
+  application?: "dashboards";
+  device?: true;
+  modes?: true;
+  token?: string;
+  min?: number;
+  max?: number;
+  choices?: readonly string[];
+  suffix?: string;
+};
+
+export const definitions: Readonly<Record<string, Definition>> = source as typeof source & Record<string, Definition>;
+export const sections = {
+  apparence: ["Palette", "Formes", "Cartes", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Arrière-plan", "Cadre flottant", "Icônes"],
+  graphiques: ["Graphiques", "Jauges"],
+  portee: [],
+  mur: ["Mode mural", "Jour et nuit", "Fond mural", "Écran de veille"],
+} as const;
+
+export type PreferenceMap = Record<string, string>;
+export type Value = string | number | boolean | string[] | PreferenceMap;
+export interface Entry { value: Value; apply: Application }
+export type Entries = Record<string, Entry>;
+export type Values = Record<string, Value>;
+export type Mode = "light" | "dark";
+
+export const dashboardPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/;
+const colorPattern = /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|transparent)$/i;
+const iconPattern = /^mdi:[a-z0-9][a-z0-9-]{0,79}$/;
+const mapPattern = /^[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}$/;
+const lengthPattern = /^(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)$/;
+const imageBadCharacters = /[^!-~]|["'\\()<>]/;
+
+export function setting(key: string): Definition | undefined {
+  const [base, mode, extra] = key.split("@");
+  const definition = base && Object.hasOwn(definitions, base) ? definitions[base] : undefined;
+  if (!definition || extra !== undefined || (mode !== undefined && (!definition.modes || !["light", "dark"].includes(mode)))) return;
+  return definition;
+}
+
+export function imageUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.length > 1500 || imageBadCharacters.test(value) || value.startsWith("//")) return false;
+  if (value.startsWith("/")) return true;
+  if (!value.startsWith("https://")) return false;
+  try {
+    const url = new URL(value);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export function validValue(def: Definition, value: unknown): value is Value {
+  switch (def.type) {
+    case "boolean": return typeof value === "boolean";
+    case "length":
+    case "number": {
+      const number = def.type === "length" && typeof value === "string" && lengthPattern.test(value) ? parseFloat(value) : value;
+      return (def.type !== "length" || typeof value === "string") && typeof number === "number" &&
+        Number.isFinite(number) && number >= def.min! && number <= def.max!;
+    }
+    case "color": return typeof value === "string" && colorPattern.test(value) && !value.includes("\n") && (value.startsWith("#") || value === "transparent");
+    case "enum": return typeof value === "string" && !!def.choices?.includes(value);
+    case "image": return imageUrl(value);
+    case "time": return typeof value === "string" && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value) && value.length === 5;
+    case "sensor": return typeof value === "string" && /^binary_sensor\.[a-z0-9_]{1,100}$/.test(value) && !value.includes("\n");
+    case "dashboards": return Array.isArray(value) && value.length <= 100 && new Set(value).size === value.length &&
+      value.every((item) => typeof item === "string" && dashboardPattern.test(item) && !item.includes("\n"));
+    case "icons":
+    case "colors":
+      return !!value && typeof value === "object" && !Array.isArray(value) &&
+        Object.entries(value).length <= 50 && Object.entries(value).every(([key, item]) =>
+          mapPattern.test(key) && !key.includes("\n") && !["constructor", "prototype"].includes(key) &&
+          (def.type === "icons" ? typeof item === "string" && iconPattern.test(item) && !item.includes("\n") : validValue({ ...def, type: "color" }, item)));
+  }
+}
+
+export function sanitizeEntries(input: unknown, device: boolean, dashboard: boolean): Entries {
+  const entries: Entries = {};
+  if (!input || typeof input !== "object" || Array.isArray(input)) return entries;
+  for (const [key, entry] of Object.entries(input)) {
+    const def = setting(key);
+    if (!def || (def.device && !device) || !entry || typeof entry !== "object") continue;
+    const apply = entry.apply;
+    if (apply !== "dashboards" && (apply !== "frontend" || def.application || dashboard)) continue;
+    if (validValue(def, entry.value)) entries[key] = { value: entry.value, apply };
+  }
+  return entries;
+}
+
+export function svgOrCssImage(value: unknown): string | undefined {
+  return imageUrl(value) ? `url("${value}")` : undefined;
+}
+
+export function makeBackground(kind: Value | undefined, color: Value | undefined, end: Value | undefined, image: Value | undefined, angle: Value = 135): string | undefined {
+  switch (kind) {
+    case "solid": return typeof color === "string" ? color : undefined;
+    case "gradient":
+      return typeof color === "string" && typeof end === "string" ? `linear-gradient(${angle}deg, ${color}, ${end})` : undefined;
+    case "image": return svgOrCssImage(image);
+    default: return undefined;
+  }
+}

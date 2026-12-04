@@ -1,0 +1,52 @@
+import { runtime } from "./runtime";
+import type { Hass } from "./ha";
+
+class PanelLoader extends HTMLElement {
+  #hass?: Hass;
+  #panel?: HTMLElement & { hass?: Hass; narrow?: boolean };
+  #narrow = false;
+
+  set hass(hass: Hass) {
+    this.#hass = hass;
+    if (this.#panel) this.#panel.hass = hass;
+    runtime.bind(hass);
+  }
+
+  set narrow(narrow: boolean) {
+    this.#narrow = narrow;
+    if (this.#panel) this.#panel.narrow = narrow;
+  }
+
+  async connectedCallback(): Promise<void> {
+    if (this.#panel) return;
+    try {
+      await import("./panel/panel");
+      if (!this.isConnected || this.#panel) return;
+      this.#panel = document.createElement("mha-theme-park-editor");
+      this.#panel.hass = this.#hass;
+      this.#panel.narrow = this.#narrow;
+      this.replaceChildren(this.#panel);
+    } catch {
+      this.textContent = "Le panneau MHA Theme Park n’a pas pu se charger. Ajoutez ?mha_safe=1 à l’adresse pour reprendre la main.";
+    }
+  }
+}
+
+customElements.define("mha-theme-park-panel", PanelLoader);
+
+
+let effects: import("./adapters/effects").Effects | undefined;
+let loading = false;
+function refreshEffects(): void {
+  const context = runtime.context();
+  if (effects) effects.apply(context);
+  else if (!loading && context && Object.keys(context.values).some((key) =>
+    !key.startsWith("palette.") && !["shape.cards", "shape.buttons", "shape.badges"].includes(key))) {
+    loading = true;
+    void import("./adapters/effects").then(({ Effects }) => {
+      effects = new Effects(runtime);
+      effects.apply(runtime.context());
+    }).catch(() => runtime.report("Adaptateurs", "erreur")).finally(() => { loading = false; });
+  }
+}
+runtime.addEventListener("effects", refreshEffects);

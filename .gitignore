@@ -1,0 +1,9 @@
+node_modules/
+.lab/
+dist/
+playwright-report/
+test-results/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc

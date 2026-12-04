@@ -1,0 +1,190 @@
+import { makeBackground, type Values } from "../registry";
+
+type Rule = [selector: string, declarations: string];
+const shadows: Record<string, string> = {
+  none: "none",
+  soft: "0 2px 8px color-mix(in srgb, black 17%, transparent)",
+  lifted: "0 8px 24px color-mix(in srgb, black 24%, transparent)",
+};
+
+function get(values: Values, key: string): string | undefined {
+  const value = values[key];
+  return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+}
+
+function css(properties: Record<string, string | undefined>): string {
+  return Object.entries(properties).filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `${name}:${value}!important;`).join("");
+}
+
+function surface(values: Values, prefix: string, native: string, paint?: string): Record<string, string | undefined> {
+  const color = get(values, `${prefix}.color`) ?? paint;
+  const opacity = get(values, `${prefix}.opacity`);
+  const blur = get(values, `${prefix}.blur`);
+  const shadow = get(values, `${prefix}.shadow`);
+  return {
+    "background-color": opacity === undefined ? color : `color-mix(in srgb,${color ?? native} ${opacity}%,transparent)`,
+    "backdrop-filter": blur === undefined ? undefined : `blur(${blur})`,
+    "box-shadow": shadow === undefined ? undefined : shadows[shadow],
+  };
+}
+
+const soft = "color-mix(in srgb,var(--primary-color) 12%,transparent)";
+const controlPresets: Record<string, string> = {
+  soft: css({ "background-color": soft }),
+  outline: css({ "background-color": "transparent", "box-shadow": "inset 0 0 0 1px var(--divider-color)" }),
+  filled: css({ "background-color": "var(--primary-color)", color: "var(--text-primary-color,var(--primary-background-color))" }),
+};
+
+function controlRules(type: string, selector: string, values: Values, suffix: string): Rule[] {
+  const enabled = `${selector}:not([disabled]):not([aria-disabled="true"])`;
+  const neutral = get(values, "buttons.inactive");
+  const active = get(values, "buttons.active");
+  const hover = get(values, "buttons.hover");
+  return [
+    [`${enabled}${suffix}`, controlPresets[get(values, type) ?? ""] ?? ""],
+    [`${enabled}:not([active]):not([aria-pressed="true"]):not([selected])${suffix}`, css({ "background-color": neutral })],
+    [`${enabled}:is([active],[aria-pressed="true"],[selected])${suffix}`, css({ "background-color": active })],
+    [`${enabled}:hover${suffix}`, css({ "background-color": hover })],
+  ];
+}
+
+function dashboardRules(values: Values): Rule[] {
+  const tabs = get(values, "tabs.style");
+  const header = ".header:where(:not(.edit-mode .header))";
+  const frame = values["frame.enabled"] === true;
+  const frameMargin = get(values, "frame.margin") ?? "12px";
+  const margin = `min(${frameMargin}, 5vw)`;
+  const separator = values["header.divider"];
+  const background = makeBackground(values["background.kind"], values["background.color"], values["background.end"],
+    values["background.image"], values["background.angle"]);
+  const blur = get(values, "background.blur");
+  const dim = get(values, "background.dim");
+  const headerPaint = values["header.sameAsPage"] === true
+    ? (values["background.kind"] === "solid" ? get(values, "background.color") : undefined) ?? "var(--primary-background-color)"
+    : undefined;
+  const headerSurface = surface(values, "header", "var(--app-header-background-color)", headerPaint);
+  if (headerPaint && values["header.opacity"] === undefined) headerSurface["background-color"] = headerPaint;
+  if (headerPaint && values["header.opacity"] !== undefined) headerSurface["background-color"] =
+    `color-mix(in srgb,${headerPaint} ${values["header.opacity"]}%,transparent)`;
+  const tabsSelector = ".toolbar ha-tab-group";
+  const tab = ".toolbar ha-tab-group-tab";
+  return [
+    [header, css(headerSurface)],
+    [".toolbar:where(:not(.edit-mode .toolbar))", css({
+      "border-bottom": separator === false ? "none" :
+        separator === true || values["header.border"] !== undefined ? `1px solid ${get(values, "header.border") ?? "var(--divider-color)"}` : undefined,
+    })],
+    [tabsSelector, css({
+      "--ha-tab-indicator-color": tabs === "pills" || tabs === "underline" ? "transparent" : undefined,
+    })],
+    ["ha-tab-group[data-mha-tab-list]", tabs === "hidden" ? "display:none!important" : ""],
+    [`${tab}[aria-selected="true"]::part(base)`, css({
+      "box-shadow": tabs === "underline" ? "inset 0 -3px currentColor" : undefined,
+      "background-color": tabs === "pills" ? "color-mix(in srgb,currentColor 20%,transparent)" : undefined,
+    })],
+    [`${tab}::part(base)`, css({ "border-radius": tabs === "pills" ? "999px" : undefined })],
+    ["ha-tab-group-tab[data-mha-tab]::part(base)", "font-size:0!important"],
+    ["ha-tab-group-tab[data-mha-tab] > ha-icon:not([data-mha-owned])", "display:none!important"],
+    ["[data-mha-tab-text]", "font-size:var(--ha-font-size-m,14px);white-space:nowrap"],
+    ["[data-mha-dashboard-title]", "font-size:var(--ha-font-size-l,16px);font-weight:600;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"],
+    ["[data-mha-hide]", "display:none!important"],
+    ["[data-mha-menu]", "position:relative;color:inherit;flex:none"],
+    ["[data-mha-menu] summary", "cursor:pointer;padding:8px;white-space:nowrap"],
+    ["[data-mha-menu] nav", "position:absolute;inset-block-start:100%;inset-inline-end:0;z-index:10;min-width:13rem;max-width:85vw;padding:4px;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;color:var(--primary-text-color);box-shadow:0 6px 18px #0003"],
+    ["[data-mha-views] nav", "inset-inline-start:0;inset-inline-end:auto"],
+    ["[data-mha-menu] :is(a,button)", "display:block;width:100%;box-sizing:border-box;padding:10px;text-align:start;text-decoration:none;font:inherit;color:inherit;background:none;border:none;cursor:pointer"],
+    ["[data-mha-menu] :is(a,button):hover", "background:var(--secondary-background-color)"],
+    ["hui-view-background", css({
+      "--view-background": background,
+      "--view-background-opacity": background ? "1" : undefined,
+      "background-size": background ? "cover" : undefined,
+      "background-position": background ? "center" : undefined,
+      filter: blur === undefined ? undefined : `blur(${blur})`,
+    })],
+    ["hui-view-background::after", dim === undefined ? "" :
+      `content:"";position:absolute;inset:0;pointer-events:none;background:rgb(0 0 0 / ${dim}%);`],
+    ["hui-view-container:not(.has-tab-bar)", frame ? css({
+      "margin-inline": `max(${margin},var(--safe-area-inset-left,0px)) max(${margin},var(--safe-area-inset-right,0px))`,
+      "margin-block": `${margin} max(${margin},var(--safe-area-inset-bottom,0px))`,
+      "border-radius": get(values, "frame.radius"),
+      outline: values["frame.border"] !== undefined ? `1px solid ${get(values, "frame.border")}` : undefined,
+      "outline-offset": values["frame.border"] !== undefined ? "-1px" : undefined,
+      isolation: "isolate",
+    }) : ""],
+    ["hui-view-container:not(.has-tab-bar) > hui-view-background", frame && values["frame.radius"] !== undefined ? "border-radius:inherit!important" : ""],
+  ];
+}
+
+const cardSelectors = "ha-card";
+const cardsNative = "var(--ha-card-background,var(--card-background-color,var(--primary-background-color)))";
+
+export function styleFlags(values: Values): Record<string, boolean> {
+  const keys = Object.keys(values);
+  const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
+  return {
+    cards: has("cards.", "shape.tiles"),
+    sidebar: has("sidebar."),
+    dashboard: has("header.", "tabs.", "title.", "background.", "frame."),
+    controls: has("buttons.", "shape.chips"),
+    fields: has("fields.", "shape.fields"),
+    icons: has("icons."),
+  };
+}
+
+export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string, boolean>): string {
+  const name = root.host.localName;
+  const rules: Rule[] = [];
+  if (flags.cards && root.querySelector(cardSelectors)) {
+    rules.push([cardSelectors, css({
+      ...surface(values, "cards", cardsNative),
+      "--ha-card-border-color": get(values, "cards.border"),
+      "--ha-card-border-width": get(values, "cards.borderWidth"),
+    })]);
+    if (name === "hui-tile-card") rules.push([":host", css({ "--ha-card-border-radius": get(values, "shape.tiles") })]);
+  }
+  if (name === "ha-sidebar" && flags.sidebar) {
+    const divider = values["sidebar.dividers"];
+    const border = get(values, "sidebar.border");
+    const width = divider === false ? "0" : divider === true || border ? "1px" : undefined;
+    rules.push(
+      [":host", css({
+        ...surface(values, "sidebar", "var(--sidebar-background-color)"),
+        "border-inline-end": width === undefined ? undefined : `${width} solid ${border ?? "var(--divider-color)"}`,
+      })],
+      [".menu, hr, .divider", css({ "border-color": divider === false ? "transparent" : border })],
+    );
+  }
+  if (name === "hui-root" && flags.dashboard) rules.push(...dashboardRules(values));
+  if (flags.icons && ["ha-sidebar", "ha-config-navigation-list"].includes(name)) rules.push(["[data-mha-original-icon]", "display:none!important"]);
+  if (flags.controls) {
+    if (root.querySelector("ha-button")) rules.push(...controlRules("buttons.button", "ha-button", values, "::part(base)"));
+    const chips = ":is(ha-assist-chip,ha-filter-chip,ha-input-chip,ha-chip)";
+    if (root.querySelector(chips)) {
+      rules.push([chips, css({ "--ha-button-border-radius": get(values, "shape.chips") })]);
+      rules.push(...controlRules("buttons.chip", chips, values, "::part(base)"));
+    }
+    if (name === "ha-badge") {
+      const style = get(values, "buttons.badge");
+      rules.push([":host(:not([disabled])) .badge:not(:focus-visible)", controlPresets[style ?? ""] ?? ""]);
+      rules.push([":host(:not([active]):not([selected]):not([aria-pressed=true])) .badge", css({ "background-color": get(values, "buttons.inactive") })]);
+      rules.push([":host(:is([active],[selected],[aria-pressed=true])) .badge", css({ "background-color": get(values, "buttons.active") })]);
+      rules.push([":host(:not([disabled])) .badge:hover", css({ "background-color": get(values, "buttons.hover") })]);
+    }
+  }
+  if (flags.fields && ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"].includes(name)) {
+    const field = get(values, "fields.style");
+    rules.push([
+      ":host(:not(:focus-within)) :is(.input,wa-textarea,wa-select):not([disabled]):not(.invalid):not([aria-invalid=true])::part(base)",
+      controlPresets[field ?? ""] ? css({
+        "background-color": field === "outline" ? "transparent" : field === "filled" ?
+          "color-mix(in srgb,var(--primary-color) 19%,var(--ha-color-form-background))" : soft,
+        "box-shadow": field === "outline" ? "inset 0 0 0 1px var(--divider-color)" : undefined,
+      }) : "",
+    ], [
+      ":is(.input,wa-textarea,wa-select)::part(base)",
+      css({ "border-radius": get(values, "shape.fields") }),
+    ]);
+  }
+  return rules.filter(([, declarations]) => declarations).map(([selector, declarations]) => `${selector}{${declarations}}`).join("\n");
+}

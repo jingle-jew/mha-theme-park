@@ -1,0 +1,112 @@
+"""Validation shared with the browser through the bundled registry."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from math import isfinite
+import re
+from typing import Any
+from urllib.parse import urlsplit
+
+DASHBOARD = re.compile(r"[a-z0-9][a-z0-9_-]{0,99}\Z")
+COLOR = re.compile(r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{1}|[0-9a-fA-F]{3}|[0-9a-fA-F]{5})?|transparent)\Z")
+ICON = re.compile(r"mdi:[a-z0-9][a-z0-9-]{0,79}\Z")
+MAP_KEY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}\Z")
+SENSOR = re.compile(r"binary_sensor\.[a-z0-9_]{1,100}\Z")
+TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z")
+LENGTH = re.compile(r"(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)\Z")
+IMAGE_BAD_CHARS = re.compile(r"[\x00-\x20\x7f\"'\\()<>\x80-\uffff]")
+
+
+def valid_dashboard(value: str) -> bool:
+    """Allow web routes that Home Assistant uses for dashboard panels."""
+    return isinstance(value, str) and DASHBOARD.fullmatch(value) is not None
+
+
+def _match(pattern: re.Pattern, value: Any) -> bool:
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
+def _image_url(value: Any) -> bool:
+    if not isinstance(value, str) or not 1 <= len(value) <= 1500:
+        return False
+    if IMAGE_BAD_CHARS.search(value) or value.startswith("//"):
+        return False
+    try:
+        url = urlsplit(value)
+        if value.startswith("/"):
+            return not url.netloc and not url.scheme
+        return (
+            value.startswith("https://")
+            and bool(url.hostname)
+            and url.username is None
+            and url.password is None
+        )
+    except ValueError:
+        return False
+
+
+def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
+    """Check a scalar or bounded typed collection."""
+    kind = definition["type"]
+    if kind == "boolean":
+        return type(value) is bool
+    if kind in ("length", "number"):
+        if kind == "length":
+            if not _match(LENGTH, value):
+                return False
+            value = float(value.removesuffix("px"))
+        return (
+            type(value) in (int, float)
+            and definition["min"] <= value <= definition["max"]
+            and isfinite(value)
+        )
+    if kind == "enum":
+        return isinstance(value, str) and value in definition["choices"]
+    if kind == "image":
+        return _image_url(value)
+    if kind == "dashboards":
+        return (
+            isinstance(value, list)
+            and len(value) <= 100
+            and all(valid_dashboard(item) for item in value)
+            and len(set(value)) == len(value)
+        )
+    if kind in ("icons", "colors"):
+        return (
+            isinstance(value, dict)
+            and len(value) <= 50
+            and all(
+                _match(MAP_KEY, key)
+                and key not in ("constructor", "prototype")
+                and _match(ICON if kind == "icons" else COLOR, item)
+                for key, item in value.items()
+            )
+        )
+    return _match({"color": COLOR, "time": TIME, "sensor": SENSOR}[kind], value)
+
+
+def validate_entries(
+    registry: Mapping[str, Any], entries: Any, *, dashboard: bool = False
+) -> dict:
+    """Accept only declared preferences in a sparse server document."""
+    if not isinstance(entries, dict) or len(entries) > len(registry) * 3:
+        raise ValueError("Invalid preference document")
+    for key, entry in entries.items():
+        if not isinstance(key, str):
+            raise ValueError("Invalid preference key")
+        base, separator, mode = key.partition("@")
+        definition = registry.get(base)
+        if not definition or definition.get("device") or (
+            separator and (not definition.get("modes") or mode not in ("light", "dark"))
+        ):
+            raise ValueError("Unknown or inapplicable preference")
+        if not isinstance(entry, dict) or set(entry) != {"value", "apply"}:
+            raise ValueError("Invalid preference entry")
+        applications = ("dashboards",) if dashboard or definition.get("application") else (
+            "dashboards",
+            "frontend",
+        )
+        if entry["apply"] not in applications or not valid_value(definition, entry["value"]):
+            raise ValueError(f"Invalid value or application for {base}")
+    return entries
