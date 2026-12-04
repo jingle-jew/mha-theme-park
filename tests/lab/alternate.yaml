@@ -1,0 +1,43 @@
+views:
+  - title: Secondary lab
+    path: alternate
+    cards:
+      - type: entities
+        title: Alternate controls
+        entities:
+          - input_boolean.lab_switch
+          - sensor.lab_humidity
+      - type: gauge
+        entity: sensor.lab_humidity
+        name: Humidity
+        min: 0
+        max: 100
+  - title: Gauge geometries
+    path: gauges
+    cards:
+      - type: gauge
+        entity: sensor.lab_temperature
+        name: Gauge Temperature
+        min: -20
+        max: 50
+      - type: gauge
+        entity: sensor.lab_tank
+        name: Gauge Tank
+        max: 100
+      - type: gauge
+        entity: sensor.lab_battery
+        name: Gauge Battery
+        max: 100
+      - type: gauge
+        entity: sensor.lab_pulse
+        name: Gauge Pulse
+        min: 40
+        max: 180
+      - type: gauge
+        entity: sensor.lab_air
+        name: Gauge Air
+        max: 100
+      - type: gauge
+        entity: sensor.lab_light
+        name: Gauge Light
+        max: 500

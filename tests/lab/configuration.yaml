@@ -1,0 +1,90 @@
+homeassistant:
+  name: MHA Theme Park Lab
+  latitude: 43.65
+  longitude: -79.38
+  unit_system: metric
+  time_zone: America/Toronto
+frontend:
+  themes:
+    Lab modes:
+      modes:
+        light:
+          primary-color: "#006b56"
+          primary-background-color: "#edf7f4"
+          primary-text-color: "#122b25"
+        dark:
+          primary-color: "#80d4bd"
+          primary-background-color: "#151e26"
+          primary-text-color: "#e9eef4"
+config:
+api:
+lovelace:
+  dashboards:
+    lab-alt:
+      mode: yaml
+      filename: alternate.yaml
+      title: Secondary lab
+      icon: mdi:monitor-dashboard
+history:
+logbook:
+recorder:
+  commit_interval: 1
+  purge_keep_days: 3
+sun:
+input_number:
+  lab_temperature:
+    name: Lab temperature control
+    min: -20
+    max: 50
+    step: 1
+    initial: 21
+    unit_of_measurement: "°C"
+  lab_humidity:
+    name: Lab humidity control
+    min: 0
+    max: 100
+    step: 1
+    initial: 46
+    unit_of_measurement: "%"
+input_boolean:
+  lab_switch:
+    name: Lab switch
+  lab_wake:
+    name: Lab wake switch
+template:
+  - sensor:
+      - name: Lab temperature
+        unit_of_measurement: "°C"
+        state_class: measurement
+        device_class: temperature
+        state: "{{ states('input_number.lab_temperature') }}"
+      - name: Lab humidity
+        unit_of_measurement: "%"
+        state_class: measurement
+        device_class: humidity
+        state: "{{ states('input_number.lab_humidity') }}"
+      - name: Lab tank
+        unit_of_measurement: L
+        device_class: volume
+        state: "{{ 65 }}"
+      - name: Lab battery
+        unit_of_measurement: "%"
+        device_class: battery
+        state: "{{ 62 }}"
+      - name: Lab pulse
+        unit_of_measurement: bpm
+        state: "{{ 72 }}"
+      - name: Lab air
+        unit_of_measurement: "µg/m³"
+        device_class: pm25
+        state: "{{ 13 }}"
+      - name: Lab light
+        unit_of_measurement: lx
+        device_class: illuminance
+        state: "{{ 230 }}"
+    binary_sensor:
+      - name: Lab motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.lab_wake', 'on') }}"
+logger:
+  default: warning

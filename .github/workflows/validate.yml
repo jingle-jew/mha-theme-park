@@ -1,0 +1,67 @@
+name: Validate
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-and-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.22.2
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run package
+      - run: |
+          unzip -t dist/mha_theme_park.zip
+          unzip -t dist/mha-theme-park-*-manual.zip
+          cd dist
+          sha256sum -c ./*.zip.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: local-installation-archives
+          path: dist/*.zip*
+
+  hassfest-and-storage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          docker run --rm -v "$PWD:/github/workspace:ro" ghcr.io/home-assistant/hassfest@sha256:5a218c94c1a9a4034993791eb11166174c1e86a24c9effcf5abe220e75a0ffe1
+      - run: |
+          docker run --rm --entrypoint python3 -w /work -v "$PWD:/work:ro" ghcr.io/home-assistant/home-assistant:2026.12.0 -m unittest discover -s tests -v
+
+  home-assistant:
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ["2026.11.3", "2026.12.0"]
+    runs-on: ubuntu-24.04
+    env:
+      MHA_HA_VERSION: ${{ matrix.ha }}
+      MHA_CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.22.2
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: scripts/start-lab.sh installed
+      - run: node tests/lab/provision.mjs --install
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ha-${{ matrix.ha }}-test-results
+          path: test-results/
