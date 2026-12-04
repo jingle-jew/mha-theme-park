@@ -76,10 +76,11 @@ function editor(control: Control): TemplateResult {
     const choices: [string, string][] = def.type === "boolean" ? [["true", "Oui"], ["false", "Non"]] :
       (def.choices ?? []).map((choice) => [choice, def.label === "Source jour et nuit" && choice === "sun" ? "Soleil (sun.sun)" :
         def.label === "Style des jauges" && choice === "sun" ? "Sun" : choiceNames[choice] ?? choice]);
-    return html`<select id=${id} .value=${live(entry ? String(entry.value) : "")} @change=${(event: Event) => {
+    const selected = entry ? String(entry.value) : "";
+    return html`<select id=${id} .value=${live(selected)} @change=${(event: Event) => {
       const next = (event.target as HTMLSelectElement).value;
       control.set(next === "" ? undefined : def.type === "boolean" ? next === "true" : next);
-    }}><option value="">Hérité</option>${choices.map(([key, label]) => html`<option value=${key}>${label}</option>`)}</select>`;
+    }}><option value="" ?selected=${selected === ""}>Hérité</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
   }
   if (def.type === "dashboards") {
     const selected = Array.isArray(entry?.value) ? entry.value : [];
@@ -123,8 +124,8 @@ export function controlRow(control: Control): TemplateResult {
       ${editor(control)}
       ${control.raw !== undefined ? html`<small class="error" role="status">Valeur invalide.</small>` : nothing}
       ${entry && !dashboard && !def.application && !def.device ? html`<select class="apply" aria-label=${`Application · ${def.label}`}
-        .value=${entry.apply} @change=${(event: Event) => control.set(entry.value, (event.target as HTMLSelectElement).value as Application)}>
-        <option value="dashboards">Dashboards</option><option value="frontend">Tout Home Assistant</option>
+        .value=${live(entry.apply)} @change=${(event: Event) => control.set(entry.value, (event.target as HTMLSelectElement).value as Application)}>
+        <option value="dashboards" ?selected=${entry.apply === "dashboards"}>Dashboards</option><option value="frontend" ?selected=${entry.apply === "frontend"}>Tout Home Assistant</option>
       </select>` : nothing}
     </div>
     ${entry || control.raw !== undefined ? html`<button class="reset-one" type="button" aria-label=${`Réinitialiser · ${def.label}`}

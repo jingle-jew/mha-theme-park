@@ -172,8 +172,12 @@ export class WallController {
       return node;
     };
     button("Retour", () => {
-      const target = this.#targets.dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar ha-icon-button-arrow-prev");
-      if (target) target.click();
+      const target = this.#targets.dashboard?.shadowRoot
+        ?.querySelector<HTMLElement & { href?: string }>(".toolbar ha-icon-button-arrow-prev");
+      const anchor = target?.shadowRoot?.querySelector("ha-icon-button")?.shadowRoot
+        ?.querySelector("ha-button")?.shadowRoot?.querySelector<HTMLAnchorElement>("a[href]");
+      if (anchor) anchor.click();
+      else if (target?.href?.startsWith("/") && !target.href.startsWith("//")) navigate(target.href);
       else if (this.#env?.route.dashboard) navigate(`/${this.#env.route.dashboard}`);
     }).dataset.mhaWallBack = "";
     button("Pause 15 min", () => this.pause(15 * 60 * 1000));

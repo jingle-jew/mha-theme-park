@@ -163,8 +163,8 @@ export class HistoryView extends LitElement {
           this.#style = ((event.target as HTMLSelectElement).value || undefined) as ChartStyle | undefined;
           this.requestUpdate();
         }}>
-          <option value="">Style du profil</option>
-          ${chartStyles.filter((name) => name !== "band" || band).map((name) => html`<option value=${name}>${name}</option>`)}
+          <option value="" ?selected=${!profile.style}>Style du profil</option>
+          ${chartStyles.filter((name) => name !== "band" || band).map((name) => html`<option value=${name} ?selected=${name === profile.style}>${name}</option>`)}
         </select></label>` : nothing}
         ${this.#records ? html`<label>Mesure <select .value=${this.#measure ?? ""} @change=${(event: Event) => {
           this.#measure = ((event.target as HTMLSelectElement).value || undefined) as StatisticField | undefined;

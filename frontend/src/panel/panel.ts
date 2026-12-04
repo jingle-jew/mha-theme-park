@@ -230,17 +230,17 @@ class ThemeParkEditor extends LitElement {
       <p class="description">Choisissez qui possède le réglage, puis où il s’applique. Les profils personnels prennent le dessus sur les profils partagés, et cet appareil peut les surcharger.</p>
       <div class="form-grid">
         <label>Propriétaire <select .value=${this.#owner} @change=${(event: Event) => this.#selectScope((event.target as HTMLSelectElement).value as Owner)}>
-          <option value="personal">${ownerNames.personal}</option>
-          ${this.hass?.user?.is_admin ? html`<option value="shared">${ownerNames.shared}</option>` : nothing}
-          <option value="device">${ownerNames.device}</option>
+          <option value="personal" ?selected=${this.#owner === "personal"}>${ownerNames.personal}</option>
+          ${this.hass?.user?.is_admin ? html`<option value="shared" ?selected=${this.#owner === "shared"}>${ownerNames.shared}</option>` : nothing}
+          <option value="device" ?selected=${this.#owner === "device"}>${ownerNames.device}</option>
         </select></label>
         <label>Dashboard ciblé <select .value=${this.#dashboard} ?disabled=${this.#owner === "device"}
           @change=${(event: Event) => this.#selectScope(this.#owner, (event.target as HTMLSelectElement).value)}>
-          <option value="">Tous</option>${dash.map(([id, name]) => html`<option value=${id}>${name}</option>`)}
+          <option value="" ?selected=${!this.#dashboard}>Tous</option>${dash.map(([id, name]) => html`<option value=${id} ?selected=${id === this.#dashboard}>${name}</option>`)}
         </select></label>
         <label>Application par défaut <select .value=${this.#dashboard ? "dashboards" : this.#scopeApplication} ?disabled=${!!this.#dashboard}
           @change=${(event: Event) => { this.#scopeApplication = (event.target as HTMLSelectElement).value as Application; }}>
-          <option value="dashboards">Dashboards</option><option value="frontend">Tout Home Assistant</option>
+          <option value="dashboards" ?selected=${!!this.#dashboard || this.#scopeApplication === "dashboards"}>Dashboards</option><option value="frontend" ?selected=${!this.#dashboard && this.#scopeApplication === "frontend"}>Tout Home Assistant</option>
         </select></label>
       </div>
       <p class="description">Un réglage déjà enregistré garde sa portée. Vous pouvez la changer directement dans sa ligne.</p>
@@ -315,11 +315,11 @@ class ThemeParkEditor extends LitElement {
           <label>Groupe <select .value=${group ?? ""} @change=${(event: Event) => {
             this.#groups[tab] = (event.target as HTMLSelectElement).value;
             this.requestUpdate();
-          }}>${groups.map((name) => html`<option value=${name}>${name}</option>`)}</select></label>
+          }}>${groups.map((name) => html`<option value=${name} ?selected=${name === group}>${name}</option>`)}</select></label>
           ${isPalette ? html`<label>Mode de couleur <select .value=${this.#mode} @change=${(event: Event) => {
             this.#mode = (event.target as HTMLSelectElement).value as "" | Mode;
             this.requestUpdate();
-          }}><option value="">Clair et sombre</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>` : nothing}
+          }}><option value="" ?selected=${!this.#mode}>Clair et sombre</option><option value="light" ?selected=${this.#mode === "light"}>Clair</option><option value="dark" ?selected=${this.#mode === "dark"}>Sombre</option></select></label>` : nothing}
         </div>
         ${isPalette ? html`<div class="actions" style="margin-bottom:12px">
           <label>Couleur de départ <input type="color" .value=${this.#seed} @input=${(event: Event) => { this.#seed = (event.target as HTMLInputElement).value; }}></label>
@@ -365,7 +365,7 @@ class ThemeParkEditor extends LitElement {
           }}>Reprendre le mode mural</button>` : nothing}
         <label class="setting-input">Dashboard d’essai <select .value=${preferredBoard} ?disabled=${!!profile.dashboard}
           @change=${(event: Event) => { this.#previewDashboard = (event.target as HTMLSelectElement).value; this.requestUpdate(); }}>
-          ${board.map(([id, name]) => html`<option value=${id}>${name}</option>`)}
+          ${board.map(([id, name]) => html`<option value=${id} ?selected=${id === preferredBoard}>${name}</option>`)}
         </select></label>
         <button ?disabled=${!preferredBoard || runtime.safe || !runtime.snapshot.enabled || !!this.#errors.size}
           @click=${() => this.#startPreview(draft, preferredBoard)}>Essayer sur le dashboard</button>

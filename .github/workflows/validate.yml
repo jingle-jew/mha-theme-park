@@ -59,6 +59,7 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: scripts/start-lab.sh installed
       - run: node tests/lab/provision.mjs --install
+      - run: node tests/lab/persistence.mjs
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: always()
