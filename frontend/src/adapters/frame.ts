@@ -48,6 +48,13 @@ export function frameRules(name: string, values: Values): string {
           border-start-start-radius: var(--mha-frame-radius);
           border-end-start-radius: var(--mha-frame-radius);
         }`;
+    case "ha-top-app-bar-fixed":
+      return `
+        :host {
+          height: calc(100dvh - var(--mha-frame-y)) !important;
+          --safe-area-inset-top: 0px;
+          --safe-area-inset-bottom: 0px;
+        }`;
     case "hui-root":
       return `
         .header {

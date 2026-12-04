@@ -22,7 +22,7 @@ const tabIcons = {
 };
 
 const descriptions: Record<string, string> = {
-  "frame.enabled": "Détache le dashboard et la barre latérale du bord de l’écran.",
+  "frame.enabled": "Détache l’interface Home Assistant du bord de l’écran.",
   "dialog.blur": "Adoucit l’arrière-plan lorsque Home Assistant ouvre une fenêtre.",
   "native.activity": "Ajoute des surfaces et aère la chronologie d’origine.",
   "native.history": "Présente les graphiques et leurs filtres dans des panneaux distincts.",
@@ -145,7 +145,7 @@ class ThemeParkEditor extends LitElement {
     this.#errors.delete(key);
     if (profile.dashboard && def.application === "frontend") return;
     const current = profile.entries[key];
-    const apply = def.application ?? (def.device || profile.dashboard ? "dashboards" : application ?? current?.apply ?? this.#scopeApplication);
+    const apply = def.application ?? (def.device || profile.dashboard ? "dashboards" : application ?? (key.startsWith("frame.") ? "frontend" : current?.apply ?? this.#scopeApplication));
     if (def.modes && !key.includes("@") && application === undefined) {
       for (const mode of ["light", "dark"] as const) {
         draft.edit(`${key}@${mode}`, undefined);

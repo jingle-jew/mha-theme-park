@@ -436,8 +436,13 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   await expect(homeHeader).toBeVisible();
   await expect.poll(async () => Math.round((await homeHeader.boundingBox())?.x ?? -1)).toBe(16);
   await expect.poll(async () => Math.round((await homeHeader.boundingBox())?.width ?? -1)).toBe(359);
+  for (const path of ["/config", "/logbook", "/history", "/mha-theme-park"]) {
+    await page.goto(path);
+    await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(16);
+  }
   await write(personal, {});
   await expect(drawer).toHaveCSS("margin-left", "0px");
+  await page.goto("/home");
   await expect(homeHeader).toHaveCSS("top", "0px");
   await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
 });
