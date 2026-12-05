@@ -121,6 +121,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
   const keys = Object.keys(values);
   const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
   return {
+    profileColors: has("palette.primary", "palette.accent"),
     cards: has("cards.", "shape.tiles"),
     heading: keys.length > 0,
     sidebar: has("sidebar.", "shape.buttons"),
@@ -138,6 +139,17 @@ export function styleFlags(values: Values): Record<string, boolean> {
 export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string, boolean>): string {
   const name = root.host.localName;
   const rules: Rule[] = [];
+  if (name === "ha-theme-settings" && Object.keys(values).length && acrossShadow(root.host, "ha-pick-theme-row")) {
+    rules.push(
+      ["ha-radio-option", "border:1px solid var(--divider-color);border-radius:var(--ha-button-border-radius,14px);background:var(--ha-card-background,var(--card-background-color));margin:4px;min-width:64px"],
+      ["ha-radio-option::part(control)", "display:none!important"],
+      ["ha-radio-option::part(label)", "padding:12px 16px!important;justify-content:center"],
+      ['ha-radio-option[aria-checked="true"]', "color:var(--primary-color);border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 15%,var(--ha-card-background,var(--card-background-color)))"],
+    );
+  }
+  if (flags.profileColors && name === "ha-theme-settings" && acrossShadow(root.host, "ha-pick-theme-row")) {
+    rules.push(["ha-list-item-base:has(.color-pickers), .reset-row", "display:none!important"]);
+  }
   if (flags.cards && root.querySelector(cardSelectors)) {
     rules.push([cardSelectors, css({
       ...surface(values, "cards", cardsNative),

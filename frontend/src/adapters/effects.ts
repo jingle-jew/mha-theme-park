@@ -4,7 +4,6 @@ import type { PreferenceMap } from "../registry";
 import type { WallController } from "../wall/controller";
 import { DashboardControls, inEdit } from "./dashboard";
 import { Icons } from "./icons";
-import { ProfileColors } from "./profile-colors";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { rulesFor, styleFlags } from "./styles";
 
@@ -24,7 +23,6 @@ export class Effects {
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
   #icons = new Icons();
-  #profileColors = new ProfileColors();
   #wallLibrary?: typeof import("../wall/controller");
   #pending = new Set<string>();
   #unavailable = new Set<string>();
@@ -95,7 +93,6 @@ export class Effects {
     }
     this.#cssEnabled = enabled;
     watch.dirty.clear();
-    this.#profileColors.apply(watch.of("ha-theme-settings"), env.values);
     const popovers = new Set<HTMLElement & { distance: number }>();
     if (flags.menus || flags.fields) for (const picker of watch.of("ha-generic-picker")) {
       const popover = picker.shadowRoot?.querySelector<HTMLElement & { distance: number }>("wa-popover");
@@ -184,7 +181,6 @@ export class Effects {
   }
 
   #clear(): void {
-    this.#profileColors.apply(new Set(), {});
     for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
     this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);
