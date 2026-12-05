@@ -71,3 +71,9 @@ WebKit ne démarre pas sur cet hôte, faute de dépendances système (`libicu74`
 Sur une installation vide, le navigateur télécharge le module d’amorçage MHA pour le dashboard observé. Ce module mesure environ 27,8 ko, soit 8,5 ko avec gzip. L’éditeur et les adaptateurs se chargent à la demande. La comparaison visuelle contrôle la carte Entités pixel par pixel et tolère de faibles écarts d’anticrénelage sur la barre d’outils.
 
 Après les cycles d’application et de retrait des effets sur le dashboard du banc, le scénario vérifie le retour au nombre d’observateurs du repos et le retrait des feuilles de style MHA. La consommation à long terme, les grandes installations et les performances sur tablette restent à mesurer.
+
+## Bêta 14 du 4 décembre 2026
+
+Les 6 scénarios ciblés passent sur Core 2026.12.0 (frontend 20261125.4), avec Playwright 1.61.0 : 3 sous Chromium 149.0.7827.55 et 3 sous Firefox 151.0. Ils couvrent les couleurs RGB héritées, les rayons, bordures, flous, opacité issue de l’alpha du fond, ombres CSS personnalisées et changement de thème. Le profil partagé apporte également des valeurs explicites `0`, `false` et `transparent` ; une surcharge personnelle est enregistrée puis supprimée pour vérifier le retour à l’héritage. La simple consultation laisse le document personnel vide.
+
+Le parcours de prévisualisation, annulation, sauvegarde et remise à zéro passe avec les contrôles d’accessibilité axe sur les deux moteurs, après correction du contraste de deux libellés sélectionnés. Les largeurs vérifiées sont 320, 768, 1024 et 1440 px. Les 7 tests TypeScript, la vérification des types et la construction des archives passent. WebKit reste indisponible sur cet hôte pour les dépendances mentionnées plus haut ; aucun appareil Companion physique n’a été testé pour cette modification.

@@ -66,6 +66,13 @@ function pickerValue(value: string): string | undefined {
   return undefined;
 }
 
+function inheritedInput(control: Control): string {
+  const { def, inherited } = control;
+  if (def.type === "color") return displayColor(inherited) ?? inherited;
+  const suffix = def.type === "length" ? "px" : def.suffix;
+  return suffix && inherited.endsWith(suffix) ? inherited.slice(0, -suffix.length).trim() : inherited;
+}
+
 function editor(control: Control): TemplateResult {
   const { id, def, entry } = control;
   const value = inputValue(control);
@@ -75,7 +82,8 @@ function editor(control: Control): TemplateResult {
     if (node.validity.badInput || (parsed !== undefined && !validValue(def, parsed))) control.invalid(node.value);
     else control.set(parsed);
   };
-  if ((id === "dialog.blur" || id === "dialog.surfaceBlur") && def.type === "length") {
+  if ((id === "dialog.blur" || id === "dialog.surfaceBlur") && def.type === "length" &&
+    (entry || validValue(def, control.inherited))) {
     const inherited = Number.parseFloat(control.inherited.replace(/^blur\(/, ""));
     const amount = entry ? Number.parseFloat(String(entry.value)) : Number.isFinite(inherited) ? inherited : 0;
     return html`<div class="range-line">
@@ -102,7 +110,7 @@ function editor(control: Control): TemplateResult {
     return html`<select id=${id} .value=${live(selected)} @change=${(event: Event) => {
       const next = (event.target as HTMLSelectElement).value;
       control.set(next === "" ? undefined : next);
-    }}><option value="" ?selected=${selected === ""}>Hérité</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
+    }} title=${!entry ? control.inherited : nothing}><option value="" ?selected=${selected === ""}>Hérité · ${control.inherited || "Natif"}</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
   }
   if (def.type === "dashboards") {
     const selected = Array.isArray(entry?.value) ? entry.value : [];
@@ -120,14 +128,19 @@ function editor(control: Control): TemplateResult {
       aria-invalid=${control.raw !== undefined ? "true" : "false"}></textarea><small>Une ligne par identifiant, au format « identifiant = valeur ».</small>`;
   }
   const suffix = def.type === "length" ? "px" : def.suffix;
+  const color = def.type === "color" ? pickerValue(value) ?? pickerValue(control.inherited) : undefined;
   return html`<div class="input-line">
-    ${def.type === "color" ? html`<input class="color" type="color" aria-label=${`Sélecteur · ${def.label}`}
-      .value=${pickerValue(value) ?? pickerValue(control.inherited) ?? "#1688b3"}
-      @input=${(event: Event) => control.set((event.target as HTMLInputElement).value)}>` : nothing}
+    ${def.type === "color" ? html`<span class=${color ? "color-choice" : "color-choice unresolved"}
+      title=${color ? nothing : "Couleur native selon le composant · choisir une couleur"}>
+      ${!color ? html`<span aria-hidden="true">?</span>` : nothing}
+      <input class="color" type="color" aria-label=${`Sélecteur · ${def.label}`}
+        .value=${color ?? "#000000"}
+        @input=${(event: Event) => control.set((event.target as HTMLInputElement).value)}>
+    </span>` : nothing}
     <input id=${id} type=${def.type === "time" ? "time" : def.type === "number" || def.type === "length" ? "number" : "text"}
       .value=${live(value)} @input=${input} min=${def.min ?? nothing} max=${def.max ?? nothing} step="any"
       list=${def.type === "sensor" ? `${id}-sensors` : nothing} spellcheck="false"
-      placeholder=${def.type === "color" ? displayColor(control.inherited) ?? "#rrggbb" : def.type === "image" ? "/local/image.jpg" : "Hérité"}
+      placeholder=${inheritedInput(control) || (def.type === "color" ? "Natif" : def.type === "image" ? "/local/image.jpg" : "Natif")}
       aria-invalid=${control.raw !== undefined ? "true" : "false"}>
     ${suffix ? html`<span class="muted">${suffix}</span>` : nothing}
     ${def.type === "sensor" ? html`<datalist id=${`${id}-sensors`}>${control.sensors.map(([key, label]) =>
@@ -144,6 +157,7 @@ export function controlRow(control: Control): TemplateResult {
     </div>
     <div class="setting-input">
       ${editor(control)}
+      ${!entry && control.raw === undefined ? html`<small class="muted inherited-value">Hérité${!control.inherited ? " · Selon le composant ou la configuration HA" : ""}</small>` : nothing}
       ${control.raw !== undefined ? html`<small class="error" role="status">Valeur invalide.</small>` : nothing}
     </div>
     <div class="setting-tools">

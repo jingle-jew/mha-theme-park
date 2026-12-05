@@ -2,11 +2,11 @@
 
 MHA Theme Park ajoute un panneau de personnalisation à Home Assistant. Vous gardez vos dashboards, vos cartes et votre thème. Chaque réglage enregistré surcharge une propriété précise et peut être retiré indépendamment.
 
-La bêta privée `0.1.0-beta.13` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
+La bêta privée `0.1.0-beta.14` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
 
 ## Installer la bêta
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.13-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
+Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.14-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.
@@ -24,6 +24,8 @@ Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zi
 - **Application** indique si la surcharge intervient sur les dashboards ou dans tout Home Assistant. L’icône cible à côté d’un réglage existant permet de modifier son application quand les deux portées sont disponibles.
 
 La résolution s’effectue réglage par réglage, du profil partagé général au profil de cet appareil. Les profils d’un dashboard prennent le dessus dans leur catégorie. Les couleurs peuvent aussi avoir une valeur claire ou sombre. La génération d’une palette est une action manuelle dans l’éditeur.
+
+Les contrôles affichent leurs valeurs héritées : couleurs, rayons, bordures, opacité du fond, flou et ombres du thème HA actif ou d’un autre profil. La mention **Hérité** reste visible tant que vous ne modifiez pas le réglage. Ces indications ne créent aucune surcharge enregistrée. Une valeur native qui varie selon les composants ou la configuration est signalée ; une ombre personnalisée conserve sa définition CSS dans la liste.
 
 ## Interface et pages natives
 

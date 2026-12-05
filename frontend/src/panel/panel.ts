@@ -5,6 +5,7 @@ import { isDashboard, navigate, type Hass } from "../ha";
 import { getDocument, replaceDocument, resolve, sameKey, type DocumentKey, type Owner } from "../preferences";
 import { definitions, sections, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
 import { runtime } from "../runtime";
+import { inheritedAppearance } from "../adapters/inheritance";
 import type { ScreenSaver } from "../wall/saver";
 import { generatePalette, palettes } from "./palette";
 import { appearancePreview } from "./preview";
@@ -283,18 +284,10 @@ class ThemeParkEditor extends LitElement {
     `;
   }
 
-  #inherit(key: string, def: Definition, lower: Values): string {
+  #inherit(key: string, def: Definition, lower: Values, native: Record<string, string>): string {
     const value = lower[key];
     if (value !== undefined) return formatted(value, def);
-    if (def.token) {
-      const color = runtime.tokens.inherited(def.token);
-      if (!color && def.token === "ha-card-background") return runtime.tokens.inherited("card-background-color");
-      return color;
-    }
-    if (key === "wall.saverDelay") return "120 s";
-    if (key === "wall.dimLevel") return "30 %";
-    if (key === "wall.saverDim") return "78 %";
-    return "";
+    return native[key] ?? "";
   }
 
   #footer(draft: Draft, section: string) {
@@ -410,13 +403,14 @@ class ThemeParkEditor extends LitElement {
     const docs = runtime.documents;
     const inherited = resolve(docs.filter((doc) => !sameKey(doc, profile)), preferredBoard || undefined, mode);
     const values = resolve(replaceDocument(docs, profile), preferredBoard || undefined, mode);
+    const native = inheritedAppearance(runtime.tokens, values);
 
     const field = (key: string, def: Definition) => {
       const entryKey = this.#mode && def.modes ? `${key}@${this.#mode}` : key;
       const general = profile.entries[key];
       const resettable = !!def.modes && !this.#mode && (!!profile.entries[`${key}@light`] || !!profile.entries[`${key}@dark`]);
       const inheritedValue = def.modes && general && this.#mode ? formatted(general.value, def) :
-        resettable ? formatted(values[key], def) : this.#inherit(key, def, inherited);
+        resettable ? formatted(values[key], def) : this.#inherit(key, def, inherited, native);
       return controlRow({
         id: entryKey, entry: profile.entries[entryKey], def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
         description: descriptions[key], resettable, dashboard: !!profile.dashboard, dashboards: board, sensors,

@@ -23,3 +23,5 @@ La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testin
 | Restauration et désinstallation | Commandes dans Diagnostics, paramètre d’URL et retrait du Config Flow | Après retrait du code et redémarrage, le frontend charge ses propres ressources. Les préférences du Store sont conservées jusqu’à effacement volontaire |
 
 Les adaptateurs de Shadow DOM et de graphiques reposent sur des points internes. Leurs cibles et replis doivent être rejoués sur les nouvelles versions de HA avant d’élargir la compatibilité annoncée.
+
+Les indications héritées de l’éditeur utilisent les variables du thème HA actif et les replis des composants natifs vérifiés. L’opacité correspond à l’alpha du fond, sans atténuer le texte. Les ombres CSS personnalisées et les filtres composés sont affichés tels quels ; ils ne sont pas assimilés à un préréglage MHA. Une valeur qui dépend d’un composant ou de la configuration reste signalée comme native. Les styles locaux propres à une carte, notamment via card-mod, ne constituent pas une valeur globale de thème. Une valeur native dépassant les limites d’un réglage MHA peut être indiquée sans devenir une surcharge valide.

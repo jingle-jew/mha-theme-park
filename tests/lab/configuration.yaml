@@ -6,6 +6,20 @@ homeassistant:
   time_zone: America/Toronto
 frontend:
   themes:
+    Lab appearance:
+      ha-card-background: "rgba(30, 60, 90, 0.5)"
+      ha-card-border-radius: "22px"
+      ha-card-border-width: "3px"
+      ha-card-border-color: "#abcdef"
+      ha-card-box-shadow: "0px 4px 12px rgba(0, 0, 0, 0.25)"
+      ha-card-backdrop-filter: "blur(6px)"
+      ha-border-radius-sm: "9px"
+      ha-dialog-scrim-backdrop-filter: "blur(11px)"
+      ha-dialog-surface-backdrop-filter: "blur(4px)"
+      ha-dialog-surface-background: "rgba(40, 50, 60, 0.4)"
+      app-header-backdrop-filter: "blur(3px)"
+      app-header-border-bottom: "2px solid #123456"
+      bar-box-shadow: "0px 2px 8px #0003"
     Lab RGB:
       primary-color: "rgb(203, 166, 247)"
       accent-color: "rgb(245 194 231)"

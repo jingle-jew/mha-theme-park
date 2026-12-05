@@ -67,12 +67,17 @@ export class ThemeTokens {
   }
 
   inherited(token: string): string {
+    return this.withoutOverrides(() => getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim());
+  }
+
+  withoutOverrides<T>(read: () => T): T {
     const style = this.#style?.sheet;
+    const disabled = style?.disabled ?? false;
     if (style) style.disabled = true;
     try {
-      return getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
+      return read();
     } finally {
-      if (style) style.disabled = false;
+      if (style) style.disabled = disabled;
     }
   }
 }

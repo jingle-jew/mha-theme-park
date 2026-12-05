@@ -211,6 +211,53 @@ test("editor displays inherited native RGB colors without saving overrides", asy
   }
 });
 
+test("editor displays native appearance and preserves inherited zero and false values", async ({ page }) => {
+  await openPanel(page);
+  await changeTheme(page, "Lab appearance", false);
+  try {
+    await expand(page, "Rayons individuels");
+    await expect(page.getByLabel("Rayon des cartes", { exact: true })).toHaveAttribute("placeholder", "22");
+    await expect(page.getByLabel("Rayon des champs", { exact: true })).toHaveAttribute("placeholder", "9");
+    await expand(page, "Cartes");
+    const opacity = page.getByLabel("Opacité du fond des cartes", { exact: true });
+    const blur = page.getByLabel("Flou derrière les cartes", { exact: true });
+    await expect(opacity).toHaveAttribute("placeholder", "50");
+    await expect(blur).toHaveAttribute("placeholder", "6");
+    await expect(page.getByLabel("Largeur de bordure des cartes", { exact: true })).toHaveAttribute("placeholder", "3");
+    await expect(page.getByLabel("Couleur de bordure des cartes", { exact: true })).toHaveAttribute("placeholder", "#abcdef");
+    await expect(page.getByLabel("Ombre des cartes", { exact: true }).locator("option:checked")).toContainText("4px 12px");
+    await expect(opacity).toHaveValue("");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    await write(shared, { "cards.opacity": setting(0), "cards.blur": setting("0px"),
+      "cards.color": setting("transparent"), "shape.cards": setting("0px"), "header.divider": setting(false) });
+    await expect(opacity).toHaveAttribute("placeholder", "0");
+    await expect(blur).toHaveAttribute("placeholder", "0");
+    await expect(page.getByLabel("Fond des cartes", { exact: true })).toHaveAttribute("placeholder", "#00000000");
+    await expect(page.getByLabel("Rayon des cartes", { exact: true })).toHaveAttribute("placeholder", "0");
+    await opacity.fill("75");
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+    await page.getByRole("button", { name: "Réinitialiser · Opacité du fond des cartes", exact: true }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(opacity).toHaveAttribute("placeholder", "0");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    await tab(page, "Interface").click();
+    await expect(page.getByLabel("Flou derrière les dialogues", { exact: true })).toHaveValue("11");
+    await expect(page.getByLabel("Flou de la surface du dialogue", { exact: true })).toHaveValue("4");
+    await expect(page.getByLabel("Opacité de la surface du dialogue", { exact: true })).toHaveAttribute("placeholder", "0");
+    await expand(page, "En-tête");
+    await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).not.toBeChecked();
+    await expect(page.getByLabel("Flou derrière l’en-tête", { exact: true })).toHaveAttribute("placeholder", "3");
+    await expect(page.getByLabel("Ombre de l’en-tête", { exact: true }).locator("option:checked")).toContainText("2px 8px");
+    await write(shared, {});
+    await expect(page.getByLabel("Opacité de la surface du dialogue", { exact: true })).toHaveAttribute("placeholder", "40");
+    await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).toBeChecked();
+  } finally {
+    await reset();
+    await changeTheme(page, "default", false);
+  }
+});
+
 test("editor previews, cancels, saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
   await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();
