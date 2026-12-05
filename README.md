@@ -2,11 +2,11 @@
 
 MHA Theme Park ajoute un panneau de personnalisation à Home Assistant. Vous gardez vos dashboards, vos cartes et votre thème. Chaque réglage enregistré surcharge une propriété précise et peut être retiré indépendamment.
 
-La bêta privée `0.1.0-beta.10` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
+La bêta privée `0.1.0-beta.11` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
 
 ## Installer la bêta
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.10-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
+Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.11-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.

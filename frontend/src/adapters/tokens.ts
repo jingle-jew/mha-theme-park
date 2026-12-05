@@ -20,6 +20,9 @@ export function themeTokens(values: Values): string {
     tokens.set("ha-color-fill-primary-normal-hover", quietFill(22));
     tokens.set("ha-color-fill-primary-normal-active", quietFill(18));
     tokens.set("ha-color-border-primary-loud", primary);
+    tokens.set("ha-color-fill-primary-loud-resting", primary);
+    tokens.set("ha-color-fill-primary-loud-hover", `color-mix(in srgb,${primary} 85%,var(--primary-text-color))`);
+    tokens.set("ha-color-fill-primary-loud-active", primary);
   }
   if (typeof values["palette.onPrimary"] === "string") {
     tokens.set("ha-color-on-primary-loud", values["palette.onPrimary"]);
