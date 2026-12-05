@@ -127,6 +127,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
+    menus: has("cards.", "palette.card"),
     native: values["native.activity"] === true || values["native.history"] === true,
     controls: has("buttons.", "shape.chips"),
     fields: has("fields.", "shape.fields"),
@@ -183,6 +184,22 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
       rules.push([":host(:is([active],[selected],[aria-pressed=true])) .badge", css({ "background-color": get(values, "buttons.active") })]);
       rules.push([":host(:not([disabled])) .badge:hover", css({ "background-color": get(values, "buttons.hover") })]);
     }
+  }
+  if (flags.menus && ["ha-dropdown", "ha-generic-picker"].includes(name)) {
+    rules.push([name === "ha-dropdown" ? "#menu" : "wa-popover::part(dialog)", css({
+      ...surface(values, "cards", cardsNative, get(values, "palette.card")),
+      "border-color": get(values, "cards.border"),
+      "border-width": get(values, "cards.borderWidth"),
+    })]);
+  }
+  if (flags.fields && name === "ha-picker-field") {
+    const field = get(values, "fields.style");
+    rules.push([":host(:not(:focus-within):not([invalid])) .field:not(.disabled)", css({
+      "background-color": field === "outline" ? "transparent" : field === "filled" ?
+        "color-mix(in srgb,var(--primary-color) 19%,var(--ha-color-form-background))" : field === "soft" ? soft : undefined,
+      "box-shadow": field === "outline" ? "inset 0 0 0 1px var(--divider-color)" : undefined,
+      "border-radius": get(values, "shape.fields"),
+    })]);
   }
   if (flags.fields && ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"].includes(name)) {
     const field = get(values, "fields.style");

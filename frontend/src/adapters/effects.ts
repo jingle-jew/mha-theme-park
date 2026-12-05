@@ -8,7 +8,7 @@ import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { rulesFor, styleFlags } from "./styles";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
-const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"];
+const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
   "ha-dialog", "ha-panel-logbook", "ha-panel-history",
   "hui-heading-card", "ha-card", ...controls, ...fields]);
