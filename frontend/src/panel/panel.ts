@@ -538,14 +538,13 @@ class ThemeParkEditor extends LitElement {
     const target = this.#key.dashboard;
     const scopeLabel = target ? this.#dashboards().find(([id]) => id === target)?.[1] ?? target : ownerLabel;
     return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>
-      <div class="top">
-        <header class="masthead">
-          <ha-menu-button .hass=${this.hass} label="Ouvrir le menu Home Assistant"></ha-menu-button>
-          <div class="wordmark"><span class="brand-icon">${glyph("mdi:shape-outline")}</span><h1>MHA Theme Park</h1></div>
-          <button class="scope-button secondary" aria-label=${`Portée actuelle · ${scopeLabel}`} @click=${() => this.#changeTab("portee")}>
-            ${glyph("mdi:account-circle-outline")}<span>${scopeLabel}</span>${glyph("mdi:chevron-down")}
-          </button>
-        </header>
+      <ha-top-app-bar-fixed .narrow=${this.narrow}>
+        <h1 slot="title">MHA Theme Park</h1>
+        <button slot="actionItems" class="scope-button secondary" aria-label=${`Portée actuelle · ${scopeLabel}`}
+          @click=${() => this.#changeTab("portee")}>
+          ${glyph("mdi:account-circle-outline")}<span>${scopeLabel}</span>${glyph("mdi:chevron-down")}
+        </button>
+        <div class="top">
         <nav aria-label="Sections de MHA Theme Park">
           ${(Object.keys(tabNames) as Tab[]).map((id) => html`<button aria-current=${id === tab ? "page" : nothing}
             @click=${() => this.#changeTab(id)}>${glyph(tabIcons[id])}<span>${tabNames[id]}</span></button>`)}
@@ -563,6 +562,7 @@ class ThemeParkEditor extends LitElement {
           configTab(tab) ? this.#settings(tab, draft) : html`<section class="surface wide">${tab === "portee" ? this.#scope(draft) : this.#diagnostics()}</section>`}
         ${runtime.loaded && tab !== "diagnostic" ? this.#footer(draft, tabNames[tab]) : nothing}
       </main>
+      </ha-top-app-bar-fixed>
     </div>`;
   }
 }

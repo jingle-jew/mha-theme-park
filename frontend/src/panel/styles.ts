@@ -4,39 +4,27 @@ export const panelStyles = css`
   :host { display: block; min-height: 100%; min-width: 0; font: 14px/1.45 system-ui, sans-serif; }
   *, *::before, *::after { box-sizing: border-box; }
   .shell {
-    --canvas: #f4f6f2;
-    --paper: #fff;
-    --field: #f8faf7;
-    --line: #dce3dc;
-    --ink: #1e2d27;
-    --muted: #54635b;
-    --brand: #28634f;
-    --brand-hover: #1f5240;
-    --on-brand: #fff;
-    --tint: #e6f0e9;
-    --outline: #28634f;
-    --shadow: 0 1px 2px #24372a08, 0 8px 26px #24372a05;
+    --canvas: var(--primary-background-color);
+    --paper: var(--ha-card-background, var(--card-background-color));
+    --field: var(--secondary-background-color);
+    --line: var(--divider-color);
+    --ink: var(--primary-text-color);
+    --muted: var(--secondary-text-color);
+    --brand: var(--primary-color);
+    --brand-hover: color-mix(in srgb, var(--primary-color) 85%, var(--primary-text-color));
+    --on-brand: var(--text-primary-color, #fff);
+    --tint: color-mix(in srgb, var(--primary-color) 13%, var(--paper));
+    --outline: var(--primary-color);
+    --shadow: var(--ha-card-box-shadow, 0 1px 3px #0001);
     background: var(--canvas);
     color: var(--ink);
-    min-height: 100dvh;
-    padding-inline: var(--safe-area-content-inset-left, 0px) var(--safe-area-content-inset-right, 0px);
+    min-height: calc(100dvh - var(--mha-frame-y, 0px));
     color-scheme: light;
   }
-  .shell[data-mode="dark"] {
-    --canvas: #191f1c;
-    --paper: #232a26;
-    --field: #202722;
-    --line: #3b4840;
-    --ink: #e9f1eb;
-    --muted: #b5c3ba;
-    --brand: #9ad5b8;
-    --brand-hover: #b4e5cb;
-    --on-brand: #152c21;
-    --tint: #303f35;
-    --outline: #a2ddc0;
-    --shadow: 0 1px 2px #0002, 0 8px 26px #0002;
-    color-scheme: dark;
-  }
+  .shell[data-mode="dark"] { color-scheme: dark; }
+  ha-top-app-bar-fixed { height: calc(100dvh - var(--mha-frame-y, 0px)); }
+  h1[slot="title"] { font: inherit; letter-spacing: normal; }
+  .scope-button[slot="actionItems"] { margin-inline-end: 12px; }
   button, select, input, textarea { font: inherit; color: inherit; min-width: 0; max-width: 100%; }
   button {
     display: inline-flex; justify-content: center; align-items: center; gap: 8px;
@@ -57,7 +45,7 @@ export const panelStyles = css`
   .secondary:hover:not(:disabled), .text-button:hover:not(:disabled), .icon-button:hover:not(:disabled) { background: var(--tint); }
   .text-button { color: var(--brand); }
   .icon-button { width: 36px; min-height: 36px; padding: 0; color: var(--muted); }
-  .top { background: var(--paper); padding-block-start: var(--safe-area-inset-top, 0px); border-bottom: 1px solid var(--line); }
+  .top { background: var(--app-header-background-color, var(--paper)); border-bottom: 1px solid var(--line); }
   .masthead, nav, main { width: min(100%, 1230px); margin-inline: auto; padding-inline: clamp(18px, 3.5vw, 46px); }
   .masthead { min-height: 75px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .wordmark { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -111,7 +99,7 @@ export const panelStyles = css`
   .shape-sample b { height: 11px; width: 71%; border-radius: var(--demo-button); background: var(--brand); opacity: .74; }
   .subsection { margin-top: 12px; }
   .subsection summary, .tuning summary { cursor: pointer; font-weight: 620; }
-  .subsection summary { color: var(--brand); width: fit-content; padding-block: 8px; }
+  .subsection summary { color: var(--ink); width: fit-content; padding-block: 8px; }
   .tuning-stack { padding-block: 3px; }
   .tuning { border-top: 1px solid var(--line); }
   .tuning:first-child { border: 0; }
