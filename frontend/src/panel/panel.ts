@@ -32,9 +32,9 @@ const descriptions: Record<string, string> = {
 };
 
 const shapes = [
-  { name: "Structuré", card: "8px", tile: "8px", button: "6px", chip: "6px", badge: "6px", field: "6px" },
+  { name: "Net", card: "8px", tile: "8px", button: "6px", chip: "6px", badge: "6px", field: "6px" },
   { name: "Doux", card: "20px", tile: "18px", button: "14px", chip: "16px", badge: "16px", field: "12px" },
-  { name: "Galbé", card: "30px", tile: "26px", button: "32px", chip: "32px", badge: "24px", field: "20px" },
+  { name: "Rond", card: "30px", tile: "26px", button: "32px", chip: "32px", badge: "24px", field: "20px" },
 ];
 
 const shapeKeys = ["shape.cards", "shape.tiles", "shape.buttons", "shape.chips", "shape.badges", "shape.fields"] as const;

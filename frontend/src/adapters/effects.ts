@@ -10,7 +10,7 @@ import { rulesFor, styleFlags } from "./styles";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
-  "ha-dialog", "ha-panel-logbook", "ha-panel-history",
+  "ha-dialog", "ha-panel-logbook", "ha-panel-history", "ha-generic-picker",
   "hui-heading-card", "ha-card", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -34,6 +34,7 @@ export class Effects {
   #themeVersion = 0;
   #styleVersion = -1;
   #cssEnabled = false;
+  #pickerOffsets = new Map<HTMLElement & { distance: number }, number>();
 
   constructor(private runtime: Runtime) {}
 
@@ -92,6 +93,22 @@ export class Effects {
     }
     this.#cssEnabled = enabled;
     watch.dirty.clear();
+    const popovers = new Set<HTMLElement & { distance: number }>();
+    if (flags.menus || flags.fields) for (const picker of watch.of("ha-generic-picker")) {
+      const popover = picker.shadowRoot?.querySelector<HTMLElement & { distance: number }>("wa-popover");
+      const field = picker.shadowRoot?.querySelector<HTMLElement>("#picker");
+      if (!popover || !field || typeof popover.distance !== "number") continue;
+      if (!this.#pickerOffsets.has(popover)) this.#pickerOffsets.set(popover, popover.distance);
+      popovers.add(popover);
+      const search = picker.shadowRoot?.querySelector("ha-picker-combo-box")?.shadowRoot?.querySelector("ha-input-search");
+      const body = (popover as HTMLElement & { body?: HTMLElement }).body;
+      const inset = search && body ? Math.max(0, search.getBoundingClientRect().top - body.getBoundingClientRect().top) : 0;
+      popover.distance = -field.getBoundingClientRect().height - inset;
+    }
+    for (const [popover, distance] of this.#pickerOffsets) if (!popovers.has(popover)) {
+      popover.distance = distance;
+      this.#pickerOffsets.delete(popover);
+    }
 
     const roots = watch.of("hui-root");
     const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace,ha-panel-home") && !element.hasAttribute("embedded"));
@@ -164,6 +181,8 @@ export class Effects {
   }
 
   #clear(): void {
+    for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
+    this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);
     this.#scheduled = 0;
     reduced.removeEventListener("change", this.#defer);
