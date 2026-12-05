@@ -189,6 +189,28 @@ test("scope precedence, dynamic theme inheritance, native reset and recovery", a
   await changeTheme(page, "default", false);
 });
 
+test("editor displays inherited native RGB colors without saving overrides", async ({ page }) => {
+  await openPanel(page);
+  await changeTheme(page, "Lab RGB", true);
+  await expand(page, "Couleurs individuelles");
+  const primary = page.getByLabel("Couleur primaire", { exact: true });
+  const accent = page.getByLabel("Couleur d’accent", { exact: true });
+  try {
+    await expect(primary).toHaveAttribute("placeholder", "#cba6f7");
+    await expect(accent).toHaveAttribute("placeholder", "#f5c2e7");
+    await expect(page.getByLabel("Sélecteur · Couleur primaire", { exact: true })).toHaveValue("#cba6f7");
+    await expect(page.getByLabel("Sélecteur · Couleur d’accent", { exact: true })).toHaveValue("#f5c2e7");
+    await expect(primary).toHaveValue("");
+    await expect(accent).toHaveValue("");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    await changeTheme(page, "Lab modes", false);
+    await expect(primary).toHaveAttribute("placeholder", "#006b56");
+    await expect(page.getByLabel("Sélecteur · Couleur primaire", { exact: true })).toHaveValue("#006b56");
+  } finally {
+    await changeTheme(page, "default", false);
+  }
+});
+
 test("editor previews, cancels, saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
   await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();

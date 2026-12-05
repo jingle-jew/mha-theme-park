@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { displayColor } from "./color";
 import { type Application, type Definition, type Entry, type Value, validValue } from "../registry";
 
 export const choiceNames: Record<string, string> = {
@@ -58,7 +59,7 @@ function inputValue(control: Control): string {
 }
 
 function pickerValue(value: string): string | undefined {
-  const digits = value.match(/^#([a-f0-9]{3,8})$/i)?.[1];
+  const digits = displayColor(value)?.slice(1);
   if (!digits) return undefined;
   if (digits.length === 3 || digits.length === 4) return "#" + [...digits.slice(0, 3)].map((digit) => digit.repeat(2)).join("");
   if (digits.length === 6 || digits.length === 8) return "#" + digits.slice(0, 6);
@@ -126,7 +127,7 @@ function editor(control: Control): TemplateResult {
     <input id=${id} type=${def.type === "time" ? "time" : def.type === "number" || def.type === "length" ? "number" : "text"}
       .value=${live(value)} @input=${input} min=${def.min ?? nothing} max=${def.max ?? nothing} step="any"
       list=${def.type === "sensor" ? `${id}-sensors` : nothing} spellcheck="false"
-      placeholder=${def.type === "color" ? pickerValue(control.inherited) ?? "#rrggbb" : def.type === "image" ? "/local/image.jpg" : "Hérité"}
+      placeholder=${def.type === "color" ? displayColor(control.inherited) ?? "#rrggbb" : def.type === "image" ? "/local/image.jpg" : "Hérité"}
       aria-invalid=${control.raw !== undefined ? "true" : "false"}>
     ${suffix ? html`<span class="muted">${suffix}</span>` : nothing}
     ${def.type === "sensor" ? html`<datalist id=${`${id}-sensors`}>${control.sensors.map(([key, label]) =>

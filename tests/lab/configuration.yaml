@@ -6,6 +6,9 @@ homeassistant:
   time_zone: America/Toronto
 frontend:
   themes:
+    Lab RGB:
+      primary-color: "rgb(203, 166, 247)"
+      accent-color: "rgb(245 194 231)"
     Lab modes:
       modes:
         light:

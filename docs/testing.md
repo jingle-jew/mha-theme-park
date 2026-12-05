@@ -62,6 +62,12 @@ Les 9 tests TypeScript et les 6 tests Python passent. Les tests Python et la vé
 
 ## Mesures sur le banc
 
+### Bêta 13 du 4 décembre 2026
+
+Sur Core 2026.12.0 (frontend 20261125.4), les couleurs héritées d’un thème natif exprimées en RGB sont affichées dans les pastilles et les indications des champs. Le scénario vérifie les couleurs primaire et d’accent, le changement de thème et l’absence de surcharge enregistrée. Il passe avec Playwright 1.61.0 sous Chromium 149.0.7827.55 et Firefox 151.0. Le parcours de prévisualisation, annulation, sauvegarde et remise à zéro passe sous Chromium. Les 7 tests TypeScript et la vérification des types passent.
+
+WebKit ne démarre pas sur cet hôte, faute de dépendances système (`libicu74`, `libjpeg-turbo8`, `libwoff1`, `gstreamer1.0-libav`). Aucun résultat Safari ou Companion physique n’est revendiqué pour cette correction.
+
 Sur une installation vide, le navigateur télécharge le module d’amorçage MHA pour le dashboard observé. Ce module mesure environ 27,8 ko, soit 8,5 ko avec gzip. L’éditeur et les adaptateurs se chargent à la demande. La comparaison visuelle contrôle la carte Entités pixel par pixel et tolère de faibles écarts d’anticrénelage sur la barre d’outils.
 
 Après les cycles d’application et de retrait des effets sur le dashboard du banc, le scénario vérifie le retour au nombre d’observateurs du repos et le retrait des feuilles de style MHA. La consommation à long terme, les grandes installations et les performances sur tablette restent à mesurer.
