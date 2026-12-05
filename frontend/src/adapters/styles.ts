@@ -186,7 +186,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     }
   }
   if (flags.menus && ["ha-dropdown", "ha-generic-picker"].includes(name)) {
-    rules.push([name === "ha-dropdown" ? "#menu" : "wa-popover::part(dialog)", css({
+    rules.push([name === "ha-dropdown" ? "#menu" : "wa-popover::part(body)", css({
       ...surface(values, "cards", cardsNative, get(values, "palette.card")),
       "border-color": get(values, "cards.border"),
       "border-width": get(values, "cards.borderWidth"),
