@@ -437,6 +437,10 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   await expect.poll(blur).toBe("blur(12px)");
   await expect(dialog).toHaveCSS("backdrop-filter", "blur(8px)");
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.266667 0.533333 0.6 / 0.5)");
+  await write(personal, { "palette.card": setting("#667788"), "dialog.surfaceOpacity": setting(50, "frontend") });
+  await expect(dialog).toHaveCSS("background-color", "color(srgb 0.4 0.466667 0.533333 / 0.5)");
+  await write(personal, { "palette.card": setting("#667788"), "cards.color": setting("#224466") });
+  await expect(dialog).toHaveCSS("background-color", "rgb(34, 68, 102)");
   await write(personal, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
   await expect.poll(blur).toBe("blur(0px)");
   await expect(sidebar).toHaveCSS("border-radius", "0px");

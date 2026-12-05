@@ -18,7 +18,7 @@ describe("differential preferences", () => {
     expect(values).toEqual({
       "palette.card": "transparent", "shape.cards": "0px", "header.sameAsPage": false, "cards.opacity": 0,
     });
-    expect(themeTokens(values)).toBe(":root{--ha-card-background:transparent!important;--ha-card-border-radius:0px!important}");
+    expect(themeTokens(values)).toBe(":root{--ha-card-background:transparent!important;--ha-card-border-radius:0px!important;--ha-dialog-surface-background:transparent!important}");
   });
 
   it("resolves all five precedence levels for each key and selects the mode within each profile", () => {
@@ -74,6 +74,10 @@ describe("differential preferences", () => {
     expect(sanitizeEntries({ "native.activity": entry(false, "frontend") }, false, false))
       .toEqual({ "native.activity": entry(false, "frontend") });
     expect(themeTokens({ "dialog.blur": "0px" })).toBe(":root{--ha-dialog-scrim-backdrop-filter:blur(0px)!important}");
+    expect(themeTokens({ "palette.card": "#aabbcc", "cards.color": "#123456", "dialog.surfaceOpacity": 0 }))
+      .toContain("--ha-dialog-surface-background:color-mix(in srgb,#123456 0%,transparent)!important");
+    expect(themeTokens({ "palette.card": "#aabbcc", "dialog.surfaceColor": "transparent" }))
+      .toContain("--ha-dialog-surface-background:transparent!important");
   });
 
   it("generates contrasting text and independent light and dark palettes from valid seeds", () => {

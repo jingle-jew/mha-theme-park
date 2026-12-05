@@ -32,8 +32,10 @@ export function themeTokens(values: Values): string {
   }
   const surfaceColor = values["dialog.surfaceColor"];
   const surfaceOpacity = values["dialog.surfaceOpacity"];
-  if (typeof surfaceColor === "string" || typeof surfaceOpacity === "number") {
-    const color = typeof surfaceColor === "string" ? surfaceColor : "var(--card-background-color,var(--ha-color-surface-default))";
+  const cardColor = values["cards.color"] ?? values["palette.card"];
+  if (typeof surfaceColor === "string" || typeof surfaceOpacity === "number" || typeof cardColor === "string") {
+    const color = typeof surfaceColor === "string" ? surfaceColor : typeof cardColor === "string" ? cardColor :
+      "var(--ha-card-background,var(--card-background-color,var(--ha-color-surface-default)))";
     tokens.set("ha-dialog-surface-background", typeof surfaceOpacity === "number"
       ? `color-mix(in srgb,${color} ${surfaceOpacity}%,transparent)` : color);
   }
