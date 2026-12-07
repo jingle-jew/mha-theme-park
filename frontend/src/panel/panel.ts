@@ -17,8 +17,10 @@ import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-p
 import { controlRow, formatted } from "./setting-control";
 import { panelStyles } from "./styles";
 import { NativeCompatibility } from "./native/compatibility";
-import { card, alert, expansion } from "./native/surfaces";
-import { input as nativeInput, select as nativeSelect, slider as nativeSlider, button as nativeButton, presetButton } from "./native/controls";
+import { card, alert, expansion, dialog } from "./native/surfaces";
+import { input as nativeInput, select as nativeSelect, slider as nativeSlider, button as nativeButton, toggle as nativeToggle, multiline as nativeMultiline, rgb as nativeRgb, presetButton } from "./native/controls";
+import { parseHexColor, formatHexColor } from "./native/color-editor";
+import { displayColor } from "./color";
 import { groups, pageFromPath, pageInfo, pageLink, plainNavigation, type PageId } from "./navigation";
 
 const tabNames = { home: "Studio", portee: "Portée", transfer: "Importer / exporter", diagnostic: "Diagnostics" };
@@ -109,6 +111,47 @@ class ThemeParkEditor extends LitElement {
   #transferError = "";
   #transferNotice = "";
   #saver?: ScreenSaver;
+  #yamlExpanded = false;
+  #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string} |
+    {kind:"confirm"; title:string; message:string; action:()=>void};
+  #closeDialog = () => { this.#dialog=undefined;this.requestUpdate(); };
+
+  #confirm(title:string,message:string,action:()=>void) {
+    this.#dialog={kind:"confirm",title,message,action};this.requestUpdate();
+  }
+
+  #specialDialog() {
+    const state=this.#dialog;
+    let title="", content=html``;
+    if(state?.kind==="confirm"){
+      title=state.title;
+      content=html`<div class="special-dialog"><p>${state.message}</p><div class="actions">
+        ${nativeButton(this.#ui,"Annuler",this.#closeDialog)}
+        ${nativeButton(this.#ui,"Confirmer",()=>{this.#closeDialog();state.action();},false,true)}
+      </div></div>`;
+    }else if(state?.kind==="color"){
+      title=state.def.label;
+      const channels=parseHexColor(state.raw);
+      const resolved=channels??parseHexColor(displayColor(state.inherited)??"");
+      const change=(raw:string)=>{state.raw=raw;this.requestUpdate();};
+      content=html`<div class="special-dialog color-editor">
+        <div class="color-sample" aria-label="Aperçu de la couleur"><span style=${styleMap({backgroundColor:resolved?formatHexColor(resolved.rgb,resolved.alpha):"transparent"})}></span></div>
+        ${!resolved?alert(this.#ui,"Couleur héritée non résolue. Choisissez une couleur explicite.","info"):nothing}
+        ${nativeRgb(this.#ui,this.hass??runtime.hass,{id:"advanced-color-rgb",label:"Couleur RGB",value:resolved?.rgb??[0,0,0],changed:rgb=>change(formatHexColor(rgb,resolved?.alpha??255))})}
+        <span>Opacité · ${Math.round((resolved?.alpha??255)*100/255)} %</span>
+        ${nativeSlider(this.#ui,{id:"advanced-color-alpha",label:"Opacité",value:resolved?.alpha??255,min:0,max:255,changed:alpha=>change(formatHexColor(resolved?.rgb??[0,0,0],alpha))})}
+        <span>Valeur HEX / transparent</span>
+        ${nativeInput(this.#ui,{id:"advanced-color-hex",label:"Valeur HEX",value:state.raw,placeholder:state.inherited,invalid:!!state.raw&&!channels,changed:change})}
+        ${state.raw&&!channels?alert(this.#ui,"Valeur de couleur invalide.","error"):nothing}
+        <div class="actions">${nativeButton(this.#ui,"Transparent",()=>change("transparent"))}
+          ${nativeButton(this.#ui,"Hériter",()=>change(""))}
+          ${nativeButton(this.#ui,"Annuler",this.#closeDialog)}
+          ${nativeButton(this.#ui,"Appliquer",()=>{if(state.raw&&!parseHexColor(state.raw))return;this.#set(state.key,state.def,state.raw||undefined);this.#closeDialog();},!!state.raw&&!channels,true)}
+        </div></div>`;
+    }
+    return dialog(this.#ui,title,content,!!state,this.#closeDialog);
+  }
+
 
   constructor() { super(); this.narrow = false; }
 
@@ -135,6 +178,7 @@ class ThemeParkEditor extends LitElement {
     if (id && id !== lastActor) {
       if (lastActor !== undefined) {
         drafts.clear();
+        this.#dialog=undefined;
         this.#owner = selectedOwner = "personal";
         this.#dashboard = selectedDashboard = "";
         this.#scopeApplication = selectedApplication = "frontend";
@@ -177,6 +221,7 @@ class ThemeParkEditor extends LitElement {
 
   #activatePage(tab: Tab): void {
     if (this.#tab !== tab) {
+      this.#dialog=undefined;
       this.#notice = "";
       this.#conflict = false;
       this.#errors.clear();
@@ -231,55 +276,51 @@ class ThemeParkEditor extends LitElement {
     const affected = importModules.filter(id => draft.dirtyFor(key => owns(id, key)));
     const toggle = (set: Set<ModuleId>, id: ModuleId, checked: boolean) => { if (checked) set.add(id); else set.delete(id); this.requestUpdate(); };
     const show = (entry: TransferChange["after"]) => entry ? JSON.stringify(entry.value) + " (" + entry.apply + ")" : "Hérité";
-    const choices = (ids: ModuleId[], set: Set<ModuleId>) => html`<div class="transfer-modules">${ids.map(id => html`
-      <label><input type="checkbox" .checked=${set.has(id)} @change=${(event: Event) => toggle(set, id, (event.target as HTMLInputElement).checked)}>${modules[id].label}</label>`)}</div>`;
-    return html`<div class="settings-column">
-      <section class="surface"><h2>Portée source et destination</h2>
+    const choices = (ids: ModuleId[], set: Set<ModuleId>, prefix:string) => html`<div class="transfer-modules">${ids.map(id=>nativeToggle(this.#ui,{id:prefix+"-"+id,label:modules[id].label,value:set.has(id),changed:checked=>toggle(set,id,checked)},true))}</div>`;
+    return html`<div class="settings-column native-transfer">
+      <section class="module-section">${this.#moduleCard(html`<h2>Portée source et destination</h2>
         <p class="description">Les presets contiennent uniquement les surcharges enregistrées de la portée sélectionnée, sans données personnelles ni thème d'origine.</p>
-        <div class="seed-row"><button class="secondary" @click=${() => this.#changeTab("portee")}>Choisir la portée</button>
-          <strong>${ownerNames[saved.owner]} · ${saved.dashboard || "Tous les dashboards"}</strong></div>
-      </section>
-      <section class="surface"><h2>Exporter</h2>
-        <label>Nom<input .value=${this.#exportName} maxlength="120" @input=${(event: Event) => { this.#exportName = (event.target as HTMLInputElement).value; this.requestUpdate(); }}></label>
-        ${choices(availableModules(), this.#exportModules)}
-        <div class="seed-row"><button class="secondary" @click=${() => { this.#exportModules = new Set(availableModules()); this.requestUpdate(); }}>Tout sélectionner</button>
-          <button class="secondary" @click=${() => { this.#exportModules.clear(); this.requestUpdate(); }}>Aucun</button></div>
+        <div class="seed-row">${nativeButton(this.#ui,"Choisir la portée",()=>this.#changeTab("portee"))}
+          <strong>${ownerNames[saved.owner]} · ${saved.dashboard||"Tous les dashboards"}</strong></div>`)}</section>
+      <section class="module-section">${this.#moduleCard(html`<h2>Exporter</h2>
+        <span>Nom</span>${nativeInput(this.#ui,{id:"export-name",label:"Nom",value:this.#exportName,changed:value=>{this.#exportName=value.slice(0,120);this.requestUpdate();}})}
+        ${choices(availableModules(),this.#exportModules,"export-module")}
+        <div class="actions">${nativeButton(this.#ui,"Tout sélectionner",()=>{this.#exportModules=new Set(availableModules());this.requestUpdate();})}
+          ${nativeButton(this.#ui,"Aucun",()=>{this.#exportModules.clear();this.requestUpdate();})}</div>
         <p>${Object.keys(selectedEntries).length} surcharges explicites</p>
         <div class="actions">
-          <button class="primary" ?disabled=${!Object.keys(selectedEntries).length} @click=${() => this.#download(JSON.stringify(preset, null, 2), "json", "application/json")}>Exporter le preset JSON</button>
-          <button class="secondary" ?disabled=${!report.faithful.length && !report.approximate.length} @click=${() => this.#download(report.yaml, "yaml", "text/yaml")}>Exporter YAML</button>
+          ${nativeButton(this.#ui,"Exporter le preset JSON",()=>this.#download(JSON.stringify(preset,null,2),"json","application/json"),!Object.keys(selectedEntries).length,true)}
+          ${nativeButton(this.#ui,"Exporter YAML",()=>this.#download(report.yaml,"yaml","text/yaml"),!report.faithful.length&&!report.approximate.length)}
         </div>
-        <details><summary>Rapport de compatibilité YAML</summary>
+        ${expansion(this.#ui,"Rapport de compatibilité YAML",html`
           <p class="description">Seules les variables explicites compatibles sont exportées. Le thème source n'est pas inclus ; le résultat n'est pas une reproduction autonome garantie. Vérifiez les licences avant redistribution.</p>
-          ${([["Correspondances directes", report.faithful], ["Approximations et portées perdues", report.approximate], ["Nécessitent MHA / non exportées", report.requiresMha], ["Références à vérifier", report.references]] as const).map(([label, keys]) => html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ") || "Aucune"}</p>`)}
-        </details>
-      </section>
-      <section class="surface"><h2>Importer un preset MHA</h2>
-        <label>Fichier JSON<input type="file" accept=".json,application/json" @change=${async (event: Event) => {
-          const file = (event.target as HTMLInputElement).files?.[0];
-          if (!file) return;
-          if (file.size > 500_000) { this.#transferError = "Fichier trop volumineux"; this.#importPreset = undefined; this.requestUpdate(); return; }
-          this.#loadPreset(await file.text());
-        }}></label>
-        <label>Ou coller le JSON<textarea rows="5" .value=${this.#importText} @input=${(event: Event) => { this.#importText = (event.target as HTMLTextAreaElement).value; this.#importPreset = undefined; this.#transferError = ""; this.requestUpdate(); }}></textarea></label>
-        <button class="secondary" @click=${() => this.#loadPreset(this.#importText)}>Valider le preset</button>
-        ${this.#importPreset ? html`<h3>${this.#importPreset.name}</h3>
-          ${this.#importPreset.partialModules?.includes("shapes") ? html`<p class="description">Ancien preset : le rayon des cartes est transféré vers Mise en forme sans remplacer les autres rayons.</p>` : nothing}
-          ${choices(Object.keys(this.#importPreset.modules) as ModuleId[], this.#importModules)}
-          <label>Mode<select .value=${this.#replaceImport ? "replace" : "merge"} @change=${(event: Event) => { this.#replaceImport = (event.target as HTMLSelectElement).value === "replace"; this.requestUpdate(); }}>
-            <option value="merge">Fusionner les surcharges</option><option value="replace">Remplacer uniquement les modules sélectionnés</option></select></label>
-          <p>${changes.length} modification(s) · ${changes.filter(change => change.before !== undefined).length} valeur(s) existante(s) concernée(s)</p>
-          ${affected.length ? html`<p class="error">Brouillons existants : ${affected.map(id => modules[id].label).join(", ")}. Enregistrez ou annulez-les dans leurs modules avant d'importer.</p>` : nothing}
-          <div class="variable-list">${changes.slice(0, 150).map(change => html`<div class="variable-row"><strong>${change.key}</strong><small>${show(change.before)} → ${show(change.after)}</small></div>`)}</div>
-          ${changes.length > 150 ? html`<small>${changes.length - 150} autres modifications.</small>` : nothing}
-          <button class="primary" ?disabled=${!!error || !changes.length || !!affected.length || this.#busy} @click=${() => {
-            for (const change of changes) draft.edit(change.key, change.after);
-            this.#transferNotice = "Import préparé dans les brouillons. Ouvrez chaque module pour prévisualiser puis enregistrer explicitement.";
-            this.#importPreset = undefined; this.requestUpdate();
-          }}>Préparer les brouillons</button>` : nothing}
-        ${error ? html`<p role="alert" class="error">${error}</p>` : nothing}
-        ${this.#transferNotice ? html`<p role="status">${this.#transferNotice}</p>` : nothing}
-      </section></div>`;
+          ${([["Correspondances directes",report.faithful],["Approximations et portées perdues",report.approximate],["Nécessitent MHA / non exportées",report.requiresMha],["Références à vérifier",report.references]] as const).map(([label,keys])=>html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ")||"Aucune"}</p>`)}
+        `,this.#yamlExpanded,value=>{this.#yamlExpanded=value;this.requestUpdate();})}
+      `)}</section>
+      <section class="module-section">${this.#moduleCard(html`<h2>Importer un preset MHA</h2>
+        <input id="preset-file" type="file" accept=".json,application/json" hidden @change=${async(event:Event)=>{
+          const input=event.currentTarget as HTMLInputElement;const file=input.files?.[0];input.value="";
+          if(!file)return;
+          if(file.size>500_000){this.#transferError="Fichier trop volumineux";this.#importPreset=undefined;this.requestUpdate();return;}
+          try{const text=await file.text();if(this.isConnected)this.#loadPreset(text);}
+          catch{this.#transferError="Impossible de lire le fichier.";this.#importPreset=undefined;this.requestUpdate();}
+        }}>
+        ${nativeButton(this.#ui,"Choisir un fichier JSON",()=>this.renderRoot.querySelector<HTMLInputElement>("#preset-file")?.click())}
+        ${nativeMultiline(this.#ui,this.hass??runtime.hass,{id:"preset-json",label:"Ou coller le JSON",value:this.#importText,changed:value=>{this.#importText=value;this.#importPreset=undefined;this.#transferError="";this.requestUpdate();}})}
+        ${nativeButton(this.#ui,"Valider le preset",()=>this.#loadPreset(this.#importText))}
+        ${this.#importPreset?html`<h3>${this.#importPreset.name}</h3>
+          ${this.#importPreset.partialModules?.includes("shapes")?alert(this.#ui,"Ancien preset : le rayon des cartes est transféré vers Mise en forme sans remplacer les autres rayons.","info"):nothing}
+          ${choices(Object.keys(this.#importPreset.modules) as ModuleId[],this.#importModules,"import-module")}
+          ${nativeSelect(this.#ui,{id:"import-mode",label:"Mode",value:this.#replaceImport?"replace":"merge",choices:[{value:"merge",label:"Fusionner les surcharges"},{value:"replace",label:"Remplacer uniquement les modules sélectionnés"}],changed:value=>{this.#replaceImport=value==="replace";this.requestUpdate();}})}
+          <p>${changes.length} modification(s) · ${changes.filter(change=>change.before!==undefined).length} valeur(s) existante(s) concernée(s)</p>
+          ${affected.length?alert(this.#ui,`Brouillons existants : ${affected.map(id=>modules[id].label).join(", ")}. Enregistrez ou annulez-les dans leurs modules avant d'importer.`,"warning"):nothing}
+          <div class="variable-list">${changes.slice(0,150).map(change=>card(this.#ui,html`<div class="special-row"><strong>${change.key}</strong><small>${show(change.before)} → ${show(change.after)}</small></div>`))}</div>
+          ${changes.length>150?html`<small>${changes.length-150} autres modifications.</small>`:nothing}
+          ${nativeButton(this.#ui,"Préparer les brouillons",()=>{for(const change of changes)draft.edit(change.key,change.after);this.#transferNotice="Import préparé dans les brouillons. Ouvrez chaque module pour prévisualiser puis enregistrer explicitement.";this.#importPreset=undefined;this.requestUpdate();},!!error||!changes.length||!!affected.length||this.#busy,true)}
+        `:nothing}
+        ${error?alert(this.#ui,error,"error"):nothing}
+        ${this.#transferNotice?alert(this.#ui,this.#transferNotice,"success"):nothing}
+      `)}</section></div>`;
   }
 
   #set(key: string, def: Definition, value: Value | undefined, application?: Application): void {
@@ -344,14 +385,11 @@ class ThemeParkEditor extends LitElement {
   }
 
   #resetCurrent(draft: Draft): void {
-    if (!confirm("Réinitialiser tous les réglages du profil sélectionné ? Enregistrez ensuite pour appliquer les changements.")) return;
-    draft.reset();
-    this.#errors.clear();
-    this.requestUpdate();
+    this.#confirm("Réinitialiser ce profil","Tous les réglages du profil seront réinitialisés dans le brouillon. Enregistrez ensuite pour appliquer.",()=>{draft.reset();this.#errors.clear();this.requestUpdate();});
   }
 
   async #resetOwner(owner: Owner): Promise<void> {
-    if (this.#busy || !confirm(`Réinitialiser les préférences de « ${ownerNames[owner]} » ?`)) return;
+    if (this.#busy) return;
     this.#busy = true;
     this.#notice = "";
     this.requestUpdate();
@@ -418,30 +456,20 @@ class ThemeParkEditor extends LitElement {
   }
 
   #scope(draft: Draft) {
-    const dash = this.#dashboards();
+    const dash=this.#dashboards();
+    const owners=(["personal",...(this.hass?.user?.is_admin?["shared"]:[]),"device"] as Owner[]).map(value=>({value,label:ownerNames[value]}));
     return html`
       <p class="description">Un profil personnel s’applique à votre compte. Les réglages partagés s’appliquent à tous les utilisateurs et les réglages de cet appareil restent dans ce navigateur.</p>
       <div class="form-grid">
-        <label>Propriétaire <select .value=${this.#owner} @change=${(event: Event) => this.#selectScope((event.target as HTMLSelectElement).value as Owner)}>
-          <option value="personal" ?selected=${this.#owner === "personal"}>${ownerNames.personal}</option>
-          ${this.hass?.user?.is_admin ? html`<option value="shared" ?selected=${this.#owner === "shared"}>${ownerNames.shared}</option>` : nothing}
-          <option value="device" ?selected=${this.#owner === "device"}>${ownerNames.device}</option>
-        </select></label>
-        <label>Dashboard ciblé <select .value=${this.#dashboard} ?disabled=${this.#owner === "device"}
-          @change=${(event: Event) => this.#selectScope(this.#owner, (event.target as HTMLSelectElement).value)}>
-          <option value="" ?selected=${!this.#dashboard}>Tous</option>${dash.map(([id, name]) => html`<option value=${id} ?selected=${id === this.#dashboard}>${name}</option>`)}
-        </select></label>
-        <label>Application par défaut <select .value=${this.#dashboard ? "dashboards" : this.#scopeApplication} ?disabled=${!!this.#dashboard}
-          @change=${(event: Event) => { this.#scopeApplication = selectedApplication = (event.target as HTMLSelectElement).value as Application; }}>
-          <option value="dashboards" ?selected=${!!this.#dashboard || this.#scopeApplication === "dashboards"}>Dashboards</option><option value="frontend" ?selected=${!this.#dashboard && this.#scopeApplication === "frontend"}>Tout Home Assistant</option>
-        </select></label>
+        ${nativeSelect(this.#ui,{id:"scope-owner",label:"Propriétaire",value:this.#owner,choices:owners,changed:value=>this.#selectScope(value as Owner)})}
+        ${nativeSelect(this.#ui,{id:"scope-dashboard",label:"Dashboard ciblé",value:this.#dashboard||"__all__",disabled:this.#owner==="device",choices:[{value:"__all__",label:"Tous"},...dash.map(([value,label])=>({value,label}))],changed:value=>this.#selectScope(this.#owner,value==="__all__"?"":value)})}
+        ${nativeSelect(this.#ui,{id:"scope-application",label:"Application par défaut",value:this.#dashboard?"dashboards":this.#scopeApplication,disabled:!!this.#dashboard,choices:[{value:"dashboards",label:"Dashboards"},{value:"frontend",label:"Tout Home Assistant"}],changed:value=>{this.#scopeApplication=selectedApplication=value as Application;this.requestUpdate();}})}
       </div>
       <p class="description">Pour changer la portée d’un réglage existant, utilisez l’icône cible à côté de ce réglage.</p>
       <div class="actions">
-        <button @click=${() => this.#resetCurrent(draft)}>Tout réinitialiser dans ce profil</button>
-        <button ?disabled=${this.#busy} @click=${() => void this.#resetOwner(this.#owner)}>Réinitialiser tous les profils de ce propriétaire</button>
-      </div>
-    `;
+        ${nativeButton(this.#ui,"Tout réinitialiser dans ce profil",()=>this.#resetCurrent(draft),this.#busy)}
+        ${nativeButton(this.#ui,"Réinitialiser tous les profils de ce propriétaire",()=>{const owner=this.#owner;this.#confirm("Réinitialiser tous les profils",`Réinitialiser les préférences de « ${ownerNames[owner]} » ? Cette action est immédiate.`,()=>void this.#resetOwner(owner));},this.#busy)}
+      </div>`;
   }
 
   #inherit(key: string, def: Definition, lower: Values, native: Record<string, string>): string {
@@ -556,56 +584,42 @@ class ThemeParkEditor extends LitElement {
       }
       this.#set(key, definition, value || undefined);
     };
-    return html`<section class="surface" aria-label="Variables CSS">
+    return html`<section class="module-section" aria-label="Variables CSS">${this.#moduleCard(html`
       <h2>Variables CSS</h2>
       <p class="description">Les variables sont détectées sur les surfaces ouvertes accessibles. Les déclarations masquées, feuilles inaccessibles et Shadow DOM fermés ne sont pas exhaustivement inspectables.</p>
       <div class="form-grid">
-        <label>Rechercher<input type="search" .value=${this.#variableSearch} @input=${(event: Event) => { this.#variableSearch = (event.target as HTMLInputElement).value; this.#variableLimit = 60; this.requestUpdate(); }}></label>
-        <label>Origine<select .value=${this.#variableOrigin} @change=${(event: Event) => { this.#variableOrigin = (event.target as HTMLSelectElement).value; this.requestUpdate(); }}>
-          <option value="">Toutes</option>${[...new Set([...found.values()].map(item => item.origin))].sort().map(origin => html`<option value=${origin} ?selected=${origin === this.#variableOrigin}>${origin}</option>`)}
-        </select></label>
-        <label>Variante<select .value=${this.#mode} @change=${(event: Event) => { this.#mode = (event.target as HTMLSelectElement).value as "" | Mode; this.requestUpdate(); }}>
-          <option value="" ?selected=${!this.#mode}>Les deux</option><option value="light" ?selected=${this.#mode === "light"}>Clair</option><option value="dark" ?selected=${this.#mode === "dark"}>Sombre</option></select></label>
-        <label><input type="checkbox" .checked=${this.#variableModified} @change=${(event: Event) => { this.#variableModified = (event.target as HTMLInputElement).checked; this.requestUpdate(); }}> Personnalisées seulement</label>
+        ${nativeInput(this.#ui,{id:"variable-search",label:"Rechercher",placeholder:"Rechercher une variable",value:this.#variableSearch,changed:value=>{this.#variableSearch=value;this.#variableLimit=60;this.requestUpdate();}})}
+        ${nativeSelect(this.#ui,{id:"variable-origin",label:"Origine",value:this.#variableOrigin||"__all__",choices:[{value:"__all__",label:"Toutes"},...[...new Set([...found.values()].map(item=>item.origin))].sort().map(value=>({value,label:value}))],changed:value=>{this.#variableOrigin=value==="__all__"?"":value;this.requestUpdate();}})}
+        ${nativeSelect(this.#ui,{id:"variable-mode",label:"Variante",value:this.#mode||"both",choices:[{value:"both",label:"Les deux"},{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}
+        ${nativeToggle(this.#ui,{id:"variable-modified",label:"Personnalisées seulement",value:this.#variableModified,changed:value=>{this.#variableModified=value;this.requestUpdate();}},true)}
       </div>
-      <div class="seed-row"><input aria-label="Nom de la nouvelle variable" placeholder="--ma-variable" .value=${this.#newVariable} @input=${(event: Event) => { this.#newVariable = (event.target as HTMLInputElement).value; this.requestUpdate(); }}>
-        <button class="secondary" ?disabled=${!validCssName(this.#newVariable.trim())} @click=${() => {
-          const name = this.#newVariable.trim();
-          this.#variables = [...(this.#variables ?? []).filter(item => item.name !== name), { name, origin: "Personnalisée", declared: "", inherited: "", mapped: mappedVariables.get(name) ?? [] }];
-          this.#variableSearch = name; this.#variableOrigin = ""; this.#variableModified = false; this.#newVariable = ""; this.requestUpdate();
-        }}>Ajouter</button>
-        <button class="text-button" @click=${() => { this.#variables = discoverVariables(runtime.tokens); this.requestUpdate(); }}>Actualiser la détection</button>
+      <div class="special-add">
+        ${nativeInput(this.#ui,{id:"new-variable",label:"Nom de la nouvelle variable",placeholder:"--ma-variable",value:this.#newVariable,changed:value=>{this.#newVariable=value;this.requestUpdate();}})}
+        ${nativeButton(this.#ui,"Ajouter",()=>{const name=this.#newVariable.trim();this.#variables=[...(this.#variables??[]).filter(item=>item.name!==name),{name,origin:"Personnalisée",declared:"",inherited:"",mapped:mappedVariables.get(name)??[]}];this.#variableSearch=name;this.#variableOrigin="";this.#variableModified=false;this.#newVariable="";this.requestUpdate();},!validCssName(this.#newVariable.trim()))}
+        ${nativeButton(this.#ui,"Actualiser la détection",()=>{this.#variables=discoverVariables(runtime.tokens);this.requestUpdate();})}
       </div>
       <small>${rows.length} variables · tri alphabétique</small>
-      <div class="variable-list">${rows.slice(0, this.#variableLimit).map(item => {
-        const base = variableKey(item.name);
-        const key = base + (this.#mode ? "@" + this.#mode : "");
-        const mapped = directPreference(item.name);
-        const mappedKey = mapped && mapped + (this.#mode && setting(mapped)?.modes ? "@" + this.#mode : "");
-        const advanced = entries[key];
-        const typed = mappedKey ? entries[mappedKey] : undefined;
-        const current = advanced ?? typed;
-        const effective = values[base] ?? (mapped ? values[mapped] : undefined) ?? item.inherited;
-        const lower = inherited[base] ?? (mapped ? inherited[mapped] : undefined) ?? item.inherited;
-        return html`<div class="variable-row">
-          <div><strong>${item.name}</strong><small>${item.origin}${item.mapped.length ? " · " + item.mapped.map(id => definitions[id]?.label ?? id).join(" / ") : ""}</small></div>
-          <small>Déclarée : ${item.declared || "Non accessible"} · Héritée : ${String(lower || "—")}</small>
-          <label>Personnalisation <input aria-label=${item.name} .value=${this.#errors.get(key) ?? String(current?.value ?? "")} placeholder=${String(lower ?? "")}
-            @change=${(event: Event) => edit(item.name, (event.target as HTMLInputElement).value)}></label>
-          <div class="seed-row"><small>Effective (résolution) : ${String(effective || "—")}</small>
-            ${typeof effective === "string" && /^#[0-9a-f]{3,8}$/i.test(effective) ? html`<span class="variable-swatch" style=${styleMap({ backgroundColor: effective })}></span>` : nothing}
-            ${current ? html`<button class="text-button" @click=${() => {
-              if (advanced) this.#set(key, setting(key)!, undefined);
-              else edit(item.name, "");
-            }}>Réinitialiser</button>` : nothing}
+      <div class="variable-list">${rows.slice(0,this.#variableLimit).map(item=>{
+        const base=variableKey(item.name),key=base+(this.#mode?"@"+this.#mode:""),mapped=directPreference(item.name);
+        const mappedKey=mapped&&mapped+(this.#mode&&setting(mapped)?.modes?"@"+this.#mode:"");
+        const advanced=entries[key],typed=mappedKey?entries[mappedKey]:undefined,current=advanced??typed;
+        const effective=values[base]??(mapped?values[mapped]:undefined)??item.inherited;
+        const lower=inherited[base]??(mapped?inherited[mapped]:undefined)??item.inherited;
+        return card(this.#ui,html`<div class="special-row" data-variable=${item.name}>
+          <strong>${item.name}</strong><small>${item.origin}${item.mapped.length?" · "+item.mapped.map(id=>definitions[id]?.label??id).join(" / "):""}</small>
+          <small>Déclarée : ${item.declared||"Non accessible"} · Héritée : ${String(lower||"—")}</small>
+          ${nativeInput(this.#ui,{id:"css-"+item.name,label:item.name,value:this.#errors.get(key)??String(current?.value??""),placeholder:String(lower??""),invalid:this.#errors.has(key),commitOnChange:true,changed:value=>edit(item.name,value)})}
+          <div class="actions"><small>Effective (résolution) : ${String(effective||"—")}</small>
+            ${typeof effective==="string"&&/^#[0-9a-f]{3,8}$/i.test(effective)?html`<span class="variable-swatch" style=${styleMap({backgroundColor:effective})}></span>`:nothing}
+            ${current||this.#errors.has(key)?nativeButton(this.#ui,"Réinitialiser",()=>{if(advanced)this.#set(key,setting(key)!,undefined);else edit(item.name,"");}):nothing}
           </div>
-          ${this.#errors.has(key) ? html`<small class="error">Valeur CSS refusée.</small>` : nothing}
-          ${mapped ? html`<small>Une valeur typée est enregistrée dans son module d'origine.</small>` : item.mapped.length ? html`<small>Variable composite : la surcharge avancée peut influencer les réglages graphiques; les styles locaux du composant peuvent rester prioritaires.</small>` : nothing}
-        </div>`;
+          ${this.#errors.has(key)?alert(this.#ui,"Valeur CSS refusée.","error"):nothing}
+          ${mapped?html`<small>Une valeur typée est enregistrée dans son module d'origine.</small>`:item.mapped.length?html`<small>Variable composite : la surcharge avancée peut influencer les réglages graphiques; les styles locaux du composant peuvent rester prioritaires.</small>`:nothing}
+        </div>`);
       })}</div>
-      ${rows.length > this.#variableLimit ? html`<button class="secondary" @click=${() => { this.#variableLimit += 60; this.requestUpdate(); }}>Afficher davantage</button>` : nothing}
+      ${rows.length>this.#variableLimit?nativeButton(this.#ui,"Afficher davantage",()=>{this.#variableLimit+=60;this.requestUpdate();}):nothing}
       <p class="description">La validation syntaxique ne garantit pas la compatibilité avec chaque composant. Les URL littérales et les constructions non autorisées sont refusées.</p>
-    </section>`;
+    `)}</section>`;
   }
 
   #settings(tab: ConfigTab, draft: Draft) {
@@ -636,6 +650,7 @@ class ThemeParkEditor extends LitElement {
         resettable ? formatted(values[key], def) : this.#inherit(key, def, inherited, native);
       return controlRow({
         ui:this.#ui, hass, narrow:this.narrow,
+        openColor:def.type==="color"?()=>{this.#dialog={kind:"color",key:entryKey,def,raw:String(profile.entries[entryKey]?.value??""),inherited:inheritedValue};this.requestUpdate();}:undefined,
         id: entryKey, entry: profile.entries[entryKey], def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
         description: descriptions[key], resettable, dashboard: !!profile.dashboard, dashboards: board, sensors,
         set: (value, application) => this.#set(entryKey, def, value, application),
@@ -701,13 +716,18 @@ class ThemeParkEditor extends LitElement {
         <dt>Éléments en Shadow DOM</dt><dd>${"attachShadow" in Element.prototype ? "Pris en charge" : "Indisponibles"}</dd>
         ${[...runtime.diagnostics].map(([feature, state]) => html`<dt>${feature}</dt><dd>${state}</dd>`)}
       </dl>
+      <h2>Compatibilité des composants</h2>
+      <dl class="diag">${Object.entries(this.#ui.snapshot()).map(([name,status])=>html`<dt>${name}</dt><dd>${status==="native"?"Natif":status==="loading"?"Chargement":"Secours"}</dd>`)}</dl>
       <div class="actions">
-        <button @click=${() => runtime.setSafe(!runtime.safe)}>${runtime.safe ? "Réactiver dans cet onglet" : "Suspendre dans cet onglet"}</button>
-        ${this.hass?.user?.is_admin ? html`<button ?disabled=${!runtime.loaded} @click=${async () => {
-          try { await runtime.setGlobal(!runtime.snapshot.enabled); this.#notice = "Interrupteur général mis à jour."; }
-          catch { this.#notice = "Impossible de modifier l’interrupteur général."; }
-          this.requestUpdate();
-        }}>${runtime.snapshot.enabled ? "Suspendre pour tous" : "Réactiver pour tous"}</button>` : nothing}
+        ${nativeButton(this.#ui,runtime.safe?"Réactiver dans cet onglet":"Suspendre dans cet onglet",()=>runtime.setSafe(!runtime.safe))}
+        ${this.hass?.user?.is_admin?nativeButton(this.#ui,runtime.snapshot.enabled?"Suspendre pour tous":"Réactiver pour tous",()=>{
+          const enabled=!runtime.snapshot.enabled;
+          this.#confirm(enabled?"Réactiver pour tous":"Suspendre pour tous","Ce réglage concerne tous les utilisateurs.",async()=>{
+            try{await runtime.setGlobal(enabled);this.#notice="Interrupteur général mis à jour.";}
+            catch{this.#notice="Impossible de modifier l’interrupteur général.";}
+            this.requestUpdate();
+          });
+        },!runtime.loaded):nothing}
       </div>
       <p class="description">Pour désactiver MHA dans un onglet depuis n’importe quelle page, ajoutez <code>?mha_safe=1</code> à son adresse.</p>
       <p role="status">${this.#notice}</p>
@@ -768,14 +788,14 @@ class ThemeParkEditor extends LitElement {
         ${runtime.safe ? alert(this.#ui,"Personnalisations suspendues dans cet onglet.","warning") : nothing}
         ${runtime.loaded && !runtime.snapshot.enabled ? alert(this.#ui,"L’interrupteur général suspend les personnalisations.","warning") : nothing}
         ${!runtime.loaded && tab !== "diagnostic" ? html`<p role="status">${runtime.failed ? "Les préférences sont indisponibles. Rechargez la page pour réessayer." : "Connexion aux préférences…"}</p>` :
-          configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="surface wide">${tab === "portee" ? this.#scope(draft) : this.#diagnostics()}</section>`}
+          configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="module-section wide">${this.#moduleCard(tab === "portee" ? this.#scope(draft) : this.#diagnostics())}</section>`}
         ${runtime.loaded && tab !== "diagnostic" && tab !== "home" && tab !== "transfer" ? this.#footer(draft, tabName(tab)) : nothing}
       </main>`;
     return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>
       ${this.#ui.available("ha-top-app-bar-fixed") ? html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
         ${tab !== "home" ? back : nothing}<h1 slot="title">${title}</h1>${scope}${content}
       </ha-top-app-bar-fixed>` : html`<header class="native-fallback-header">${tab !== "home" ? back : html`<ha-menu-button></ha-menu-button>`}<h1>${title}</h1>${scope}</header>${content}`}
-    </div>`;
+    ${this.#specialDialog()}</div>`;
   }
 
 }

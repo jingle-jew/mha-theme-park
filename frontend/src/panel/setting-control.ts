@@ -3,6 +3,7 @@ import type { Hass } from "../ha";
 import type { NativeCompatibility } from "./native/compatibility";
 import { input, select, toggle, slider, multiline, time, entity, button, iconButton } from "./native/controls";
 import { displayColor } from "./color";
+import { parseHexColor, formatHexColor } from "./native/color-editor";
 import { type Application, type Definition, type Entry, type Value, validValue } from "../registry";
 
 export const choiceNames: Record<string, string> = {
@@ -34,6 +35,7 @@ export interface Control {
   ui: NativeCompatibility;
   hass?: Hass;
   narrow?: boolean;
+  openColor?: () => void;
   id: string;
   def: Definition;
   entry?: Entry;
@@ -116,7 +118,7 @@ function editor(control: Control): TemplateResult {
   const suffix=def.type==="length"?"px":def.suffix;
   const color=def.type==="color"?pickerValue(value)??pickerValue(control.inherited):undefined;
   return html`<div class="input-line">
-    ${def.type==="color"?html`<span class="native-color-choice" title=${color??"Couleur native selon le composant"}>${input(ui,{id:id+"-color",label:"Sélecteur · "+def.label,type:"color",value:color??"#000000",changed:next=>control.set(next)})}${!color?html`<small>?</small>`:nothing}</span>`:nothing}
+    ${def.type==="color"?html`<span class="native-color-choice" title=${color??"Couleur native selon le composant"}>${input(ui,{id:id+"-color",label:"Sélecteur · "+def.label,type:"color",value:color??"#000000",changed:next=>{const channels=parseHexColor(next);const alpha=parseHexColor(value)?.alpha??255;if(channels)control.set(formatHexColor(channels.rgb,alpha));}})}${!color?html`<small>?</small>`:nothing}</span>`:nothing}
     ${input(ui,{...field,type:"text",inputmode:def.type==="number"||def.type==="length"?"decimal":"text",suffix,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||(def.type==="color"?"Natif":def.type==="image"?"/local/image.jpg":"Natif")})}
     ${suffix&&!ui.available("ha-input")?html`<span class="muted">${suffix}</span>`:nothing}
   </div>`;
@@ -133,6 +135,7 @@ export function controlRow(control: Control): TemplateResult {
       ${control.raw!==undefined?html`<small class="error" role="status">Valeur invalide.</small>`:nothing}
     </div>
     <div class="setting-tools">
+      ${control.openColor?iconButton(ui,"Couleur avancée · "+def.label,"mdi:palette",control.openColor):nothing}
       ${entry||control.resettable||control.raw!==undefined?iconButton(ui,"Réinitialiser · "+def.label,"mdi:undo-variant",()=>control.set(undefined)):nothing}
       ${entry&&!dashboard&&!def.application&&!def.interfaceWide&&!def.device?html`<details class="setting-scope">
         <summary title=${entry.apply==="frontend"?"Tout Home Assistant":"Dashboards"} aria-label=${"Portée · "+def.label}><ha-icon .icon=${"mdi:target"} aria-hidden="true"></ha-icon></summary>

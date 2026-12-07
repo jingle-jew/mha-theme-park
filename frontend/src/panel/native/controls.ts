@@ -21,6 +21,7 @@ export interface InputField extends Field<string> {
   invalid?: boolean;
   inputmode?: "decimal" | "numeric" | "text";
   suffix?: string;
+  commitOnChange?: boolean;
 }
 export type Choice = { value: string; label: string };
 type SliderField = Field<number> & { min: number; max: number; step?: number };
@@ -32,11 +33,11 @@ export function input(ui: NativeCompatibility, field: InputField): TemplateResul
       .placeholder=${field.placeholder ?? ""} .min=${field.min} .max=${field.max}
       .step=${field.step ?? "any"} .inputmode=${field.inputmode ?? ""} .inputSuffix=${field.suffix ?? ""} .spellcheck=${false} .disabled=${!!field.disabled} .invalid=${!!field.invalid}
       aria-describedby=${field.description ? field.id+"-description" : nothing}
-      @input=${change}></ha-input>` : html`
+      @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}></ha-input>` : html`
     <input aria-label=${field.label} id=${field.id} type=${field.type ?? "text"} .value=${live(field.value)}
       placeholder=${field.placeholder ?? ""} min=${field.min ?? nothing} max=${field.max ?? nothing}
       step=${field.step ?? "any"} inputmode=${field.inputmode ?? nothing} ?disabled=${field.disabled} aria-invalid=${!!field.invalid}
-      aria-describedby=${field.description ? field.id+"-description" : nothing} @input=${change}>`;
+      aria-describedby=${field.description ? field.id+"-description" : nothing} @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}>`;
 }
 
 export function select(ui: NativeCompatibility, field: Field<string> & { choices: readonly Choice[] }): TemplateResult {

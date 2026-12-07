@@ -626,7 +626,7 @@ test("non-admin isolation, permissions and concurrent edits use the live WebSock
     await page.evaluate((data) => localStorage.setItem("hassTokens", JSON.stringify(data)), viewerTokens);
     await openPanel(page);
     await openTab(page, "Portée");
-    await expect(page.getByLabel("Propriétaire").locator('option[value="shared"]')).toHaveCount(0);
+    await expect.poll(()=>nativeSelect(page,"scope-owner").evaluate((el:any)=>el.options.some((o:any)=>o.value==="shared"))).toBe(false);
   } finally {
     const current = await get(viewer);
     const revisions = Object.fromEntries(current.documents.filter((item) => item.owner === "personal").map((item) => [item.dashboard, item.revision]));

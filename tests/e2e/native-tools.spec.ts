@@ -1,0 +1,106 @@
+import {expect,test,type Page} from "@playwright/test";
+import {login,connect} from "../lab/provision.mjs";
+const editor=(page:Page)=>page.locator("mha-theme-park-editor");
+const button=(page:Page,name:string)=>editor(page).getByRole("button",{name,exact:true});
+const input=(page:Page,id:string)=>editor(page).locator(`ha-input[id="${id}"] input`);
+const modal=(page:Page)=>editor(page).locator("ha-dialog");
+async function choose(page:Page,id:string,value:string){
+  const select=editor(page).locator(`ha-select[id="${id}"]`);
+  await select.click();
+  const index=await select.locator("ha-dropdown-item").evaluateAll((items,v)=>items.findIndex((item:any)=>item.value===v),value);
+  expect(index).toBeGreaterThanOrEqual(0);
+  await select.locator("ha-dropdown-item").nth(index).click();
+}
+test.beforeEach(async({page})=>{
+  const tokens=await login();
+  await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),tokens);
+});
+test("native scope and diagnostics confirmations do not change settings when canceled",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try{
+    const before=await ws.call({type:"mha_theme_park/get"});
+    await page.goto("/mha-theme-park/scope");
+    await expect(editor(page).locator("#scope-owner")).toBeVisible();
+    await choose(page,"scope-owner","device");
+    await expect.poll(()=>editor(page).locator("#scope-dashboard").evaluate((e:any)=>e.disabled)).toBe(true);
+    await choose(page,"scope-owner","personal");
+    await choose(page,"scope-dashboard","lab-main");
+    await expect.poll(()=>editor(page).locator("#scope-application").evaluate((e:any)=>e.disabled)).toBe(true);
+    await choose(page,"scope-dashboard","__all__");
+    await button(page,"Réinitialiser tous les profils de ce propriétaire").click();
+    await expect(modal(page).getByText("Cette action est immédiate.",{exact:false})).toBeVisible();
+    await modal(page).getByRole("button",{name:"Annuler",exact:true}).click();
+    await expect.poll(()=>modal(page).evaluate((e:any)=>e.open)).toBe(false);
+    await page.goto("/mha-theme-park/diagnostics");
+    await expect(editor(page).getByRole("heading",{name:"Compatibilité des composants"})).toBeVisible();
+    await button(page,"Suspendre dans cet onglet").click();
+    await expect(button(page,"Réactiver dans cet onglet")).toBeVisible();
+    await button(page,"Réactiver dans cet onglet").click();
+    await button(page,"Suspendre pour tous").click();
+    await modal(page).getByRole("button",{name:"Annuler",exact:true}).click();
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
+  }finally{ws.close();}
+});
+test("native transfer validates pasted and local JSON and prepares only drafts",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try{
+    const before=await ws.call({type:"mha_theme_park/get"});
+    await page.goto("/mha-theme-park/transfer");
+    const text=editor(page).locator("#preset-json textarea");
+    await text.fill("not json");
+    await button(page,"Valider le preset").click();
+    await expect(editor(page).locator("ha-alert").filter({hasText:/JSON|invalide/i})).toBeVisible();
+    const preset={format:"mha-theme-park-preset",schemaVersion:1,name:"Lab import",modules:{palette:{preferences:{"palette.primary":{value:"#345678",apply:"frontend"}}}}};
+    await editor(page).locator("#preset-file").setInputFiles({name:"preset.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(preset))});
+    await expect(editor(page).getByRole("heading",{name:"Lab import"})).toBeVisible();
+    await expect(button(page,"Préparer les brouillons")).toBeEnabled();
+    await button(page,"Préparer les brouillons").click();
+    await expect(editor(page).getByText("Import préparé dans les brouillons.",{exact:false})).toBeVisible();
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
+    await editor(page).getByRole("button",{name:"Retour à MHA Theme Park"}).click();
+    await editor(page).locator('[data-mha-page="palette"]').click();
+    await expect(input(page,"palette.primary")).toHaveValue("#345678");
+    await button(page,"Annuler").click();
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
+  }finally{ws.close();}
+});
+test("native CSS variable editor rejects unsafe values and retains drafts",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try{
+    const before=await ws.call({type:"mha_theme_park/get"});
+    await page.goto("/mha-theme-park/advanced");
+    await input(page,"new-variable").fill("--lab-native-test");
+    await button(page,"Ajouter").click();
+    const variable=input(page,"css---lab-native-test");
+    await variable.fill("url(http://example.com)");
+    await variable.press("Tab");
+    await expect(editor(page).getByText("Valeur CSS refusée.")).toBeVisible();
+    await expect(button(page,"Enregistrer")).toBeDisabled();
+    await variable.fill("calc(2px + 3px)");
+    await variable.press("Tab");
+    await expect(button(page,"Enregistrer")).toBeEnabled();
+    await button(page,"Annuler").click();
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
+  }finally{ws.close();}
+});
+test("advanced native color dialog preserves alpha and applies only on confirmation",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try{
+    const before=await ws.call({type:"mha_theme_park/get"});
+    await page.goto("/mha-theme-park/palette");
+    const original=await input(page,"palette.primary").inputValue();
+    await button(page,"Couleur avancée · Couleur primaire").click();
+    const hex=input(page,"advanced-color-hex");
+    await hex.fill("#12345678");
+    await modal(page).locator("#advanced-color-rgb input[type=color]").fill("#446688");
+    await expect(hex).toHaveValue("#44668878");
+    await modal(page).getByRole("button",{name:"Annuler",exact:true}).click();
+    await expect(input(page,"palette.primary")).toHaveValue(original);
+    await button(page,"Couleur avancée · Couleur primaire").click();
+    await hex.fill("#44668878");
+    await modal(page).getByRole("button",{name:"Appliquer"}).click();
+    await expect(input(page,"palette.primary")).toHaveValue("#44668878");
+    await button(page,"Annuler").click();
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
+  }finally{ws.close();}
+});

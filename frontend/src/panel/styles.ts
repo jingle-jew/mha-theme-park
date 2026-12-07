@@ -323,4 +323,16 @@ export const panelStyles = css`
     .native-statusbar { align-items:stretch; }
     .fallback-setting { grid-template-columns:1fr; }
   }
+
+  .special-dialog { display:grid; gap:12px; padding:16px; min-width:0; }
+  .special-dialog .actions { justify-content:flex-end; }
+  .color-editor { width:min(380px,75vw); }
+  .color-sample { height:56px; border-radius:var(--ha-card-border-radius,12px); overflow:hidden; background:repeating-conic-gradient(#aaa 0% 25%,#eee 0% 50%) 0 0/16px 16px; }
+  .color-sample span { display:block; height:100%; }
+  .special-row { display:grid; gap:6px; padding:12px; overflow-wrap:anywhere; min-width:0; }
+  .special-add { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .special-add ha-input { flex:1 1 180px; min-width:0; }
+  .native-transfer ha-selector { width:100%; min-width:0; }
+  .special-row ha-input { width:100%; }
+  .diag { overflow-wrap:anywhere; }
 `;
