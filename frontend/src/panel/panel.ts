@@ -16,9 +16,11 @@ import { appearancePreview } from "./preview";
 import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
 import { controlRow, formatted } from "./setting-control";
 import { panelStyles } from "./styles";
+import { NativeCompatibility } from "./native/compatibility";
+import { card, alert } from "./native/surfaces";
+import { groups, pageFromPath, pageInfo, pageLink, plainNavigation, type PageId } from "./navigation";
 
 const tabNames = { home: "Studio", portee: "Portée", transfer: "Importer / exporter", diagnostic: "Diagnostics" };
-const tabIcons = { home: "mdi:view-grid-outline", portee: "mdi:target", transfer: "mdi:swap-horizontal", diagnostic: "mdi:cog-outline" };
 
 const descriptions: Record<string, string> = {
   "charts.barInterval": "Automatique par défaut : adapte le nombre de barres à la taille du graphique et à sa période. Un intervalle manuel peut produire davantage de barres.",
@@ -56,12 +58,11 @@ function glyph(icon: string) {
   return html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>`;
 }
 
-type Tab = keyof typeof tabNames | ModuleId;
+type Tab = PageId;
 const ownerNames: Record<Owner, string> = { personal: "Mes préférences", shared: "Partagé", device: "Cet appareil" };
 type ConfigTab = ModuleId;
 const drafts = new Map<string, Draft>();
 let lastActor: string | undefined;
-let selectedTab: Tab = "home";
 let selectedOwner: Owner = "personal";
 let selectedDashboard = "";
 let selectedApplication: Application = "frontend";
@@ -69,7 +70,6 @@ let selectedApplication: Application = "frontend";
 
 function configTab(tab: Tab): tab is ConfigTab { return Object.hasOwn(modules, tab); }
 function tabName(tab: Tab): string { return configTab(tab) ? modules[tab].label : tabNames[tab]; }
-function tabIcon(tab: Tab): string { return configTab(tab) ? modules[tab].icon : tabIcons[tab]; }
 function matchesTab(tab: Tab): (key: string) => boolean { return configTab(tab) ? key => owns(tab, key) : () => true; }
 const availableModules = () => moduleIds.filter(id => id === "advanced" || visualKeys(id).length > 0);
 function keyOf(key: DocumentKey): string { return `${key.owner}:${key.dashboard}`; }
@@ -79,7 +79,8 @@ class ThemeParkEditor extends LitElement {
   static styles = panelStyles;
   declare hass?: Hass;
   declare narrow: boolean;
-  #tab: Tab = selectedTab;
+  #tab: Tab = pageFromPath(location.pathname);
+  #ui = new NativeCompatibility(this);
   #owner: Owner = selectedOwner;
   #dashboard = selectedDashboard;
   #scopeApplication: Application = selectedApplication;
@@ -113,12 +114,17 @@ class ThemeParkEditor extends LitElement {
     super.connectedCallback();
     runtime.addEventListener("change", this.#runtimeChanged);
     runtime.addEventListener("effects", this.#runtimeChanged);
+    window.addEventListener("location-changed", this.#routeChanged);
+    window.addEventListener("popstate", this.#routeChanged);
+    this.#routeChanged();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     runtime.removeEventListener("change", this.#runtimeChanged);
     runtime.removeEventListener("effects", this.#runtimeChanged);
+    window.removeEventListener("location-changed", this.#routeChanged);
+    window.removeEventListener("popstate", this.#routeChanged);
     this.#saver?.close();
   }
 
@@ -130,7 +136,7 @@ class ThemeParkEditor extends LitElement {
         this.#owner = selectedOwner = "personal";
         this.#dashboard = selectedDashboard = "";
         this.#scopeApplication = selectedApplication = "frontend";
-        this.#tab = selectedTab = "home";
+        this.#tab = pageFromPath(location.pathname);
       }
       lastActor = id;
     }
@@ -157,13 +163,23 @@ class ThemeParkEditor extends LitElement {
       .map(([id, panel]) => [id, id === "home" ? "Accueil" : panel.title || (id === "lovelace" ? "Aperçu" : id)]);
   }
 
+  #routeChanged = (): void => {
+    if (!/^\/mha-theme-park(?:\/|$)/.test(location.pathname)) return;
+    this.#activatePage(pageFromPath(location.pathname));
+  };
+
   #changeTab(tab: Tab): void {
+    if (location.pathname !== pageLink(tab)) navigate(pageLink(tab, location.search));
+    else this.#activatePage(tab);
+  }
+
+  #activatePage(tab: Tab): void {
     if (this.#tab !== tab) {
       this.#notice = "";
       this.#conflict = false;
       this.#errors.clear();
     }
-    this.#tab = selectedTab = tab;
+    this.#tab = tab;
     if (tab === "advanced" && !this.#variables) this.#variables = discoverVariables(runtime.tokens);
     this.requestUpdate();
   }
@@ -216,12 +232,12 @@ class ThemeParkEditor extends LitElement {
     const choices = (ids: ModuleId[], set: Set<ModuleId>) => html`<div class="transfer-modules">${ids.map(id => html`
       <label><input type="checkbox" .checked=${set.has(id)} @change=${(event: Event) => toggle(set, id, (event.target as HTMLInputElement).checked)}>${modules[id].label}</label>`)}</div>`;
     return html`<div class="settings-column">
-      <section class="surface"><h3>Portée source et destination</h3>
+      <section class="surface"><h2>Portée source et destination</h2>
         <p class="description">Les presets contiennent uniquement les surcharges enregistrées de la portée sélectionnée, sans données personnelles ni thème d'origine.</p>
         <div class="seed-row"><button class="secondary" @click=${() => this.#changeTab("portee")}>Choisir la portée</button>
           <strong>${ownerNames[saved.owner]} · ${saved.dashboard || "Tous les dashboards"}</strong></div>
       </section>
-      <section class="surface"><h3>Exporter</h3>
+      <section class="surface"><h2>Exporter</h2>
         <label>Nom<input .value=${this.#exportName} maxlength="120" @input=${(event: Event) => { this.#exportName = (event.target as HTMLInputElement).value; this.requestUpdate(); }}></label>
         ${choices(availableModules(), this.#exportModules)}
         <div class="seed-row"><button class="secondary" @click=${() => { this.#exportModules = new Set(availableModules()); this.requestUpdate(); }}>Tout sélectionner</button>
@@ -233,10 +249,10 @@ class ThemeParkEditor extends LitElement {
         </div>
         <details><summary>Rapport de compatibilité YAML</summary>
           <p class="description">Seules les variables explicites compatibles sont exportées. Le thème source n'est pas inclus ; le résultat n'est pas une reproduction autonome garantie. Vérifiez les licences avant redistribution.</p>
-          ${([["Correspondances directes", report.faithful], ["Approximations et portées perdues", report.approximate], ["Nécessitent MHA / non exportées", report.requiresMha], ["Références à vérifier", report.references]] as const).map(([label, keys]) => html`<h4>${label} (${keys.length})</h4><p class="description">${keys.join(", ") || "Aucune"}</p>`)}
+          ${([["Correspondances directes", report.faithful], ["Approximations et portées perdues", report.approximate], ["Nécessitent MHA / non exportées", report.requiresMha], ["Références à vérifier", report.references]] as const).map(([label, keys]) => html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ") || "Aucune"}</p>`)}
         </details>
       </section>
-      <section class="surface"><h3>Importer un preset MHA</h3>
+      <section class="surface"><h2>Importer un preset MHA</h2>
         <label>Fichier JSON<input type="file" accept=".json,application/json" @change=${async (event: Event) => {
           const file = (event.target as HTMLInputElement).files?.[0];
           if (!file) return;
@@ -245,7 +261,7 @@ class ThemeParkEditor extends LitElement {
         }}></label>
         <label>Ou coller le JSON<textarea rows="5" .value=${this.#importText} @input=${(event: Event) => { this.#importText = (event.target as HTMLTextAreaElement).value; this.#importPreset = undefined; this.#transferError = ""; this.requestUpdate(); }}></textarea></label>
         <button class="secondary" @click=${() => this.#loadPreset(this.#importText)}>Valider le preset</button>
-        ${this.#importPreset ? html`<h4>${this.#importPreset.name}</h4>
+        ${this.#importPreset ? html`<h3>${this.#importPreset.name}</h3>
           ${this.#importPreset.partialModules?.includes("shapes") ? html`<p class="description">Ancien preset : le rayon des cartes est transféré vers Mise en forme sans remplacer les autres rayons.</p>` : nothing}
           ${choices(Object.keys(this.#importPreset.modules) as ModuleId[], this.#importModules)}
           <label>Mode<select .value=${this.#replaceImport ? "replace" : "merge"} @change=${(event: Event) => { this.#replaceImport = (event.target as HTMLSelectElement).value === "replace"; this.requestUpdate(); }}>
@@ -364,7 +380,7 @@ class ThemeParkEditor extends LitElement {
     if (!this.#canPreview(path)) return;
     const document = draft.documentFor(matchesTab(this.#tab));
     if (this.#hasCssCycles(document)) return;
-    runtime.setPreview(document, path);
+    runtime.setPreview(document, path, pageLink(this.#tab, location.search));
     navigate(`/${path}`);
   }
 
@@ -472,7 +488,7 @@ class ThemeParkEditor extends LitElement {
     return html`
       <section class="surface palette-section" aria-labelledby="palette-title">
         <div class="section-title">
-          <div><h3 id="palette-title">Palette</h3><p class="description">Des nuances accordées, du fond aux accents.</p></div>
+          <div><h2 id="palette-title">Palette</h2><p class="description">Des nuances accordées, du fond aux accents.</p></div>
           <div class="segmented" role="group" aria-label="Mode de couleur">
             ${([["", "Les deux"], ["light", "Clair"], ["dark", "Sombre"]] as const).map(([id, label]) =>
               html`<button type="button" aria-pressed=${id === this.#mode} @click=${() => {
@@ -517,7 +533,7 @@ class ThemeParkEditor extends LitElement {
 
   #shapes(draft: Draft, values: Values) {
     return html`<section class="surface" aria-labelledby="shapes-title">
-      <div class="section-title"><div><h3 id="shapes-title">Formes</h3><p class="description">L’arrondi des cartes et des commandes.</p></div></div>
+      <div class="section-title"><div><h2 id="shapes-title">Formes</h2><p class="description">L’arrondi des cartes et des commandes.</p></div></div>
       <div class="preset-grid shape-grid">
         ${shapes.map((shape) => {
           const radii = shapeValues(shape);
@@ -571,7 +587,7 @@ class ThemeParkEditor extends LitElement {
       this.#set(key, definition, value || undefined);
     };
     return html`<section class="surface" aria-label="Variables CSS">
-      <h3>Variables CSS</h3>
+      <h2>Variables CSS</h2>
       <p class="description">Les variables sont détectées sur les surfaces ouvertes accessibles. Les déclarations masquées, feuilles inaccessibles et Shadow DOM fermés ne sont pas exhaustivement inspectables.</p>
       <div class="form-grid">
         <label>Rechercher<input type="search" .value=${this.#variableSearch} @input=${(event: Event) => { this.#variableSearch = (event.target as HTMLInputElement).value; this.#variableLimit = 60; this.requestUpdate(); }}></label>
@@ -664,7 +680,7 @@ class ThemeParkEditor extends LitElement {
         (!floatingSidebar || key !== "sidebar.shadow"))
       .map(([key, def]) => field(key, def));
     const groupSection = (group: string, name = group) => html`<section class="surface" aria-label=${name}>
-      <h3>${name}</h3>
+      <h2>${name}</h2>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}
       ${group === "Graphiques" && ["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) ? html`<p class="description">Les barres agrègent les échantillons numériques compatibles dans des intervalles de temps. Les heures indiquent le centre de l’intervalle. Les graphiques statistiques à barres natifs ou séries complexes conservent leurs valeurs d’origine.</p>` : nothing}
       ${fields(group)}
@@ -675,7 +691,7 @@ class ThemeParkEditor extends LitElement {
     return html`<div class="layout">
       <div class="settings-column">
         <section class="surface module-state" aria-label="État du module">
-          <div><h3>${moduleSuspended ? "Suspendu" : "Personnalisation active"}</h3>
+          <div><h2>${moduleSuspended ? "Suspendu" : "Personnalisation active"}</h2>
           <p class="description">La suspension conserve vos réglages et retire leurs effets.</p></div>
           <label>Dans ce profil <select .value=${suspension === undefined ? "inherit" : suspension ? "paused" : "active"} @change=${(event: Event) => {
             const value = (event.target as HTMLSelectElement).value;
@@ -689,7 +705,7 @@ class ThemeParkEditor extends LitElement {
         </section>
         ${tab === "palette" ? this.#palette(draft, values, mode) : nothing}
         ${tab === "shapes" ? this.#shapes(draft, values) : nothing}
-        ${tab === "charts" || tab === "gauges" ? html`<section class="surface"><h3>Style de représentation</h3>
+        ${tab === "charts" || tab === "gauges" ? html`<section class="surface"><h2>Style de représentation</h2>
           <p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
           <div class="visual-catalog">${(tab === "charts" ? chartStyles : gaugeStyles).map(([id,label]) => html`<button class="preset" aria-pressed=${values[tab+".style"] === id} @click=${() => this.#set(tab+".style", definitions[tab+".style"]!, id)}>
             ${tab === "charts" ? chartPreview(id) : gaugePreview(id)}<span class="preset-name">${label}</span>
@@ -701,7 +717,7 @@ class ThemeParkEditor extends LitElement {
       </div>
       <aside class="surface preview" aria-label="Aperçu des réglages">
         <div class="section-title">
-          <h3>${tab === "wall" ? "Essayer le mode mural" : "Aperçu"}</h3>
+          <h2>${tab === "wall" ? "Essayer le mode mural" : "Aperçu"}</h2>
           ${tab !== "wall" ? html`<small>Exemple · ${mode === "dark" ? "Sombre" : "Clair"}</small>` : nothing}
         </div>
         ${tab === "charts" ? html`<div class="visual-live"><small>Température du séjour · démonstration</small><strong>28 °C</strong>${chartPreview(String(values["charts.style"] ?? "native"), values, true)}</div>` :
@@ -754,21 +770,40 @@ class ThemeParkEditor extends LitElement {
     `;
   }
 
+  #link(tab: Exclude<Tab, "home">, status?: string) {
+    const info = pageInfo(tab);
+    const href = pageLink(tab, location.search);
+    const description = [info.description,status].filter(Boolean).join(" · ");
+    const click = (event: MouseEvent) => {
+      if (!plainNavigation(event)) return;
+      event.preventDefault();
+      this.#changeTab(tab);
+    };
+    return this.#ui.available("ha-list-item-button") ? html`<ha-list-item-button data-mha-page=${tab}
+      .headline=${info.label} .supportingText=${description} .wrapSupportingText=${true} .href=${href} @click=${click}>
+      <ha-icon slot="start" .icon=${info.icon} aria-hidden="true"></ha-icon>
+      <ha-icon slot="end" .icon=${"mdi:chevron-right"} aria-hidden="true"></ha-icon>
+    </ha-list-item-button>` : html`<a class="module-link" data-mha-page=${tab} href=${href} @click=${click}>
+      ${glyph(info.icon)}<span><strong>${info.label}</strong><small>${description}</small></span>${glyph("mdi:chevron-right")}
+    </a>`;
+  }
+
   #library() {
-    return html`<div class="module-library">${availableModules().map(id => {
-      const module = modules[id];
+    const status = (id: ModuleId) => {
       const key = id === "wall" ? { owner: "device" as const, dashboard: "" } : this.#key;
       const saved = getDocument(runtime.documents, key);
       const count = Object.keys(saved.entries).filter(entry => owns(id, entry) && entry !== suspensionKey(id)).length;
       const suspended = resolveRaw(runtime.documents, key.dashboard || this.#previewDashboard || undefined, runtime.mode)[suspensionKey(id)] === true;
       const dirty = drafts.get(keyOf(key))?.dirtyFor(entry => owns(id, entry));
-      return html`<button class="module-card" @click=${() => this.#changeTab(id)}>
-        <span class="module-thumbnail">${glyph(module.icon)}</span>
-        <span class="module-name">${module.label}</span>
-        <span class="description">${module.description}</span>
-        <small>${dirty ? "Brouillon" : suspended ? "Suspendu" : count ? `${count} réglage(s) personnalisé(s)` : "Hérité"}</small>
-      </button>`;
-    })}</div>`;
+      return dirty ? "Brouillon" : suspended ? "Suspendu" : count ? `${count} réglage(s) personnalisé(s)` : "Hérité";
+    };
+    return html`<div class="native-library" aria-label="Sections de MHA Theme Park">
+      ${groups.map(group => {
+        const rows=group.pages.filter(id=>!configTab(id)||availableModules().includes(id)).map(id=>this.#link(id,configTab(id)?status(id):undefined));
+        const list=this.#ui.available("ha-list-nav") ? html`<ha-list-nav .ariaLabel=${group.label}>${rows}</ha-list-nav>` : html`<nav class="native-list-fallback" aria-label=${group.label}>${rows}</nav>`;
+        return html`<section aria-label=${group.label}><h2 class="category-title">${group.label}</h2>${card(this.#ui,list)}</section>`;
+      })}
+    </div>`;
   }
 
   protected render() {
@@ -777,33 +812,28 @@ class ThemeParkEditor extends LitElement {
     const ownerLabel = ownerNames[this.#key.owner];
     const target = this.#key.dashboard;
     const scopeLabel = target ? this.#dashboards().find(([id]) => id === target)?.[1] ?? target : ownerLabel;
-    return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>
-      <ha-top-app-bar-fixed .narrow=${this.narrow}>
-        <h1 slot="title">MHA Theme Park</h1>
-        <button slot="actionItems" class="scope-button secondary" aria-label=${`Portée actuelle · ${scopeLabel}`}
-          @click=${() => this.#changeTab("portee")}>
-          ${glyph("mdi:account-circle-outline")}<span>${scopeLabel}</span>${glyph("mdi:chevron-down")}
-        </button>
-        <div class="top">
-        <nav aria-label="Sections de MHA Theme Park">
-          ${(["home", ...availableModules(), "portee", "transfer", "diagnostic"] as Tab[]).map((id) => html`<button aria-current=${id === tab ? "page" : nothing}
-            @click=${() => this.#changeTab(id)}>${glyph(tabIcon(id))}<span>${tabName(id)}</span></button>`)}
-        </nav>
-      </div>
-      <main aria-label="Réglages de MHA Theme Park">
-        <div class="intro">
-          <h2>${tabName(tab)}</h2>
-          ${tab === "home" ? html`<p>Your theme. Your rules.</p>` : configTab(tab) ? html`<p>${modules[tab].description}</p>` : nothing}
-        </div>
-        ${runtime.safe ? html`<p class="banner" role="status">Personnalisations suspendues dans cet onglet.</p>` : nothing}
-        ${runtime.loaded && !runtime.snapshot.enabled ? html`<p class="banner" role="status">L’interrupteur général suspend les personnalisations.</p>` : nothing}
+    const title = tab === "home" ? "MHA Theme Park" : tabName(tab);
+    const back = this.#ui.available("ha-icon-button") ? html`<ha-icon-button slot="navigationIcon" .label=${"Retour à MHA Theme Park"} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</ha-icon-button>` :
+      html`<button slot="navigationIcon" aria-label="Retour à MHA Theme Park" @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</button>`;
+    const scope = this.#ui.available("ha-button") ? html`<ha-button slot="actionItems" class="native-scope-button" appearance="plain" variant="neutral"
+      .accessibleLabel=${`Portée actuelle · ${scopeLabel}`} @click=${()=>this.#changeTab("portee")}>
+      <ha-icon slot="start" .icon=${"mdi:account-circle-outline"}></ha-icon><span>${scopeLabel}</span><ha-icon slot="end" .icon=${"mdi:chevron-down"}></ha-icon>
+    </ha-button>` : html`<button slot="actionItems" class="scope-button secondary" aria-label=${`Portée actuelle · ${scopeLabel}`} @click=${()=>this.#changeTab("portee")}>${glyph("mdi:account-circle-outline")}<span>${scopeLabel}</span></button>`;
+    const content=html`<main aria-label="Réglages de MHA Theme Park" class=${tab==="home"?"native-home":""}>
+        ${configTab(tab) ? html`<p class="page-description">${modules[tab].description}</p>` : nothing}
+        ${runtime.safe ? alert(this.#ui,"Personnalisations suspendues dans cet onglet.","warning") : nothing}
+        ${runtime.loaded && !runtime.snapshot.enabled ? alert(this.#ui,"L’interrupteur général suspend les personnalisations.","warning") : nothing}
         ${!runtime.loaded && tab !== "diagnostic" ? html`<p role="status">${runtime.failed ? "Les préférences sont indisponibles. Rechargez la page pour réessayer." : "Connexion aux préférences…"}</p>` :
           configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="surface wide">${tab === "portee" ? this.#scope(draft) : this.#diagnostics()}</section>`}
         ${runtime.loaded && tab !== "diagnostic" && tab !== "home" && tab !== "transfer" ? this.#footer(draft, tabName(tab)) : nothing}
-      </main>
-      </ha-top-app-bar-fixed>
+      </main>`;
+    return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>
+      ${this.#ui.available("ha-top-app-bar-fixed") ? html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
+        ${tab !== "home" ? back : nothing}<h1 slot="title">${title}</h1>${scope}${content}
+      </ha-top-app-bar-fixed>` : html`<header class="native-fallback-header">${tab !== "home" ? back : html`<ha-menu-button></ha-menu-button>`}<h1>${title}</h1>${scope}</header>${content}`}
     </div>`;
   }
+
 }
 
 customElements.define("mha-theme-park-editor", ThemeParkEditor);

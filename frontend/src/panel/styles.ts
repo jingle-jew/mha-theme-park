@@ -24,6 +24,24 @@ export const panelStyles = css`
   .shell[data-mode="dark"] { color-scheme: dark; }
   ha-top-app-bar-fixed { height: calc(100dvh - var(--mha-frame-y, 0px)); }
   h1[slot="title"] { font: inherit; letter-spacing: normal; }
+  .native-home { max-width: 780px; }
+  .native-library { display: grid; gap: 24px; }
+  .category-title { font: inherit; font-weight: 500; color: var(--secondary-text-color); margin: 0 0 8px 16px; }
+  .native-library ha-list-item-button { display: block; }
+  .native-library ha-list-item-button ha-icon[slot="start"] { color: var(--primary-color); }
+  .native-library ha-list-item-button ha-icon[slot="end"] { color: var(--secondary-text-color); }
+  .native-library ha-list-nav { display: block; }
+  .native-list-fallback { display: grid; padding: 0; width: 100%; }
+  .module-link { display: flex; align-items: center; gap: 16px; text-decoration: none; color: var(--primary-text-color); padding: 12px 16px; }
+  .module-link span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .native-scope-button { margin-inline-end: 8px; max-width: min(220px, 40vw); }
+  .native-scope-button span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .native-fallback-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
+  .native-fallback-header h1 { flex: 1; }
+  .page-description { color: var(--secondary-text-color); margin-bottom: 16px; }
+  main > ha-alert { display: block; margin-bottom: 16px; }
+  @media (max-width: 480px) { .native-scope-button span { display: none; } .native-scope-button ha-icon[slot="end"] { display: none; } }
+
   .scope-button[slot="actionItems"] { margin-inline-end: 12px; }
   button, select, input, textarea { font: inherit; color: inherit; min-width: 0; max-width: 100%; }
   button {
@@ -53,8 +71,7 @@ export const panelStyles = css`
   .brand-icon ha-icon { --mdc-icon-size: 21px; }
   h1, h2, h3, p { margin: 0; }
   h1 { font-size: 1.06rem; font-weight: 710; letter-spacing: -.026em; }
-  h2 { font-size: clamp(2.05rem, 4vw, 2.8rem); line-height: 1.08; letter-spacing: -.055em; font-weight: 690; }
-  h3 { font-size: 1.2rem; font-weight: 690; letter-spacing: -.027em; line-height: 1.24; }
+  h2 { font-size: 1.2rem; font-weight: 690; letter-spacing: -.027em; line-height: 1.24; }
   ha-menu-button { display: none; margin-inline-start: -10px; color: var(--ink); }
   .shell[data-narrow] ha-menu-button { display: inline-flex; }
   .scope-button { border-radius: 100px; gap: 7px; min-width: 0; color: var(--muted); }
@@ -156,7 +173,7 @@ export const panelStyles = css`
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,156px),1fr)); gap: 12px; margin-block: 16px; }
   .form-grid label { display: grid; gap: 6px; }
   .setting { display: grid; align-items: center; grid-template-columns: minmax(112px,1.1fr) minmax(84px,1fr) 38px; border-top: 1px solid var(--line); gap: 9px; padding-block: 10px; }
-  h3 + .setting { margin-top: 12px; }
+  h2 + .setting { margin-top: 12px; }
   .setting-name, .setting-input { display: grid; min-width: 0; gap: 3px; }
   .setting-input select { width: 100%; }
   .setting-name small { font-size: .8rem; }

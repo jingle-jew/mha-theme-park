@@ -36,6 +36,7 @@ export class Runtime extends EventTarget {
   #preview?: PreferenceDocument;
   #device?: PreferenceDocument;
   #previewRoute?: string;
+  #previewReturn?: string;
   #previewButton?: HTMLButtonElement;
   #frame = 0;
   #lastRoute?: Route;
@@ -169,6 +170,7 @@ export class Runtime extends EventTarget {
     if (this.#preview && this.#lastRoute?.path === this.#previewRoute && activeRoute.path !== this.#previewRoute) {
       this.#preview = undefined;
       this.#previewRoute = undefined;
+      this.#previewReturn = undefined;
     }
     this.#paintPreviewButton(activeRoute.path);
     if (theme === this.#theme && sameValue(values, this.values) && sameValue(activeRoute, this.#lastRoute)) return;
@@ -184,9 +186,10 @@ export class Runtime extends EventTarget {
     return hass ? { hass, route: route(hass), values: this.values, mode: this.mode } : undefined;
   }
 
-  setPreview(document?: PreferenceDocument, path?: string): void {
+  setPreview(document?: PreferenceDocument, path?: string, returnPath?: string): void {
     this.#preview = document;
     this.#previewRoute = path;
+    this.#previewReturn = returnPath;
     this.refresh();
   }
 
@@ -203,8 +206,9 @@ export class Runtime extends EventTarget {
     button.textContent = "Terminer l’essai MHA";
     button.style.cssText = "position:fixed;z-index:8;inset-inline-start:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:12px;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;cursor:pointer;font:inherit;";
     button.onclick = () => {
+      const target = this.#previewReturn ?? "/mha-theme-park";
       this.setPreview();
-      navigate("/mha-theme-park");
+      navigate(target);
     };
     document.body.append(button);
     this.#previewButton = button;

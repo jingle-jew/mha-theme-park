@@ -19,6 +19,10 @@ const contracts = {
   "ha-alert": [],
   "ha-expansion-panel": ["expanded"],
   "ha-dialog": ["open"],
+  "ha-top-app-bar-fixed": ["narrow"],
+  "ha-list-nav": ["ariaLabel"],
+  "ha-list-item-button": ["headline", "supportingText", "href"],
+  "ha-icon-button": ["label"],
 } as const;
 export type NativeTag = keyof typeof contracts;
 

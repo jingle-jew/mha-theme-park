@@ -103,10 +103,10 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
     await expect(gauge.locator("svg.gauge")).toBeVisible();
     await page.goto("/mha-theme-park");
-    const nav=page.getByRole("navigation",{name:"Sections de MHA Theme Park"});
-    await nav.getByRole("button",{name:"Graphiques",exact:true}).click();
+    await page.locator('[data-mha-page="charts"]').click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Plein","Barres verticales","Barres horizontales"]);
-    await nav.getByRole("button",{name:"Jauges",exact:true}).click();
+    await page.getByRole("button",{name:"Retour à MHA Theme Park",exact:true}).click();
+    await page.locator('[data-mha-page="gauges"]').click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Slider vertical","Slider horizontal"]);
     await page.locator(".visual-live input[type=range]").fill("88");
     await expect(page.locator(".visual-live")).toContainText("88%");
