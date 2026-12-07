@@ -50,6 +50,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
         }
       }
       result["palette.card"] ||= css("background-color", "var(--card-background-color,white)");
+      result["charts.color"] = chosen(["palette.accent"], css("color", "var(--accent-color,var(--primary-color))"));
       const radii: Record<string, string> = {
         "shape.cards": "var(--ha-card-border-radius,var(--ha-border-radius-lg))",
         "shape.tiles": chosen(["shape.cards"], "var(--ha-card-border-radius,var(--ha-border-radius-lg))"),

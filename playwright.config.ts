@@ -5,7 +5,9 @@ const outputDir = process.env.MHA_TEST_OUTPUT ?? "test-results";
 export default defineConfig({
   outputDir,
   testDir: "tests/e2e",
-  timeout: 55_000,
+  testIgnore: "**/._*",
+  // Slow or concurrent laboratory runs can opt into a larger test budget.
+  timeout: Number(process.env.MHA_TEST_TIMEOUT ?? 55_000),
   expect: { timeout: 12_000 },
   workers: 1,
   reporter: [["list"], ["json", { outputFile: `${outputDir}/results.json` }]],

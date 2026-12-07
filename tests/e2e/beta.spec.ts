@@ -13,7 +13,7 @@ const { version } = JSON.parse(readFileSync(new URL("../../package.json", import
 const setting = (value: Entry["value"], apply: Entry["apply"] = "dashboards"): Entry => ({ value, apply });
 const personal: DocumentKey = { owner: "personal", dashboard: "" };
 const shared: DocumentKey = { owner: "shared", dashboard: "" };
-const dashboardId = process.env.MHA_LAB_DASHBOARD ?? "lovelace";
+const dashboardId = process.env.MHA_LAB_DASHBOARD ?? "lab-main";
 const dashboard = "/" + dashboardId + "/main";
 const subview = "/" + dashboardId + "/sub";
 const doc = (snapshot: Snapshot, key: DocumentKey) => snapshot.documents.find((item) => item.owner === key.owner && item.dashboard === key.dashboard);
@@ -62,6 +62,11 @@ async function chooseNative(page:Page,id:string,value:string) {
   await field.locator("ha-dropdown-item").nth(index).click();
 }
 const selectedLabel = (page:Page,id:string) => nativeSelect(page,id).evaluate((el:any)=>el.options.find((o:any)=>o.value===el.value)?.label);
+async function setSwitch(control: import("@playwright/test").Locator, checked: boolean) {
+  if (await control.isChecked() !== checked) await control.press("Space");
+  if (checked) await expect(control).toBeChecked();
+  else await expect(control).not.toBeChecked();
+}
 const nativeSlider = (page:Page,id:string) => page.locator(`mha-theme-park-editor ha-slider[id="${id}"]`).getByRole("slider");
 const cssVar = (page: Page, key: string) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), key);
 const changeTheme = (page: Page, theme: string, dark: boolean) => page.locator("home-assistant").evaluate((element, detail) => {
@@ -435,6 +440,7 @@ test("dialog brightness leaves a translucent dialog over the original background
 
 test("editor previews, cancels, saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
+  await changeTheme(page, "default", false);
   await openTab(page, "Palette");
   await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();
   await openTab(page, "Mise en forme");
@@ -471,7 +477,11 @@ test("editor previews, cancels, saves, reloads and resets with accessible contro
     await expect.poll(() => editor.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(2);
     if (width === 320 || width === 1440) await info.attach(`Editor ${width}px`, { body: await page.screenshot(), contentType: "image/png" });
   }
+  // Audit the default HA theme, not a previous fixture’s deliberately translucent custom theme.
+  await changeTheme(page, "default", false);
+  await expect(page.locator("mha-theme-park-editor .module-section ha-card").first()).toHaveCSS("background-color","rgb(255, 255, 255)");
   const report = await new AxeBuilder({ page }).analyze();
+  await info.attach("Editor accessibility violations", { contentType: "application/json", body: JSON.stringify(report.violations) });
   const belongsToEditor = ({ target }: { target: unknown }) => JSON.stringify(target).includes("mha-theme-park-editor");
   expect(report.passes.some(({ nodes }) => nodes.some(belongsToEditor))).toBe(true);
   expect(report.violations.flatMap((violation) => violation.nodes.filter(belongsToEditor)
@@ -637,7 +647,7 @@ test("non-admin isolation, permissions and concurrent edits use the live WebSock
 
 test("wall mode protects the first wake gesture and exits locally", async ({ page }) => {
   await socket.call({ type: "call_service", domain: "input_boolean", service: "turn_off", target: { entity_id: ["input_boolean.lab_switch", "input_boolean.lab_wake"] } });
-  await page.addInitScript(() => {
+  await page.addInitScript((dashboardId) => {
     const key = "mha-theme-park:lab-wall-injected";
     if (sessionStorage.getItem(key)) return;
     window.addEventListener("load", () => {
@@ -656,7 +666,7 @@ test("wall mode protects the first wake gesture and exits locally", async ({ pag
         window.dispatchEvent(new StorageEvent("storage", { key: `mha-theme-park:v1:${id}` }));
       }, 35);
     });
-  });
+  }, dashboardId);
   await page.goto(dashboard);
   await waitDashboard(page);
   const wall = page.getByRole("group", { name: "Commandes du mode mural" });
@@ -692,8 +702,8 @@ test("native Activity and History keep their own records and navigation", async 
   await expect(tab(page, "Activité")).toHaveCount(0);
   await expect(tab(page, "Historique")).toHaveCount(0);
   await openTab(page, "Global");
-  await page.getByRole("switch", { name: "Mise en forme d’Activité" }).check();
-  await page.getByRole("switch", { name: "Mise en forme d’Historique" }).check();
+  await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Activité" }), true);
+  await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Historique" }), true);
   await page.getByRole("button", { name: "Essayer dans Activité" }).click();
   await expect(page).toHaveURL(/\/logbook/);
   const activity = page.locator("ha-panel-logbook");
@@ -897,7 +907,7 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await expand(page, "Barre latérale");
   await expect(title).toHaveValue(label);
   await expect(floating).toBeChecked();
-  await floating.uncheck();
+  await setSwitch(floating, false);
   await save.click();
   await expect.poll(async () => (await sidebar.boundingBox())?.x).toBe(0);
   await expect(heading).toHaveText(label);
@@ -1479,7 +1489,7 @@ test("touch wakes the wall screen without operating the underlying switch", asyn
     await openTab(page, "Mode mural");
     const deviceToggle = page.getByLabel("Mode mural sur cet appareil", { exact: true });
     await expect(deviceToggle).toBeChecked();
-    await deviceToggle.uncheck();
+    await setSwitch(deviceToggle, false);
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
     await page.reload();

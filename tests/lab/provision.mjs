@@ -127,6 +127,14 @@ export async function provision(install = false) {
       await ws.call({ type: "config/auth_provider/homeassistant/create", user_id: person.user.id, ...viewerCredentials });
     }
     await ws.call({ type: "lovelace/config/save", config: dashboard });
+    // HA may expose the default dashboard under a dynamic route. Keep a
+    // stable named storage dashboard for tests on both supported releases.
+    const dashboards = await ws.call({ type: "lovelace/dashboards/list" });
+    if (!dashboards.some(({ url_path }) => url_path === "lab-main")) {
+      await ws.call({ type: "lovelace/dashboards/create", url_path: "lab-main",
+        title: "MHA Lab", icon: "mdi:flask", require_admin: false, show_in_sidebar: true });
+    }
+    await ws.call({ type: "lovelace/config/save", url_path: "lab-main", config: dashboard });
     if (install && !(await ws.call({ type: "config_entries/get", domain: "mha_theme_park" })).length) {
       await installIntegration(tokens);
     }

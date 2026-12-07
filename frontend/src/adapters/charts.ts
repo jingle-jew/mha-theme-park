@@ -22,7 +22,7 @@ const asArray = (value: unknown): Options[] => Array.isArray(value) ? value : va
 const record = (value: unknown): Options => value && typeof value === "object" && !Array.isArray(value) ? value as Options : {};
 const has = (values: Values, key: string) => Object.hasOwn(values, "charts." + key);
 const get = (values: Values, key: string) => values["charts." + key];
-export const chartRequested = (values: Values) => Object.keys(values).some(key => key.startsWith("charts."));
+export const chartRequested = (values: Values) => Object.keys(values).some(key => key.startsWith("charts.")) || typeof values["palette.accent"] === "string";
 export function numericSeries(data: unknown): boolean {
   const series = asArray(data);
   return !!series.length && series.every(s => s.type === "line" || s.type === "bar");
@@ -115,8 +115,9 @@ export function styleChartSeries(series: Series[], values: Values, horizontal: b
       if (has(values, "lineWidth")) s.lineStyle = { ...record(s.lineStyle), width: get(values, "lineWidth") };
       if (has(values, "fill") && style !== "filled") s.areaStyle = { ...record(s.areaStyle), opacity: Number(get(values, "fill")) / 100 };
     }
-    if (typeof get(values, "color") === "string") {
-      s.color = get(values, "color");
+    const color = get(values, "color") ?? (series.length === 1 ? values["palette.accent"] : undefined);
+    if (typeof color === "string") {
+      s.color = color;
       s.itemStyle = { ...record(s.itemStyle), color: s.color };
       if (s.type === "line") s.lineStyle = { ...record(s.lineStyle), color: s.color };
     }
@@ -149,8 +150,7 @@ export class NativeCharts {
   constructor(private changed: () => void) {}
   apply(elements: ReadonlySet<HTMLElement>, values: Values): { count: number; fallback: number } {
     const active = chartRequested(values);
-    const filtered = Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("charts.")));
-    const signature = JSON.stringify(filtered);
+    const filtered = Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("charts.") || key === "palette.accent"));
     for (const [element, binding] of this.#bindings) {
       if (!active || !elements.has(element) || !element.isConnected) this.#restore(binding);
     }
@@ -158,6 +158,13 @@ export class NativeCharts {
     if (!active) return { count, fallback };
     for (const element of elements) {
       const host = element as ChartHost;
+      const resolved = { ...filtered };
+      if (typeof resolved["charts.color"] !== "string" && typeof resolved["palette.accent"] !== "string") {
+        const computed = getComputedStyle(host);
+        const accent = computed.getPropertyValue("--accent-color").trim() || computed.getPropertyValue("--primary-color").trim();
+        if (accent && CSS.supports("color", accent)) resolved["palette.accent"] = accent;
+      }
+      const signature = JSON.stringify(resolved);
       if (this.#failed.has(host) || !numericSeries(host.data) || typeof host._createOptions !== "function" || typeof host._getSeries !== "function" ||
         typeof host._setupChart !== "function") { fallback++; continue; }
       let binding = this.#bindings.get(host);
@@ -171,7 +178,7 @@ export class NativeCharts {
           return moreInfoBand(asArray(host.data), values, {axis,pixels:Math.max(0,(horizontal?host.clientHeight:host.clientWidth)-64)});
         };
         const next: Binding = {
-          host, values: filtered, signature, options: originalOptions, series: originalSeries,
+          host, values: resolved, signature, options: originalOptions, series: originalSeries,
           ownOptions: Object.getOwnPropertyDescriptor(host, "_createOptions"),
           ownSeries: Object.getOwnPropertyDescriptor(host, "_getSeries"),
           ownZoom: Object.getOwnPropertyDescriptor(host, "_hasZoomableXAxis"),
@@ -230,7 +237,7 @@ export class NativeCharts {
           this.#refresh(next);
         } catch { this.#restore(next, false); this.#failed.add(host); fallback++; continue; }
       } else if (binding.signature !== signature) {
-        binding.values = filtered; binding.signature = signature; this.#refresh(binding);
+        binding.values = resolved; binding.signature = signature; this.#refresh(binding);
       }
       if (get(values, "style") === "horizontal-bars" && !binding.horizontal()) fallback++;
       else count++;

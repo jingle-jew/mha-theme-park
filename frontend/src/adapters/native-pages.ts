@@ -99,44 +99,93 @@ const activityEntry = `
   }
 `;
 
+const accent = "var(--accent-color,var(--primary-color))";
+const paneItems = (values: Values) => {
+  const pill = typeof values["shape.buttons"] === "string" ? values["shape.buttons"] : "var(--ha-border-radius-pill,9999px)";
+  return `
+  :is(ha-list,ha-list-base)[slot="pane"] { padding:8px; box-sizing:border-box; }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button) {
+    border-radius:${pill}; margin-block:3px; min-height:40px;
+    color:var(--primary-text-color);
+  }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button):is(.selected,[selected],[checked],[aria-current=true],[aria-checked=true],[aria-selected=true]) {
+    background:color-mix(in srgb,var(--primary-color) 15%,transparent);
+    color:var(--primary-color); --icon-primary-color:var(--primary-color);
+  }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button):hover:not([disabled]) {
+    background:color-mix(in srgb,var(--primary-color) 10%,transparent);
+  }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button)::part(base) { border-radius:${pill}; }
+  :is(ha-list-item,ha-button)[slot="pane-footer"] {
+    box-sizing:border-box; margin:8px; min-height:48px; border-radius:${pill};
+    --ha-button-height:48px; --ha-button-border-radius:${pill};
+    --ha-button-box-shadow:var(--ha-box-shadow-l);
+  }
+  ha-list-item[slot="pane-footer"], ha-button[slot="pane-footer"]::part(base) {
+    background:var(--primary-color);
+    color:var(--text-primary-color);
+    font-size:var(--ha-font-size-l); box-shadow:var(--ha-box-shadow-l);
+  }
+  ha-list-item[slot="pane-footer"] ha-svg-icon { color:inherit; }
+  ha-list-item[slot="pane-footer"]:hover { background:var(--ha-color-fill-primary-loud-hover,var(--primary-color)); }
+  ha-list-item[slot="pane-footer"]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+`;
+};
+
+const navigationIcons = `
+  ha-list-item-button > [slot="start"].icon-background {
+    background-color:color-mix(in srgb,${accent} 18%,transparent)!important;
+    color:${accent}!important;
+  }
+  ha-list-item-button > [slot="start"] :is(ha-svg-icon,ha-icon),
+  ha-list-item-button > :is(ha-svg-icon,ha-icon)[slot="start"] { color:${accent}!important; }
+`;
+const navigationMotion = `
+  @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    ha-list-item-button > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transition:transform .16s ease; }
+    ha-list-item-button:hover > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transform:translateX(3px); }
+    ha-list-item-button:dir(rtl):hover > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transform:translateX(-3px); }
+  }
+`;
+
 export function nativePageRules(root: ShadowRoot, values: Values): string {
   const { host } = root;
+  const icons = values["native.settingsIcons"] === true;
+  const palette = typeof values["palette.accent"] === "string" || typeof values["palette.primary"] === "string";
   switch (host.localName) {
     case "ha-config-navigation-list":
-      return values["native.settingsIcons"] === true && acrossShadow(host, "ha-config-dashboard") ? `
-        .icon-background {
-          background-color: color-mix(in srgb, var(--accent-color, var(--primary-color)) 35%, transparent) !important;
-          color: var(--accent-color, var(--primary-color)) !important;
-        }
+    case "ha-config-info":
+      return icons ? navigationIcons + navigationMotion : "";
+    case "ha-media-player-browse":
+      return (icons || palette) && acrossShadow(host, "ha-panel-media-browser") ? `
+        .children ha-card :is(.icon,.folder) { color:${accent}!important; }
+      ` : "";
+    case "ha-media-browser-thumbnail":
+      return (icons || palette) && acrossShadow(host, "ha-panel-media-browser") ? `
+        .image.brand { background-color:color-mix(in srgb,${accent} 10%,transparent); border-radius:var(--ha-card-border-radius,12px); }
+        :is(ha-icon,ha-svg-icon) { color:${accent}!important; }
+      ` : "";
+    case "ha-config-repairs":
+    case "ha-config-section-updates":
+    case "ha-config-updates":
+      return icons ? navigationIcons + `
+        :is(ha-list-item-button,ha-dropdown-item) :is(ha-icon,ha-svg-icon)[slot="icon"]:not(.warning) { color:${accent}; }
+        ha-list-item-button > img[slot="start"] { border-radius:var(--ha-border-radius-md,8px); background:color-mix(in srgb,${accent} 12%,transparent); }
       ` : "";
     case "ha-panel-todo":
-      return values["native.todo"] === true ? `
-        ha-list-base[slot="pane"] { padding-inline: 4px; box-sizing: border-box; }
-        ha-list-item-button {
-          border-radius: var(--ha-border-radius-pill, 9999px);
-        }
-        ha-list-item-button::part(base) {
-          border-radius: var(--ha-border-radius-pill, 9999px);
-        }
-        ha-button[slot="pane-footer"] {
-          --ha-button-height: 48px;
-          --ha-button-border-radius: var(--ha-border-radius-pill, 999px);
-          --ha-button-box-shadow: var(--ha-box-shadow-l);
-        }
-        ha-button[slot="pane-footer"]::part(base) {
-          background: var(--primary-color);
-          color: var(--text-primary-color);
-          font-size: var(--ha-font-size-l);
-        }
+      return values["native.todo"] === true ? paneItems(values) : "";
+    case "ha-panel-calendar":
+      return values["native.todo"] === true ? paneItems(values) + `
+        ha-full-calendar { --calendar-border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg)); --calendar-border-width:1px; }
       ` : "";
     case "ha-two-pane-top-app-bar-fixed":
-      return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo") ? `
-        #title, .pane { border-inline-end: 0 !important; border-right: 0 !important; }
-        .pane .footer { border: 0 !important; }
+      return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo,ha-panel-calendar") ? `
+        #title, .pane { border-inline-end:0!important; border-right:0!important; }
+        .pane .footer { border:0!important; }
       ` : "";
     case "hui-todo-list-card":
       return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo") ? `
-        .divider { display: none !important; }
+        .divider { display:none!important; }
       ` : "";
     case "ha-panel-history":
       return values["native.history"] === true ? panel + history : "";

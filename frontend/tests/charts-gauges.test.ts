@@ -9,6 +9,15 @@ const options = { xAxis: { type: "time", min: 0, max: 100 }, yAxis: { type: "val
 const data = [[0, -5], [10, 20]];
 const series = [{ type: "line", id: "sensor.test", data, step: "end", lineStyle: { width: 1.5 } }];
 describe("native visual adapters", () => {
+  it("uses the accent for a single series, with explicit chart color taking precedence", () => {
+    const accent = {"palette.accent":"#ff9900"};
+    const [styled] = styleChartSeries(series, accent, false);
+    expect(styled?.color).toBe("#ff9900");
+    expect(styled?.lineStyle).toMatchObject({color:"#ff9900",width:1.5});
+    expect(styleChartSeries(series, {...accent,"charts.color":"#123456"}, false)[0]?.color).toBe("#123456");
+    expect(styleChartSeries([...series,{...series[0]!,id:"sensor.other",color:"blue"}],accent,false)[1]?.color).toBe("blue");
+    expect(styleChartSeries(series,{},false)[0]).toEqual(series[0]);
+  });
   it("formats the actual aggregation interval with localized units", () => {
     expect(aggregationLabel(15,"fr")).toBe("Agrégé sur 15 minutes");
     expect(aggregationLabel(60,"fr")).toMatch(/^Agrégé sur 1\sheure$/);

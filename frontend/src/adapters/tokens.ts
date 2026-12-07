@@ -1,4 +1,5 @@
 import { definitions, type Values } from "../registry";
+import { headerTextOn } from "./header";
 import { cssNameForKey, validCssValue } from "../advanced/validation";
 import { dialogScrimToken, nativeDialogFilter, overrideDialogFilter } from "./dialog-filter";
 
@@ -16,6 +17,11 @@ export function themeTokens(values: Values, nativeScrim: string[] = []): string 
   const primary = values["palette.primary"];
   if (typeof primary === "string") {
     const quietFill = (strength: number) => `color-mix(in srgb,${primary} ${strength}%,var(--primary-background-color))`;
+    const ink = headerTextOn(primary);
+    if (ink && values["palette.onPrimary"] === undefined) {
+      tokens.set("ha-color-on-primary-loud", ink);
+      tokens.set("text-primary-color", ink);
+    }
     tokens.set("ha-color-on-primary-quiet", primary);
     tokens.set("ha-color-on-primary-normal", primary);
     tokens.set("ha-color-fill-primary-normal-resting", quietFill(14));

@@ -18,7 +18,7 @@ const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
   "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
-  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", ...controls, ...fields]);
+  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
   "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);

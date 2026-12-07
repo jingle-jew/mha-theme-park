@@ -1,4 +1,5 @@
 import { runtime } from "./runtime";
+import { DialogFocus } from "./adapters/dialog-focus";
 import type { Hass } from "./ha";
 
 class PanelLoader extends HTMLElement {
@@ -49,3 +50,10 @@ function refreshEffects(): void {
   }
 }
 runtime.addEventListener("effects", refreshEffects);
+
+// Pointer focus decoration is a default visual policy, independent of presets.
+const dialogFocus = new DialogFocus();
+const refreshFocus = () => dialogFocus.apply(runtime.frontendEnabled);
+runtime.addEventListener("change", refreshFocus);
+runtime.addEventListener("effects", refreshFocus);
+refreshFocus();

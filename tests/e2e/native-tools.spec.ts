@@ -104,3 +104,36 @@ test("advanced native color dialog preserves alpha and applies only on confirmat
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{ws.close();}
 });
+
+test("native JSON and YAML download buttons export saved sparse overrides only",async({page})=>{
+  const {readFile}=await import("node:fs/promises");
+  const ws=await connect(await login());
+  const key={owner:"personal",dashboard:""};
+  const find=(snapshot:any)=>snapshot.documents.find((doc:any)=>doc.owner===key.owner&&doc.dashboard===key.dashboard);
+  const old=find(await ws.call({type:"mha_theme_park/get"}));
+  const entries={"palette.primary":{value:"#123456",apply:"frontend"},"cards.opacity":{value:0,apply:"dashboards"}};
+  try {
+    const saved=await ws.call({type:"mha_theme_park/put",...key,revision:old?.revision??0,entries});
+    await page.goto("/mha-theme-park/transfer");
+    await input(page,"export-name").fill("Lab export");
+    const jsonPromise=page.waitForEvent("download");
+    await button(page,"Exporter le preset JSON").click();
+    const json=await jsonPromise;
+    expect(json.suggestedFilename()).toMatch(/\.json$/);
+    const preset=JSON.parse(await readFile((await json.path())!,"utf8"));
+    expect(preset.name).toBe("Lab export");
+    expect(preset.modules.palette.preferences).toEqual({"palette.primary":entries["palette.primary"]});
+    expect(preset.modules.cards.preferences).toEqual({"cards.opacity":entries["cards.opacity"]});
+    expect(Object.keys(preset.modules).sort()).toEqual(["cards","palette"]);
+    const yamlPromise=page.waitForEvent("download");
+    await button(page,"Exporter YAML").click();
+    const yaml=await yamlPromise;
+    expect(yaml.suggestedFilename()).toMatch(/\.yaml$/);
+    expect(await readFile((await yaml.path())!,"utf8")).toContain("#123456");
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(saved);
+  } finally {
+    const now=find(await ws.call({type:"mha_theme_park/get"}));
+    await ws.call({type:"mha_theme_park/put",...key,revision:now?.revision??0,entries:old?.entries??{}});
+    ws.close();
+  }
+});

@@ -3,8 +3,9 @@ import { frameRules } from "./frame";
 import { nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules } from "./sidebar";
-import { floatingPageHeaderContextRules, headerAppearance, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
+import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
+import { mapRules } from "./map";
 
 type Rule = [selector: string, declarations: string];
 const shadows: Record<string, string> = {
@@ -37,10 +38,24 @@ function surface(values: Values, prefix: string, native: string, paint?: string)
 
 const soft = "color-mix(in srgb,var(--primary-color) 12%,transparent)";
 const controlPresets: Record<string, string> = {
-  soft: css({ "background-color": soft }),
-  outline: css({ "background-color": "transparent", "box-shadow": "inset 0 0 0 1px var(--divider-color)" }),
-  filled: css({ "background-color": "var(--primary-color)", color: "var(--text-primary-color,var(--primary-background-color))" }),
+  soft: css({ "background-color": soft, color: "var(--ha-color-on-primary-normal,var(--primary-color))" }),
+  outline: css({ "background-color": "transparent", color: "var(--ha-color-on-primary-normal,var(--primary-color))", "box-shadow": "inset 0 0 0 1px var(--divider-color)" }),
+  filled: css({ "background-color": "var(--primary-color)", color: "var(--ha-color-on-primary-loud,var(--text-primary-color,var(--primary-background-color)))" }),
 };
+
+function paintWithContrast(color: string | undefined): string {
+  return css({ "background-color": color, color: color === undefined ? undefined :
+    headerTextOn(color) ?? (color === "transparent" ? "var(--primary-text-color)" : undefined) });
+}
+
+function preset(style: string | undefined, values: Values): string {
+  if (style === "filled") {
+    const primary = get(values, "palette.primary");
+    const ink = get(values, "palette.onPrimary") ?? (primary && headerTextOn(primary));
+    return controlPresets.filled + css({ color: ink || undefined });
+  }
+  return controlPresets[style ?? ""] ?? "";
+}
 
 function controlRules(type: string, selector: string, values: Values, suffix: string): Rule[] {
   const enabled = `${selector}:not([disabled]):not([aria-disabled="true"])`;
@@ -48,10 +63,10 @@ function controlRules(type: string, selector: string, values: Values, suffix: st
   const active = get(values, "buttons.active");
   const hover = get(values, "buttons.hover");
   return [
-    [`${enabled}${suffix}`, controlPresets[get(values, type) ?? ""] ?? ""],
-    [`${enabled}:not([active]):not([aria-pressed="true"]):not([selected])${suffix}`, css({ "background-color": neutral })],
-    [`${enabled}:is([active],[aria-pressed="true"],[selected])${suffix}`, css({ "background-color": active })],
-    [`${enabled}:hover${suffix}`, css({ "background-color": hover })],
+    [`${enabled}${suffix}`, preset(get(values, type), values)],
+    [`${enabled}:not([active]):not([aria-pressed="true"]):not([selected])${suffix}`, paintWithContrast(neutral)],
+    [`${enabled}:is([active],[aria-pressed="true"],[selected])${suffix}`, paintWithContrast(active)],
+    [`${enabled}:hover${suffix}`, paintWithContrast(hover)],
   ];
 }
 
@@ -63,8 +78,8 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
   const blur = get(values, "background.blur");
   const dim = get(values, "background.dim");
   const appearance = headerAppearance(values, floatingSidebar, true);
-  const tabsSelector = ".toolbar ha-tab-group";
-  const tab = ".toolbar ha-tab-group-tab";
+  const tabsSelector = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group";
+  const tab = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group-tab";
   return [
     [tabsSelector, css({
       "--ha-tab-indicator-color": tabs === "pills" || tabs === "underline" ? "transparent" : undefined,
@@ -79,11 +94,21 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
       "box-shadow": tabs === "underline" ? "inset 0 -3px currentColor" : undefined,
       "background-color": tabs === "pills" ? "color-mix(in srgb,currentColor 20%,transparent)" : undefined,
     })],
-    [`${tab}::part(base)`, css({ "border-radius": tabs === "pills" ? "999px" : undefined })],
+    [`${tab}::part(base)`, css({
+      "border-radius": tabs === "pills" ? "999px" : undefined,
+      "height": tabs === "pills" ? "36px" : undefined,
+      "min-height": tabs === "pills" ? "0" : undefined,
+      "padding-block": tabs === "pills" ? "0" : undefined,
+      "padding-inline": tabs === "pills" ? "12px" : undefined,
+      "margin-block": tabs === "pills" ? "auto" : undefined,
+      "align-items": tabs === "pills" ? "center" : undefined,
+    })],
+    [`${tab}`, tabs === "pills" ? "display:flex;align-items:center;margin-inline:2px" : ""],
     ["ha-tab-group-tab[data-mha-tab]::part(base)", "font-size:0!important"],
     ["ha-tab-group-tab[data-mha-tab] > ha-icon:not([data-mha-owned])", "display:none!important"],
     ["[data-mha-tab-text]", "font-size:var(--ha-font-size-m,14px);white-space:nowrap"],
-    ["[data-mha-dashboard-title]", "font-size:var(--ha-font-size-l,16px);font-weight:600;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"],
+    ["[data-mha-dashboard-title]", "font:inherit;line-height:var(--ha-line-height-normal);margin-inline-start:var(--ha-space-6,12px);flex:0 1 auto;min-width:0;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"],
+    [".toolbar:has([data-mha-dashboard-title]) :is(.action-items,[data-mha-action-menu])", "margin-inline-start:auto;flex:none"],
     ["[data-mha-hide]", "display:none!important"],
     ["[data-mha-menu]", "position:relative;color:inherit;flex:none"],
     ["[data-mha-menu] summary", "cursor:pointer;padding:8px;white-space:nowrap"],
@@ -120,6 +145,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
   return {
     profileColors: has("palette.primary", "palette.accent"),
     cards: has("cards.", "shape.tiles"),
+    map: has("cards.", "palette.card", "shape.cards", "shape.buttons", "dialog.", "sidebar.floating"),
     heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
     tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
     sidebar: sidebarSurface || has("shape.buttons"),
@@ -130,7 +156,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "shape.fields"),
-    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.settingsIcons"] === true,
+    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.settingsIcons"] === true || has("palette.primary", "palette.accent"),
     controls: has("buttons.", "shape.chips"),
     fields: has("fields.", "shape.fields"),
     icons: has("icons."),
@@ -178,6 +204,9 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         css({ "border-radius": get(values, "shape.buttons") })],
     );
   }
+  if (name === "ha-sidebar" && (flags.sidebar || flags.floatingSidebar)) {
+    rules.push(["ha-list-item-button > :is(ha-icon,ha-svg-icon,.item-text)", "transition:transform .16s ease"]);
+  }
   if (name === "ha-sidebar" && flags.sidebarTitle && root.querySelector(".menu > .title")) {
     rules.push([".menu > .title", "overflow:hidden;text-overflow:ellipsis"]);
   }
@@ -197,10 +226,10 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     }
     if (name === "ha-badge") {
       const style = get(values, "buttons.badge");
-      rules.push([":host(:not([disabled])) .badge:not(:focus-visible)", controlPresets[style ?? ""] ?? ""]);
-      rules.push([":host(:not([active]):not([selected]):not([aria-pressed=true])) .badge", css({ "background-color": get(values, "buttons.inactive") })]);
-      rules.push([":host(:is([active],[selected],[aria-pressed=true])) .badge", css({ "background-color": get(values, "buttons.active") })]);
-      rules.push([":host(:not([disabled])) .badge:hover", css({ "background-color": get(values, "buttons.hover") })]);
+      rules.push([":host(:not([disabled])) .badge:not(:focus-visible), :host([data-mha-pointer-focus]:not([disabled])) .badge", preset(style, values)]);
+      rules.push([":host(:not([active]):not([selected]):not([aria-pressed=true])) .badge", paintWithContrast(get(values, "buttons.inactive"))]);
+      rules.push([":host(:is([active],[selected],[aria-pressed=true])) .badge", paintWithContrast(get(values, "buttons.active"))]);
+      rules.push([":host(:not([disabled])) .badge:hover", paintWithContrast(get(values, "buttons.hover"))]);
     }
   }
   if (flags.menus && ["ha-dropdown", "ha-generic-picker"].includes(name)) {
@@ -241,7 +270,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   const header = mainDashboard && (flags.header || flags.floatingSidebar) ? headerRules(values, !!flags.floatingSidebar, {
     surface: ".header:where(:not(.edit-mode .header))", divider: ".toolbar:where(:not(.edit-mode .toolbar))", dashboard: true,
   }) : (flags.header || flags.floatingSidebar) ? nativeHeaderRules(root, values, !!flags.floatingSidebar) : "";
-  return targeted + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
+  return targeted + (flags.map ? mapRules(root, values) : "") + (name === "ha-sidebar" && (flags.sidebar || flags.floatingSidebar) ? `@media (hover:hover) and (prefers-reduced-motion:no-preference){ha-list-item-button:not([disabled]):hover > :is(ha-icon,ha-svg-icon,.item-text){transform:translateX(3px)}ha-list-item-button:dir(rtl):hover > :is(ha-icon,ha-svg-icon,.item-text){transform:translateX(-3px)}}` : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
     (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
     (flags.native ? nativePageRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +

@@ -38,7 +38,7 @@ const descriptions: Record<string, string> = {
   "dialog.surfaceOpacity": "Réduisez l’opacité pour voir le flou à travers la surface.",
   "native.activity": "Ajoute des surfaces et aère la chronologie d’origine.",
   "native.history": "Présente les graphiques et leurs filtres dans des panneaux distincts.",
-  "native.todo": "Arrondit les listes, masque les séparateurs et met en valeur la création d’une liste.",
+  "native.todo": "Harmonise les panneaux des listes de tâches et du calendrier, ainsi que leurs boutons de création.",
   "native.settingsIcons": "Utilise une teinte douce de la couleur d’accent du thème.",
   "header.actions": "Rassemble les commandes du dashboard sous un bouton à trois points.",
   "tiles.slider": "OneUI arrondit le curseur de Home Assistant. Material applique le style Material Design 3 aux curseurs à piste simple.",

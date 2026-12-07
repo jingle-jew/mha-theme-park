@@ -61,6 +61,10 @@ export class Runtime extends EventTarget {
   }
 
   get hass(): Hass | undefined { return currentHass() ?? this.#hass; }
+  get frontendEnabled(): boolean {
+    const hass = this.hass;
+    return !!hass && this.loaded && this.snapshot.enabled && !this.safe && !hass.config?.safe_mode && !hass.config?.recovery_mode;
+  }
   get mode(): Mode { return (this.hass?.themes?.darkMode ?? media.matches) ? "dark" : "light"; }
   get documents(): PreferenceDocument[] { return this.#device ? [...this.snapshot.documents, this.#device] : this.snapshot.documents; }
 
@@ -163,7 +167,7 @@ export class Runtime extends EventTarget {
     const mode = this.mode;
     const theme = `${mode}:${hass?.themes?.theme ?? ""}:${document.documentElement.getAttribute("style") ?? ""}`;
     let values: Values = {};
-    if (hass && this.loaded && this.snapshot.enabled && !this.safe && !hass.config?.safe_mode && !hass.config?.recovery_mode) {
+    if (this.frontendEnabled) {
       const docs = this.#preview && activeRoute.path === this.#previewRoute ? replaceDocument(this.documents, this.#preview) : this.documents;
       values = resolve(docs, activeRoute.dashboard, mode);
     }
