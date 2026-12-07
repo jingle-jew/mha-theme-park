@@ -1,6 +1,7 @@
 import { definitions, type Values } from "../registry";
+import { dialogScrimToken, nativeDialogFilter, overrideDialogFilter } from "./dialog-filter";
 
-export function themeTokens(values: Values): string {
+export function themeTokens(values: Values, nativeScrim: string[] = []): string {
   const tokens = new Map<string, string>();
   for (const [key, def] of Object.entries(definitions)) {
     const value = values[key];
@@ -27,8 +28,11 @@ export function themeTokens(values: Values): string {
   if (typeof values["palette.onPrimary"] === "string") {
     tokens.set("ha-color-on-primary-loud", values["palette.onPrimary"]);
   }
-  if (typeof values["dialog.blur"] === "string") {
-    tokens.set(definitions["dialog.blur"]!.token!, `blur(${values["dialog.blur"]})`);
+  const blur = values["dialog.blur"];
+  const brightness = values["dialog.brightness"];
+  if (typeof blur === "string" || typeof brightness === "number") {
+    tokens.set(dialogScrimToken, overrideDialogFilter(nativeScrim,
+      typeof blur === "string" ? blur : undefined, typeof brightness === "number" ? brightness : undefined));
   }
   if (typeof values["dialog.surfaceBlur"] === "string") {
     tokens.set("ha-dialog-surface-backdrop-filter", `blur(${values["dialog.surfaceBlur"]})`);
@@ -50,7 +54,23 @@ export class ThemeTokens {
   #css = "";
 
   apply(values: Values): void {
-    const css = themeTokens(values);
+    const nativeScrim = typeof values["dialog.blur"] === "string" || typeof values["dialog.brightness"] === "number"
+      ? this.withoutOverrides(() => {
+        const root = document.documentElement;
+        return nativeDialogFilter(getComputedStyle(root), (filter) => {
+          const probe = document.createElement("div");
+          probe.dataset.mhaOwned = "dialog-filter-probe";
+          probe.hidden = true;
+          probe.style.backdropFilter = filter;
+          root.append(probe);
+          try {
+            return getComputedStyle(probe).getPropertyValue("backdrop-filter");
+          } finally {
+            probe.remove();
+          }
+        });
+      }) : [];
+    const css = themeTokens(values, nativeScrim);
     if (css === this.#css) return;
     this.#css = css;
     if (!css) {

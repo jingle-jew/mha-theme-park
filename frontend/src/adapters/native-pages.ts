@@ -8,8 +8,6 @@ const panel = `
     --mha-records-radius: var(--ha-card-border-radius, 18px);
     --mha-records-accent: var(--primary-color);
     --mha-records-shadow: 0 2px 8px color-mix(in srgb, var(--primary-text-color) 5%, transparent);
-    --app-header-background-color: var(--primary-background-color);
-    --app-header-text-color: var(--primary-text-color);
     --ha-filter-pane-width: 290px;
   }
   .page-title { font-weight: 650; letter-spacing: -.025em; }
@@ -104,6 +102,42 @@ const activityEntry = `
 export function nativePageRules(root: ShadowRoot, values: Values): string {
   const { host } = root;
   switch (host.localName) {
+    case "ha-config-navigation-list":
+      return values["native.settingsIcons"] === true && acrossShadow(host, "ha-config-dashboard") ? `
+        .icon-background {
+          background-color: color-mix(in srgb, var(--accent-color, var(--primary-color)) 35%, transparent) !important;
+          color: var(--accent-color, var(--primary-color)) !important;
+        }
+      ` : "";
+    case "ha-panel-todo":
+      return values["native.todo"] === true ? `
+        ha-list-base[slot="pane"] { padding-inline: 4px; box-sizing: border-box; }
+        ha-list-item-button {
+          border-radius: var(--ha-border-radius-pill, 9999px);
+        }
+        ha-list-item-button::part(base) {
+          border-radius: var(--ha-border-radius-pill, 9999px);
+        }
+        ha-button[slot="pane-footer"] {
+          --ha-button-height: 48px;
+          --ha-button-border-radius: var(--ha-border-radius-pill, 999px);
+          --ha-button-box-shadow: var(--ha-box-shadow-l);
+        }
+        ha-button[slot="pane-footer"]::part(base) {
+          background: var(--primary-color);
+          color: var(--text-primary-color);
+          font-size: var(--ha-font-size-l);
+        }
+      ` : "";
+    case "ha-two-pane-top-app-bar-fixed":
+      return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo") ? `
+        #title, .pane { border-inline-end: 0 !important; border-right: 0 !important; }
+        .pane .footer { border: 0 !important; }
+      ` : "";
+    case "hui-todo-list-card":
+      return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo") ? `
+        .divider { display: none !important; }
+      ` : "";
     case "ha-panel-history":
       return values["native.history"] === true ? panel + history : "";
     case "state-history-charts":

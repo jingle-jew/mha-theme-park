@@ -102,6 +102,9 @@ export const panelStyles = css`
   .subsection summary { color: var(--ink); width: fit-content; padding-block: 8px; }
   .tuning-stack { padding-block: 3px; }
   .tuning { border-top: 1px solid var(--line); }
+  .tuning:has([id="sidebar.floating"]) {
+    --muted: color-mix(in srgb, var(--ink) 75%, var(--secondary-text-color));
+  }
   .tuning:first-child { border: 0; }
   .tuning > summary { display: flex; align-items: center; justify-content: space-between; min-height: 51px; padding-block: 8px; border-radius: 4px; }
   .tuning > summary::-webkit-details-marker { display: none; }

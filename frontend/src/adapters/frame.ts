@@ -49,11 +49,23 @@ export function frameRules(name: string, values: Values): string {
           border-end-start-radius: var(--mha-frame-radius);
         }`;
     case "ha-top-app-bar-fixed":
+    case "ha-two-pane-top-app-bar-fixed":
       return `
         :host {
           height: calc(100dvh - var(--mha-frame-y)) !important;
           --safe-area-inset-top: 0px;
           --safe-area-inset-bottom: 0px;
+        }`;
+    case "ha-panel-calendar":
+      return `
+        ha-full-calendar {
+          height: calc(100dvh - var(--mha-frame-y) - var(--header-height, 0px)) !important;
+        }`;
+    case "ha-panel-todo":
+      return `
+        .fab {
+          bottom: calc(16px + var(--mha-frame-bottom)) !important;
+          inset-inline-end: calc(16px + var(--mha-frame-right)) !important;
         }`;
     case "hui-root":
       return `

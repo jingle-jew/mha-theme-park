@@ -3,6 +3,7 @@ import { Draft } from "../src/draft";
 import { resolve, type PreferenceDocument } from "../src/preferences";
 import { definitions, imageUrl, sanitizeEntries, validValue, type Entry } from "../src/registry";
 import { themeTokens } from "../src/adapters/tokens";
+import { headerAppearance, hasHeaderAppearance } from "../src/adapters/header";
 import { generatePalette } from "../src/panel/palette";
 
 const entry = (value: Entry["value"], apply: Entry["apply"] = "dashboards"): Entry => ({ value, apply });
@@ -36,12 +37,50 @@ describe("differential preferences", () => {
     expect(resolve(docs.slice(0, 1), "lab-alt", "dark")["palette.primary"]).toBe("#b00");
   });
 
+  it("extends legacy global header appearance to native pages without leaking dashboard overrides", () => {
+    const legacy = { "header.color": entry("#112233"), "header.opacity": entry(0), "header.sameAsPage": entry(false), "header.actions": entry(true) };
+    const migrated = sanitizeEntries(legacy, false, false);
+    expect(migrated).toEqual({
+      "header.color": entry("#112233", "frontend"), "header.opacity": entry(0, "frontend"),
+      "header.sameAsPage": entry(false, "frontend"), "header.actions": entry(true),
+    });
+    expect(sanitizeEntries(legacy, false, true)).toEqual(legacy);
+    const docs = [document("shared", "", legacy), document("personal", "lab-alt", { "header.color": entry("#fff") })];
+    expect(resolve(docs, undefined, "light")).toEqual({ "header.color": "#112233", "header.opacity": 0, "header.sameAsPage": false });
+    expect(resolve(docs, "lab-alt", "light")["header.color"]).toBe("#fff");
+    expect(resolve(docs, "lovelace", "light")["header.color"]).toBe("#112233");
+  });
+
+  it("resolves one header appearance for native pages and dashboards", () => {
+    expect(hasHeaderAppearance({ "header.actions": true })).toBe(false);
+    expect(headerAppearance({}, false, false)).toMatchObject({ color: undefined, filter: undefined, shadow: undefined, separator: undefined, extend: false });
+    const values = { "header.color": "#112233", "header.opacity": 40, "header.blur": "8px", "header.shadow": "soft", "header.divider": false };
+    const dashboard = headerAppearance(values, true, true);
+    expect(headerAppearance(values, true, false)).toEqual(dashboard);
+    expect(dashboard).toMatchObject({ band: "color-mix(in srgb,#112233 40%,transparent)", bandBlur: "blur(8px)", separator: "none", extend: true });
+    expect(headerAppearance({ "header.color": "#112233", "header.opacity": 100 }, true, false).band).toBe("#112233");
+    expect(headerAppearance({ "header.color": "#112233", "header.opacity": 0 }, false, true).color).toBe("transparent");
+    expect(headerAppearance({ "header.sameAsPage": false }, true, false).band).toBe("var(--mha-header-inherited-bg,var(--app-header-background-color,var(--primary-color)))");
+    expect(headerAppearance({ "header.sameAsPage": true }, true, false).color).toBe("var(--primary-background-color)");
+    expect(headerAppearance({ "header.sameAsPage": true }, true, true).color).toBe("transparent");
+    expect(headerAppearance({ "header.sameAsPage": true, "header.blur": "6px" }, true, true)).toMatchObject({ bandBlur: "blur(6px)", extend: true });
+  });
+
   it("merges maps per individual image or series key", () => {
     const result = resolve([
       document("shared", "", { "icons.sidebar": entry({ lovelace: "mdi:home", history: "mdi:history" }) }),
       document("device", "", { "icons.sidebar": entry({ lovelace: "mdi:view-dashboard" }) }),
     ], "lovelace", "light");
     expect(result["icons.sidebar"]).toEqual({ lovelace: "mdi:view-dashboard", history: "mdi:history" });
+  });
+
+  it("accepts bounded single-line sidebar titles as text", () => {
+    const title = definitions["sidebar.title"]!;
+    expect(validValue(title, "Chez nous <3 🏠")).toBe(true);
+    expect(validValue(title, "🏠".repeat(80))).toBe(true);
+    for (const value of [false, "", " \u00a0 ", "\ufeff", "A\nB", "A\u2028B", "\ud800", "🏠".repeat(81)]) {
+      expect(validValue(title, value)).toBe(false);
+    }
   });
 
   it("rebases only explicitly edited keys and discards a reset when the lower profile is current", () => {

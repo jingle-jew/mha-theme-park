@@ -3,16 +3,23 @@ import type { Environment, Runtime } from "../runtime";
 import type { PreferenceMap } from "../registry";
 import type { WallController } from "../wall/controller";
 import { DashboardControls, inEdit } from "./dashboard";
+import { DialogScrims } from "./dialog-scrim";
+import { NativeBackgroundHeader } from "./native-background";
 import { Icons } from "./icons";
+import { hasHeaderAppearance, NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
+import { SidebarTitle } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
-  "ha-dialog", "ha-panel-logbook", "ha-panel-history", "ha-generic-picker", "ha-theme-settings",
+  "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
+  "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
+  "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
 
 export function needsAdapters(env: Environment | undefined): boolean {
   return !!env && Object.keys(env.values).length > 0;
@@ -22,7 +29,11 @@ export class Effects {
   #watch?: ShadowWatch;
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
+  #dialogScrims = new DialogScrims();
+  #nativeBackground = new NativeBackgroundHeader();
+  #nativeHeaderBand = new NativeHeaderBand();
   #icons = new Icons();
+  #sidebarTitle = new SidebarTitle();
   #wallLibrary?: typeof import("../wall/controller");
   #pending = new Set<string>();
   #unavailable = new Set<string>();
@@ -54,9 +65,17 @@ export class Effects {
     }
     const app = host();
     if (!this.#watch && app) {
-      this.#watch = new ShadowWatch(tags, this.#defer);
+      this.#watch = new ShadowWatch(tags, this.#defer, (root) => {
+        const values = this.#environment?.values;
+        if (!values || (!hasHeaderAppearance(values) && values["sidebar.floating"] !== true) || !headerHosts.has(root.host.localName)) return;
+        // Shadow roots are discovered before paint, so the header can use its
+        // resolved colors on the first frame without waiting for the batched sync.
+        try { this.#styles.apply(root, rulesFor(root, values, styleFlags(values))); }
+        catch { this.runtime.report("Styles", "erreur"); }
+      });
       this.#watch.start(app);
       reduced.addEventListener("change", this.#defer);
+      window.addEventListener("resize", this.#defer);
       window.addEventListener("mha-wall-resume", this.#resume);
     }
     this.#sync();
@@ -112,6 +131,12 @@ export class Effects {
 
     const roots = watch.of("hui-root");
     const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace,ha-panel-home") && !element.hasAttribute("embedded"));
+    this.#nativeBackground.apply(dashboard, env.values);
+    const main = [...watch.of("home-assistant-main")][0];
+    try {
+      this.#nativeHeaderBand.apply(main, nativeHeaderHosts.flatMap(tag => [...watch.of(tag)]),
+        !!flags.floatingSidebar && !env.route.dashboard);
+    } catch { this.#nativeHeaderBand.clear(); this.runtime.report("Styles", "erreur"); }
     const wrapper = dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar")?.parentElement?.parentElement ?? undefined;
     if (wrapper !== this.#wrapper) {
       this.#editObserver?.disconnect();
@@ -131,15 +156,21 @@ export class Effects {
       this.runtime.report("Dashboard", "erreur");
     }
     this.#presence("Cartes", !!flags.cards, !!watch.of("ha-card").size);
-    this.#presence("Barre latérale", !!flags.sidebar, !!watch.of("ha-sidebar").size);
+    const sidebars = watch.of("ha-sidebar");
+    const title = env.values["sidebar.title"];
+    const titled = this.#sidebarTitle.apply(sidebars, typeof title === "string" ? title : undefined);
+    this.#presence("Barre latérale", !!flags.sidebar || !!flags.floatingSidebar || typeof title === "string",
+      (flags.sidebar || flags.floatingSidebar) && !!sidebars.size || titled);
     this.#presence("Contrôles", !!flags.controls, controls.some((tag) => watch.of(tag).size));
     this.#presence("Champs", !!flags.fields, fields.some((tag) => watch.of(tag).size));
     this.#presence("Onglets", Object.keys(env.values).some((key) => key.startsWith("tabs.")), !!dashboard?.shadowRoot?.querySelector(".toolbar ha-tab-group"));
     this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background"));
     this.#presence("Cadre flottant", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
     this.#presence("Flou des dialogues", !!flags.dialog, !!watch.of("ha-dialog").size);
+    this.#dialogScrims.apply(watch.of("wa-dialog"), !!flags.dialog);
     this.#presence("Activité native", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
     this.#presence("Historique natif", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
+    this.#presence("Listes de tâches", env.values["native.todo"] === true, !!watch.of("ha-panel-todo").size);
     try { this.#runIcons(env, watch); } catch { this.runtime.report("Icônes", "erreur"); }
     try { this.#runWall(env, watch, dashboard); } catch { this.runtime.report("Mode mural", "erreur"); }
   }
@@ -186,16 +217,21 @@ export class Effects {
     cancelAnimationFrame(this.#scheduled);
     this.#scheduled = 0;
     reduced.removeEventListener("change", this.#defer);
+    window.removeEventListener("resize", this.#defer);
     window.removeEventListener("mha-wall-resume", this.#resume);
     this.#editObserver?.disconnect();
     this.#wrapper = undefined;
     this.#watch?.dispose();
     this.#watch = undefined;
     this.#styles.prune();
+    this.#dialogScrims.apply(new Set(), false);
+    this.#nativeBackground.clear();
+    this.#nativeHeaderBand.clear();
     this.#styleVersion = -1;
     this.#cssEnabled = false;
     this.#dashboards.prune();
     this.#icons.prune(new Set());
+    this.#sidebarTitle.apply(new Set(), undefined);
     this.#wall?.dispose();
     this.#wall = undefined;
     for (const feature of this.runtime.diagnostics.keys()) this.runtime.report(feature, "inactif");

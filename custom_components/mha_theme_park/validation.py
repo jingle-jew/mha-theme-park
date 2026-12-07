@@ -15,6 +15,7 @@ MAP_KEY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}\Z")
 SENSOR = re.compile(r"binary_sensor\.[a-z0-9_]{1,100}\Z")
 TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z")
 LENGTH = re.compile(r"(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)\Z")
+TEXT_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
 IMAGE_BAD_CHARS = re.compile(r"[\x00-\x20\x7f\"'\\()<>\x80-\uffff]")
 
 
@@ -63,6 +64,13 @@ def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
         )
     if kind == "enum":
         return isinstance(value, str) and value in definition["choices"]
+    if kind == "text":
+        return (
+            isinstance(value, str)
+            and 1 <= len(value) <= definition["max"]
+            and not TEXT_CONTROL.search(value)
+            and any(not char.isspace() and char != "\ufeff" for char in value)
+        )
     if kind == "image":
         return _image_url(value)
     if kind == "dashboards":
@@ -92,6 +100,7 @@ def validate_entries(
     """Accept only declared preferences in a sparse server document."""
     if not isinstance(entries, dict) or len(entries) > len(registry) * 3:
         raise ValueError("Invalid preference document")
+    normalized = {}
     for key, entry in entries.items():
         if not isinstance(key, str):
             raise ValueError("Invalid preference key")
@@ -112,4 +121,7 @@ def validate_entries(
             or not valid_value(definition, entry["value"])
         ):
             raise ValueError(f"Invalid value or application for {base}")
-    return entries
+        # Legacy global header appearance entries were dashboard-only.
+        # Keep their values while extending them to native pages.
+        normalized[key] = {**entry, "apply": "frontend"} if definition.get("interfaceWide") and not dashboard else entry
+    return normalized

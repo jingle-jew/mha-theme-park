@@ -2,11 +2,19 @@ views:
   - title: Secondary lab
     path: alternate
     cards:
+      - type: heading
+        heading: Alternate lab heading
       - type: entities
         title: Alternate controls
         entities:
           - input_boolean.lab_switch
           - sensor.lab_humidity
+          - input_number.lab_humidity
+      - type: tile
+        entity: input_number.lab_temperature
+        features:
+          - type: numeric-input
+            style: slider
       - type: gauge
         entity: sensor.lab_humidity
         name: Humidity
@@ -41,3 +49,23 @@ views:
         entity: sensor.lab_light
         name: Gauge Light
         max: 500
+  - title: Light background
+    path: light-bg
+    background:
+      image: /local/mha-lab-light.svg
+      size: cover
+      repeat: no-repeat
+      alignment: center
+    cards:
+      - type: heading
+        heading: Light native background
+  - title: Dark background
+    path: dark-bg
+    background:
+      image: /local/mha-lab-dark.svg
+      size: cover
+      repeat: no-repeat
+      alignment: center
+    cards:
+      - type: heading
+        heading: Dark native background

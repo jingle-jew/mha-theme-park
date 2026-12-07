@@ -16,7 +16,9 @@ ENTRIES = {
     "shape.cards": {"value": "0px", "apply": "dashboards"},
     "title.visible": {"value": False, "apply": "dashboards"},
     "dialog.blur": {"value": "0px", "apply": "frontend"},
+    "dialog.brightness": {"value": 0, "apply": "frontend"},
     "native.history": {"value": False, "apply": "frontend"},
+    "sidebar.title": {"value": "Chez nous <3 🏠", "apply": "frontend"},
 }
 
 
@@ -25,6 +27,21 @@ class ValidationTests(unittest.TestCase):
 
     def test_explicit_entries(self):
         self.assertEqual(validate_entries(REGISTRY, ENTRIES), ENTRIES)
+
+    def test_header_appearance_scope(self):
+        legacy = {
+            "header.color": {"value": "#112233", "apply": "dashboards"},
+            "header.opacity": {"value": 0, "apply": "dashboards"},
+            "header.sameAsPage": {"value": False, "apply": "dashboards"},
+            "header.actions": {"value": True, "apply": "dashboards"},
+        }
+        self.assertEqual(validate_entries(REGISTRY, legacy), {
+            key: {**entry, "apply": "frontend"} if key != "header.actions" else entry
+            for key, entry in legacy.items()
+        })
+        self.assertEqual(validate_entries(REGISTRY, legacy, dashboard=True), legacy)
+        with self.assertRaises(ValueError):
+            validate_entries(REGISTRY, {"header.color": {"value": "#112233", "apply": "frontend"}}, dashboard=True)
 
     def test_reject_invalid_values(self):
         for key, value in [
@@ -40,7 +57,16 @@ class ValidationTests(unittest.TestCase):
             ("wall.enabled", True),
             ("native.history", True),
             ("dialog.blur", 12),
+            ("dialog.brightness", "75%"),
+            ("dialog.brightness", 201),
             ("icons.sidebar", {"lovelace": "<svg>"}),
+            ("sidebar.title", False),
+            ("sidebar.title", " \u00a0 "),
+            ("sidebar.title", "\ufeff"),
+            ("sidebar.title", "A\nB"),
+            ("sidebar.title", "A\u2028B"),
+            ("sidebar.title", "\ud800"),
+            ("sidebar.title", "🏠" * 81),
             ("chart.colors", {"__proto__": "#fff"}),
         ]:
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
@@ -105,6 +131,20 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
         await self.prefs.close()
         self.assertFalse(self.prefs.snapshot("a")["available"])
         self.assertFalse(self.prefs.listeners)
+
+    async def test_legacy_header_preferences_load_without_loss(self):
+        self.storage.async_load.return_value = {
+            "shared": {"": {"revision": 4, "entries": {"header.opacity": {"value": 0, "apply": "dashboards"}}}},
+            "users": {"a": {"test": {"revision": 2, "entries": {"header.color": {"value": "#112233", "apply": "dashboards"}}}}},
+            "control_revision": 0,
+        }
+        await self.prefs.load()
+        docs = self.prefs.snapshot("a")["documents"]
+        self.assertEqual(docs[0]["entries"]["header.opacity"], {"value": 0, "apply": "frontend"})
+        self.assertEqual(docs[0]["revision"], 4)
+        self.assertEqual(docs[1]["entries"]["header.color"], {"value": "#112233", "apply": "dashboards"})
+        await self.prefs.put("a", "shared", "", 4, {"header.blur": {"value": "0px", "apply": "dashboards"}})
+        self.assertEqual(self.prefs.snapshot("a")["documents"][0]["entries"]["header.blur"], {"value": "0px", "apply": "frontend"})
 
     async def test_migration(self):
         store = object.__new__(PreferenceStore)

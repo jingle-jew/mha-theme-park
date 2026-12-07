@@ -24,12 +24,18 @@ const tabIcons = {
 
 const descriptions: Record<string, string> = {
   "frame.enabled": "Détache l’interface Home Assistant du bord de l’écran.",
+  "sidebar.floating": "Détache la barre latérale des bords de l’écran. Sur grand écran, l’en-tête suit par défaut le fond de la page.",
+  "sidebar.title": "Remplace le titre Home Assistant dans la barre déployée. Jusqu’à 80 caractères sur une ligne.",
   "dialog.blur": "Adoucit l’arrière-plan lorsque Home Assistant ouvre une fenêtre.",
+  "dialog.brightness": "Assombrit ou éclaircit l’arrière-plan. À 100 %, le filtre de luminosité est neutre.",
   "dialog.surfaceBlur": "Floute ce qui apparaît à travers la surface de la fenêtre.",
   "dialog.surfaceOpacity": "Réduisez l’opacité pour voir le flou à travers la surface.",
   "native.activity": "Ajoute des surfaces et aère la chronologie d’origine.",
   "native.history": "Présente les graphiques et leurs filtres dans des panneaux distincts.",
+  "native.todo": "Arrondit les listes, masque les séparateurs et met en valeur la création d’une liste.",
+  "native.settingsIcons": "Utilise une teinte douce de la couleur d’accent du thème.",
   "header.actions": "Rassemble les commandes du dashboard sous un bouton à trois points.",
+  "tiles.slider": "OneUI arrondit le curseur de Home Assistant. Material applique le style Material Design 3 aux curseurs à piste simple.",
 };
 
 const shapes = [
@@ -148,7 +154,7 @@ class ThemeParkEditor extends LitElement {
     this.#errors.delete(key);
     if (profile.dashboard && def.application === "frontend") return;
     const current = profile.entries[key];
-    const apply = def.application ?? (def.device || profile.dashboard ? "dashboards" : application ?? (key.startsWith("frame.") ? "frontend" : current?.apply ?? this.#scopeApplication));
+    const apply = def.application ?? (def.device || profile.dashboard ? "dashboards" : application ?? (def.interfaceWide || key.startsWith("frame.") ? "frontend" : current?.apply ?? this.#scopeApplication));
     if (def.modes && !key.includes("@") && application === undefined) {
       for (const mode of ["light", "dark"] as const) {
         draft.edit(`${key}@${mode}`, undefined);
@@ -404,6 +410,8 @@ class ThemeParkEditor extends LitElement {
     const inherited = resolve(docs.filter((doc) => !sameKey(doc, profile)), preferredBoard || undefined, mode);
     const values = resolve(replaceDocument(docs, profile), preferredBoard || undefined, mode);
     const native = inheritedAppearance(runtime.tokens, values);
+    const floatingSidebar = values["sidebar.floating"] === true;
+    const floatingSidebarFields = ["sidebar.radius", "sidebar.floatingBorderWidth", "sidebar.floatingBorder", "sidebar.floatingShadow"];
 
     const field = (key: string, def: Definition) => {
       const entryKey = this.#mode && def.modes ? `${key}@${this.#mode}` : key;
@@ -420,7 +428,10 @@ class ThemeParkEditor extends LitElement {
     };
 
     const fields = (group: string, exclude?: string) => Object.entries(definitions)
-      .filter(([key, def]) => def.group === group && key !== exclude).map(([key, def]) => field(key, def));
+      .filter(([key, def]) => def.group === group && key !== exclude &&
+        (floatingSidebar || !floatingSidebarFields.includes(key) || this.#errors.has(key)) &&
+        (!floatingSidebar || key !== "sidebar.shadow"))
+      .map(([key, def]) => field(key, def));
     const accordion = (group: string, name = group) => html`<details class="tuning">
       <summary>${name}</summary>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}

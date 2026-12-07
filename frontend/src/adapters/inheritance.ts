@@ -1,4 +1,7 @@
 import { definitions, type Values } from "../registry";
+import { filterArgument, nativeDialogFilter } from "./dialog-filter";
+import { sidebarBorder, sidebarRadius, sidebarShadow } from "./sidebar";
+import { floatingHeaderBackground, usesFloatingHeaderBackground } from "./header";
 import type { ThemeTokens } from "./tokens";
 
 // Match native HA fallbacks here; these reads never become saved preferences.
@@ -37,7 +40,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       sidebar: chosen(["sidebar.color", "palette.secondaryBackground"], "var(--sidebar-background-color)"),
       header: values["header.sameAsPage"] === true
         ? chosen(values["background.kind"] === "solid" ? ["background.color", "palette.background"] : ["palette.background"], "var(--primary-background-color)")
-        : chosen(["header.color"], "var(--app-header-background-color)"),
+        : usesFloatingHeaderBackground(values) ? floatingHeaderBackground(values) : chosen(["header.color"], "var(--app-header-background-color)"),
       "dialog.surface": chosen(["dialog.surfaceColor", "cards.color", "palette.card"], "var(--ha-dialog-surface-background,var(--card-background-color,var(--ha-color-surface-default)))"),
     };
     try {
@@ -54,6 +57,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
         "shape.chips": "var(--ha-assist-chip-container-shape,16px)",
         "shape.badges": "var(--ha-badge-border-radius,calc(var(--ha-badge-size,36px) / 2))",
         "shape.fields": "var(--ha-border-radius-sm)",
+        "sidebar.radius": sidebarRadius,
       };
       for (const [key, expression] of Object.entries(radii)) result[key] = css("border-radius", expression);
       for (const [prefix, expression] of Object.entries(surfaces)) {
@@ -71,15 +75,18 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       probe.style.borderTopStyle = "solid";
       result["cards.borderWidth"] = css("border-top-width", "var(--ha-card-border-width,1px)");
       result["sidebar.border"] = css("color", "var(--divider-color)");
+      result["sidebar.floatingBorder"] = css("color", sidebarBorder);
+      result["sidebar.floatingBorderWidth"] = "1px";
+      result["sidebar.title"] = "Home Assistant";
       probe.style.borderBottom = "var(--app-header-border-bottom,none)";
       result["header.border"] = getComputedStyle(probe).borderBottomColor;
       result["header.divider"] = getComputedStyle(probe).borderBottomWidth === "0px" ? "Non" : "Oui";
+      if (usesFloatingHeaderBackground(values)) result["header.sameAsPage"] = "Oui";
       probe.style.removeProperty("border-bottom");
       const filters: Record<string, string> = {
         "cards.blur": "var(--ha-card-backdrop-filter,none)",
         "sidebar.blur": "none",
         "header.blur": "var(--app-header-backdrop-filter,none)",
-        "dialog.blur": "var(--ha-dialog-scrim-backdrop-filter,var(--dialog-backdrop-filter,none))",
         "dialog.surfaceBlur": "var(--ha-dialog-surface-backdrop-filter,none)",
       };
       for (const [key, expression] of Object.entries(filters)) {
@@ -87,8 +94,14 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
         // Keep compound filters visible rather than inventing a matching slider value.
         result[key] = filter === "none" ? "0px" : /^blur\(([^)]+)\)$/.exec(filter)?.[1] ?? filter;
       }
+      const scrim = nativeDialogFilter(root, (filter) => css("backdrop-filter", filter));
+      result["dialog.blur"] = filterArgument(scrim, "blur") ?? "0px";
+      const brightness = filterArgument(scrim, "brightness");
+      const percent = brightness ? parseFloat(brightness) * (brightness.endsWith("%") ? 1 : 100) : 100;
+      result["dialog.brightness"] = `${Number(percent.toFixed(6))}%`;
       result["cards.shadow"] = css("box-shadow", "var(--ha-card-box-shadow,none)");
       result["sidebar.shadow"] = "none";
+      result["sidebar.floatingShadow"] = css("box-shadow", sidebarShadow);
       result["header.shadow"] = root.getPropertyValue("--bar-box-shadow").trim()
         ? css("box-shadow", "var(--bar-box-shadow)") : "Selon le défilement";
       const background = css("background", "var(--lovelace-background,var(--primary-background-color))");

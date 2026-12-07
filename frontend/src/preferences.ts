@@ -27,7 +27,7 @@ export function resolve(documents: PreferenceDocument[], dashboard: string | und
   for (const key of priorities) {
     const entries = getDocument(documents, key).entries;
     for (const [id, definition] of Object.entries(definitions)) {
-      const applicable = (entry: Entries[string] | undefined) => entry && (entry.apply === "frontend" || dashboard !== undefined || (!key.dashboard && id.startsWith("frame.")));
+      const applicable = (entry: Entries[string] | undefined) => entry && (entry.apply === "frontend" || dashboard !== undefined || (!key.dashboard && (id.startsWith("frame.") || definition.interfaceWide)));
       const specific = definition.modes ? entries[`${id}@${mode}`] : undefined;
       const general = entries[id];
       const entry = applicable(specific) ? specific : applicable(general) ? general : undefined;

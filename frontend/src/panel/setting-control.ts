@@ -7,6 +7,7 @@ export const choiceNames: Record<string, string> = {
   native: "Natif", outline: "Contour", filled: "Rempli", soft: "Soft", none: "Aucun", lifted: "Marquée",
   underline: "Souligné", pills: "Pills remplies", hidden: "Masqué", name: "Nom", icon: "Icône",
   both: "Nom et icône", solid: "Couleur unie", gradient: "Dégradé", image: "Image", button: "Bouton de retour",
+  oneui: "OneUI", material: "Material",
   ha: "Home Assistant", system: "Appareil", schedule: "Horaires", sun: "Sun", light: "Clair", dark: "Sombre",
   classic: "Classic", glow: "Glow", minimal: "Minimal", step: "Step", bars: "Bars", columns: "Columns",
   band: "Band", ticks: "Ticks", dial: "Dial", ring: "Ring", ruler: "Ruler", liquid: "Liquid",
@@ -82,18 +83,18 @@ function editor(control: Control): TemplateResult {
     if (node.validity.badInput || (parsed !== undefined && !validValue(def, parsed))) control.invalid(node.value);
     else control.set(parsed);
   };
-  if ((id === "dialog.blur" || id === "dialog.surfaceBlur") && def.type === "length" &&
-    (entry || validValue(def, control.inherited))) {
-    const inherited = Number.parseFloat(control.inherited.replace(/^blur\(/, ""));
-    const amount = entry ? Number.parseFloat(String(entry.value)) : Number.isFinite(inherited) ? inherited : 0;
+  if (["dialog.blur", "dialog.brightness", "dialog.surfaceBlur"].includes(id) &&
+    (entry || validValue(def, parse(def, inheritedInput(control))))) {
+    const amount = Number(entry ? value : inheritedInput(control));
+    const suffix = def.type === "length" ? "px" : "%";
     return html`<div class="range-line">
       <input id=${id} type="range" min=${def.min!} max=${def.max!} step="any" .value=${live(String(amount))}
-        aria-describedby=${`${id}-description`} aria-valuetext=${`${amount} pixels`}
+        aria-describedby=${`${id}-description`} aria-valuetext=${`${amount} ${suffix === "px" ? "pixels" : "%"}`}
         @input=${(event: Event) => {
           const next = (event.target as HTMLInputElement).valueAsNumber;
-          control.set(`${Number(next.toFixed(2))}px`);
+          control.set(parse(def, next.toFixed(2)));
         }}>
-      <output for=${id}>${amount} px</output>
+      <output for=${id}>${amount} ${suffix}</output>
     </div>`;
   }
   if (def.type === "boolean") {
@@ -107,7 +108,8 @@ function editor(control: Control): TemplateResult {
       choice, def.label === "Source jour et nuit" && choice === "sun" ? "Soleil (sun.sun)" :
         def.label === "Style des jauges" && choice === "sun" ? "Sun" : choiceNames[choice] ?? choice]);
     const selected = entry ? String(entry.value) : "";
-    return html`<select id=${id} .value=${live(selected)} @change=${(event: Event) => {
+    return html`<select id=${id} .value=${live(selected)}
+      aria-describedby=${control.description ? `${id}-description` : nothing} @change=${(event: Event) => {
       const next = (event.target as HTMLSelectElement).value;
       control.set(next === "" ? undefined : next);
     }} title=${!entry ? control.inherited : nothing}><option value="" ?selected=${selected === ""}>Hérité · ${control.inherited || "Natif"}</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
@@ -141,6 +143,7 @@ function editor(control: Control): TemplateResult {
       .value=${live(value)} @input=${input} min=${def.min ?? nothing} max=${def.max ?? nothing} step="any"
       list=${def.type === "sensor" ? `${id}-sensors` : nothing} spellcheck="false"
       placeholder=${inheritedInput(control) || (def.type === "color" ? "Natif" : def.type === "image" ? "/local/image.jpg" : "Natif")}
+      aria-describedby=${control.description ? `${id}-description` : nothing}
       aria-invalid=${control.raw !== undefined ? "true" : "false"}>
     ${suffix ? html`<span class="muted">${suffix}</span>` : nothing}
     ${def.type === "sensor" ? html`<datalist id=${`${id}-sensors`}>${control.sensors.map(([key, label]) =>
@@ -165,7 +168,7 @@ export function controlRow(control: Control): TemplateResult {
         title="Réinitialiser" @click=${() => control.set(undefined)}>
         <ha-icon .icon=${"mdi:undo-variant"} aria-hidden="true"></ha-icon>
       </button>` : nothing}
-      ${entry && !dashboard && !def.application && !def.device ? html`<details class="setting-scope">
+      ${entry && !dashboard && !def.application && !def.interfaceWide && !def.device ? html`<details class="setting-scope">
         <summary title=${entry.apply === "frontend" ? "Tout Home Assistant" : "Dashboards"}
           aria-label=${`Portée · ${def.label}`}><ha-icon .icon=${"mdi:target"} aria-hidden="true"></ha-icon></summary>
         <select class="apply" aria-label=${`Application · ${def.label}`} .value=${live(entry.apply)}

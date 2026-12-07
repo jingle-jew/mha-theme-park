@@ -258,6 +258,121 @@ test("editor displays native appearance and preserves inherited zero and false v
   }
 });
 
+test("dialog brightness and blur inherit and override independently", async ({ page }) => {
+  await openPanel(page);
+  await tab(page, "Interface").click();
+  const brightness = page.getByLabel("Luminosité derrière les dialogues", { exact: true });
+  const blur = page.getByLabel("Flou derrière les dialogues", { exact: true });
+  try {
+    await changeTheme(page, "Lab dialog brightness", false);
+    await expect(brightness).toHaveValue("42");
+    await expect(blur).toHaveValue("0");
+    await changeTheme(page, "Lab dialog filters", false);
+    await expect(brightness).toHaveValue("65");
+    await expect(blur).toHaveValue("7");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+
+    await brightness.fill("0");
+    await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
+    await page.locator("hui-gauge-card ha-card").first().click();
+    const dialog = page.locator("ha-more-info-dialog ha-dialog wa-dialog dialog");
+    const backdrop = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter);
+    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0) blur(7px)");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
+    await tab(page, "Interface").click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+    expect(doc(await get(), personal)?.entries["dialog.brightness"]?.value).toBe(0);
+
+    await page.goto(dashboard);
+    await page.locator("hui-gauge-card ha-card").first().click();
+    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0) blur(7px)");
+    await changeTheme(page, "Lab appearance", false);
+    await expect.poll(backdrop).toBe("blur(11px) brightness(0)");
+    await changeTheme(page, "Lab dialog filters", false);
+    await openPanel(page);
+    await tab(page, "Interface").click();
+    await expect(brightness).toHaveValue("0");
+    await page.getByRole("button", { name: "Réinitialiser · Luminosité derrière les dialogues", exact: true }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+    await expect(brightness).toHaveValue("65");
+    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+
+    await page.goto(dashboard);
+    await page.locator("hui-gauge-card ha-card").first().click();
+    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(7px)");
+    await write(personal, { "dialog.blur": setting("0px") });
+    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(0px)");
+    await write(personal, {});
+    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(7px)");
+  } finally {
+    await reset();
+    await changeTheme(page, "default", false);
+  }
+});
+
+test("dialog brightness leaves a translucent dialog over the original background", async ({ page, browserName }) => {
+  const surface = {
+    "dialog.surfaceColor": setting("#eff1f5", "frontend"),
+    "dialog.surfaceOpacity": setting(40, "frontend"),
+    "dialog.surfaceBlur": setting("12px", "frontend"),
+  };
+  await write(personal, surface);
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  await page.locator("hui-gauge-card ha-card").first().click();
+  const dialog = page.locator("ha-more-info-dialog ha-dialog wa-dialog dialog");
+  const clip = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").clipPath);
+  await expect.poll(clip).toMatch(/^path\(evenodd/);
+  await dialog.evaluate((node) => {
+    const background = document.createElement("div");
+    background.style.cssText = "position:fixed;inset:0;z-index:10000;background:#e0e0e0;pointer-events:none";
+    document.body.append(background);
+    const marker = document.createElement("span");
+    marker.id = "mha-test-dialog-color";
+    marker.style.cssText = "position:absolute;top:76px;right:48px;width:18px;height:18px;background:#9628d2;z-index:2";
+    node.append(marker);
+  });
+  const marker = await page.locator("#mha-test-dialog-color").boundingBox();
+  expect(marker).toBeTruthy();
+  const sample = async () => {
+    const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
+    const pixel = (x: number, y: number) => {
+      const offset = (Math.floor(y) * png.width + Math.floor(x)) * 4;
+      return [...png.data.subarray(offset, offset + 3)];
+    };
+    return { surface: pixel(marker!.x + 25, marker!.y + 8), content: pixel(marker!.x + 8, marker!.y + 8),
+      backdrop: pixel(png.width - 10, png.height - 10) };
+  };
+  const withBrightness = (value: number) => write(personal, { ...surface, "dialog.brightness": setting(value, "frontend") });
+  await withBrightness(100);
+  await expect.poll(clip).toBe("none");
+  const neutral = await sample();
+  await withBrightness(0);
+  await expect.poll(clip).toMatch(/^path\(evenodd/);
+  const dark = await sample();
+  expect(neutral.content).toEqual([150, 40, 210]);
+  expect(dark.content).toEqual(neutral.content);
+  expect(dark.surface).toEqual(neutral.surface);
+  // Linux headless Firefox and WebKit report the filter without painting it in screenshots.
+  if (browserName === "chromium") {
+    expect(neutral.backdrop).toEqual([224, 224, 224]);
+    expect(dark.backdrop).toEqual([0, 0, 0]);
+  }
+  const previous = await clip();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(clip).not.toBe(previous);
+  await page.mouse.click(10, 600);
+  await expect(dialog).toBeHidden();
+  await page.locator("hui-gauge-card ha-card").first().click();
+  await expect.poll(clip).toMatch(/^path\(evenodd/);
+  await write(personal, {});
+  await expect.poll(clip).toBe("none");
+});
+
 test("editor previews, cancels, saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
   await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();
@@ -268,7 +383,7 @@ test("editor previews, cancels, saves, reloads and resets with accessible contro
   await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
   await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#44aabb");
-  expect(doc(await get(), personal)?.entries).toEqual({});
+  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
   await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
   await expand(page, "Couleurs individuelles");
   await expect(input).toHaveValue("#44aabb");
@@ -300,6 +415,85 @@ test("editor previews, cancels, saves, reloads and resets with accessible contro
   expect(report.violations.flatMap((violation) => violation.nodes.filter(belongsToEditor)
     .filter(({ target }) => !(violation.id === "aria-allowed-role" && JSON.stringify(target).includes("ha-top-app-bar-fixed") && JSON.stringify(target).includes("#actions")))
     .map(({ target }) => ({ id: violation.id, target })))).toEqual([]);
+});
+
+test("tile slider styles preview, inherit and preserve the native HA control", async ({ page }, info) => {
+  const url = "/lab-alt/alternate";
+  const key = "tiles.slider";
+  const tile = page.locator("hui-tile-card ha-control-slider");
+  const slider = tile.locator('#slider[role="slider"]');
+  const track = tile.locator(".slider-track-background");
+  const other = page.locator("hui-entities-card ha-slider");
+  const applied = tile.locator('style[data-mha="shadow"]');
+  await page.goto(url);
+  await expect(slider).toBeVisible();
+  const native = {
+    radius: await slider.evaluate((node) => getComputedStyle(node).borderRadius),
+    height: await track.evaluate((node) => getComputedStyle(node).height),
+  };
+  const capture = async (name: string) => info.attach(name, { body: await slider.screenshot(), contentType: "image/png" });
+  await expect(applied).toHaveCount(0);
+  await capture("Natif");
+
+  await openPanel(page);
+  await expand(page, "Cartes");
+  const choice = page.getByLabel("Style des curseurs de tuile", { exact: true });
+  await expect(choice.locator("option")).toHaveText(["Hérité · Natif", "Natif", "OneUI", "Material"]);
+  await choice.selectOption("oneui");
+  await page.getByLabel("Dashboard d’essai").selectOption("lab-alt");
+  await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
+  await expect(slider).toHaveCSS("border-radius", "999px");
+  await expect(track).toHaveCSS("height", native.height);
+  await capture("OneUI");
+  expect(doc(await get(), personal)?.entries[key]).toBeUndefined();
+  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
+
+  await expand(page, "Cartes");
+  await choice.selectOption("material");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+  expect(doc(await get(), personal)?.entries[key]).toEqual(setting("material"));
+  await page.goto(url);
+  await expect(track).toHaveCSS("height", "16px");
+  await expect.poll(() => slider.evaluate((node) => getComputedStyle(node, "::before").content)).toBe('""');
+  await capture("Material");
+  await expect(other).toBeVisible();
+  await expect(other.locator("style[data-mha]")).toHaveCount(0);
+  const heading = page.locator("hui-heading-card").filter({ hasText: "Alternate lab heading" });
+  await expect(heading).toBeVisible();
+  await expect(heading.locator("style[data-mha]")).toHaveCount(0);
+
+  const temperature = async () => {
+    const states = await socket.call<{ entity_id: string; state: string }[]>({ type: "get_states" });
+    return Number(states.find(({ entity_id }) => entity_id === "input_number.lab_temperature")?.state);
+  };
+  await slider.press("End");
+  await expect.poll(temperature).toBe(50);
+  const bounds = (await slider.boundingBox())!;
+  await slider.click({ position: { x: Math.round(bounds.width / 2), y: Math.round(bounds.height / 2) } });
+  await expect.poll(temperature).toBeGreaterThanOrEqual(14);
+  await expect.poll(temperature).toBeLessThanOrEqual(16);
+
+  await tile.evaluate((node) => { (node as HTMLElement & { mode: string }).mode = "cursor"; });
+  await expect(tile.locator(".slider-track-cursor")).toBeVisible();
+  await expect(track).toHaveCSS("height", native.height);
+
+  await write(shared, { [key]: setting("oneui") });
+  await write(personal, { [key]: setting("native") });
+  await expect(applied).toHaveCount(0);
+  await expect(slider).toHaveCSS("border-radius", native.radius);
+  await expect(track).toHaveCSS("height", native.height);
+  await openPanel(page);
+  await expand(page, "Cartes");
+  await page.getByRole("button", { name: "Réinitialiser · Style des curseurs de tuile" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+  expect(doc(await get(), personal)?.entries[key]).toBeUndefined();
+  await page.goto(url);
+  await expect(slider).toHaveCSS("border-radius", "999px");
+  await write(shared, {});
+  await expect(applied).toHaveCount(0);
+  await expect(slider).toHaveCSS("border-radius", native.radius);
 });
 
 test("header, icons and navigation can be customized and restored", async ({ page }) => {
@@ -470,6 +664,617 @@ test("native Activity and History keep their own records and navigation", async 
   await expect(group.locator("ha-chart-base")).toBeVisible();
 });
 
+test("native task list styling preserves navigation and create actions", async ({ page }) => {
+  const entries = await socket.call<{ domain: string; title: string }[]>({ type: "config_entries/get", domain: "local_todo" });
+  if (!entries.some((entry) => entry.title === "Lab frame test")) {
+    const headers = { Authorization: `Bearer ${tokens.access_token}`, "Content-Type": "application/json" };
+    const start = await page.request.post(`${base}/api/config/config_entries/flow`, { headers, data: { handler: "local_todo" } });
+    const flow = await start.json() as { flow_id: string };
+    const finish = await page.request.post(`${base}/api/config/config_entries/flow/${flow.flow_id}`, {
+      headers, data: { todo_list_name: "Lab frame test" },
+    });
+    expect((await finish.json()).type).toBe("create_entry");
+  }
+  await write(personal, { "native.todo": setting(true, "frontend") });
+  await page.goto("/todo");
+  const panel = page.locator("ha-panel-todo");
+  const rows = panel.locator("ha-list-base[slot=pane] ha-list-item-button");
+  await expect(rows.first()).toBeVisible();
+  const selected = panel.locator("ha-list-item-button.selected");
+  await expect(selected).toHaveCSS("border-radius", "9999px");
+  const pane = panel.locator("ha-two-pane-top-app-bar-fixed .pane");
+  await expect(pane).toHaveCSS("border-right-width", "0px");
+  await expect(panel.locator("ha-two-pane-top-app-bar-fixed #title")).toHaveCSS("border-right-width", "0px");
+  const create = panel.locator('ha-button[slot="pane-footer"]');
+  const add = panel.locator("ha-button.fab");
+  await expect(create).toBeVisible();
+  await expect(add).toBeVisible();
+  const buttonStyle = (locator: typeof create) => locator.evaluate((node) => {
+    const button = node.shadowRoot?.querySelector(".button");
+    const style = button && getComputedStyle(button);
+    return style && { height: style.height, color: style.backgroundColor, radius: style.borderRadius };
+  });
+  await expect.poll(() => buttonStyle(create)).toEqual(await buttonStyle(add));
+  const entity = await panel.evaluate((node) => (node as HTMLElement & { _entityId?: string })._entityId);
+  expect(entity).toBeTruthy();
+  await socket.call({ type: "call_service", domain: "todo", service: "add_item",
+    service_data: { entity_id: entity, item: "MHA styling test" } });
+  await socket.call({ type: "call_service", domain: "todo", service: "update_item",
+    service_data: { entity_id: entity, item: "MHA styling test", status: "completed" } });
+  const divider = panel.locator("hui-todo-list-card .divider").first();
+  await expect(divider).toBeAttached();
+  await expect(divider).toHaveCSS("display", "none");
+  if (await rows.count() > 1) {
+    const nextName = await rows.nth(1).innerText();
+    await rows.nth(1).click();
+    await expect(panel.locator("ha-list-item-button.selected")).toContainText(nextName.trim());
+  }
+  await create.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await socket.call({ type: "call_service", domain: "todo", service: "remove_item",
+    service_data: { entity_id: entity, item: "MHA styling test" } });
+  await write(personal, {});
+  await expect(pane).toHaveCSS("border-right-width", "1px");
+  await expect(selected).not.toHaveCSS("border-radius", "9999px");
+});
+
+test("floating frame fits native calendar and task panels within the available height", async ({ page }) => {
+  for (const [domain, field] of [["local_calendar", "calendar_name"], ["local_todo", "todo_list_name"]] as const) {
+    const entries = await socket.call<{ domain: string; title: string }[]>({ type: "config_entries/get", domain });
+    if (entries.some((entry) => entry.title === "Lab frame test")) continue;
+    const headers = { Authorization: `Bearer ${tokens.access_token}`, "Content-Type": "application/json" };
+    const start = await page.request.post(`${base}/api/config/config_entries/flow`, { headers, data: { handler: domain } });
+    expect(start.ok()).toBe(true);
+    const flow = await start.json() as { flow_id: string };
+    const finish = await page.request.post(`${base}/api/config/config_entries/flow/${flow.flow_id}`, {
+      headers, data: { [field]: "Lab frame test" },
+    });
+    expect((await finish.json()).type).toBe("create_entry");
+  }
+  await write(personal, { "frame.enabled": setting(true, "frontend"), "frame.margin": setting("16px", "frontend") });
+  for (const path of ["/calendar", "/todo"]) {
+    await page.goto(path);
+    const panel = page.locator("ha-two-pane-top-app-bar-fixed");
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => Math.round(await panel.evaluate((node) => node.getBoundingClientRect().bottom))).toBe(824);
+    const footer = panel.locator(".pane .footer");
+    await expect(footer).toBeVisible();
+    await expect.poll(async () => Math.round(await footer.evaluate((node) => node.getBoundingClientRect().bottom))).toBeLessThanOrEqual(824);
+    if (path === "/calendar") {
+      const calendar = page.locator("ha-full-calendar");
+      await expect(calendar).toBeVisible();
+      await expect.poll(async () => Math.round(await calendar.evaluate((node) => node.getBoundingClientRect().bottom))).toBeLessThanOrEqual(824);
+    }
+    const button = path === "/calendar" ? page.locator('ha-full-calendar ha-button[slot="fab"]') :
+      page.locator("ha-panel-todo .fab");
+    await expect(button).toBeVisible();
+    await expect.poll(async () => Math.round(await button.evaluate((node) => node.getBoundingClientRect().bottom))).toBeLessThanOrEqual(824);
+    if (path === "/todo") {
+      const content = panel.locator(".main > .content");
+      await expect.poll(() => content.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+      const entity = await page.locator("ha-panel-todo").evaluate((node) =>
+        (node as HTMLElement & { _entityId?: string })._entityId);
+      expect(entity).toBeTruthy();
+      for (let index = 0; index < 30; index++) {
+        await socket.call({ type: "call_service", domain: "todo", service: "add_item",
+          service_data: { entity_id: entity, item: `Frame test ${index}` } });
+      }
+      await expect.poll(() => content.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+      await content.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await expect.poll(() => content.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
+      for (let index = 0; index < 30; index++) {
+        await socket.call({ type: "call_service", domain: "todo", service: "remove_item",
+          service_data: { entity_id: entity, item: `Frame test ${index}` } });
+      }
+    }
+  }
+  await write(personal, {});
+  await expect.poll(async () => Math.round(await page.locator("ha-two-pane-top-app-bar-fixed").evaluate((node) => node.getBoundingClientRect().bottom))).toBe(840);
+});
+
+test("floating sidebar previews, inherits the theme and restores native desktop navigation", async ({ page }, info) => {
+  await openPanel(page);
+  await changeTheme(page, "Lab appearance", false);
+  await tab(page, "Interface").click();
+  await expand(page, "Barre latérale");
+  const floating = page.getByRole("switch", { name: "Barre latérale flottante" });
+  const radius = page.getByLabel("Rayon des coins de la barre latérale", { exact: true });
+  const title = page.getByLabel("Titre de la barre latérale", { exact: true });
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  const sidebar = page.locator("ha-sidebar");
+  const heading = sidebar.locator(".menu > .title");
+  const label = "Chez nous <3 🏠";
+  await expect(radius).toHaveCount(0);
+  await title.fill(label);
+  await expect(heading).toHaveText("Home Assistant");
+  await floating.focus();
+  await page.keyboard.press("Space");
+  await expect(floating).toBeChecked();
+  await expect(radius).toHaveAttribute("placeholder", "22");
+  await page.getByLabel("Épaisseur du contour flottant", { exact: true }).fill("2");
+  await page.getByLabel("Couleur du contour flottant", { exact: true }).fill("#123456");
+  await page.getByLabel("Ombre flottante", { exact: true }).selectOption("soft");
+  await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
+  await expect(heading).toHaveText(label);
+  await expect(sidebar).toHaveCSS("border-radius", "22px");
+  await expect(sidebar).toHaveCSS("outline-width", "2px");
+  await expect(sidebar).toHaveCSS("outline-color", "rgb(18, 52, 86)");
+  await expect(sidebar).not.toHaveCSS("box-shadow", "none");
+  await expect.poll(async () => {
+    const rect = await sidebar.boundingBox();
+    return rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }).toEqual({ x: 8, y: 8, width: 256, height: 824 });
+  const header = page.locator("hui-root .header").first();
+  await expect.poll(async () => Math.round((await header.boundingBox())?.x ?? -1)).toBe(272);
+  await changeTheme(page, "Lab RGB", false);
+  await expect(sidebar).not.toHaveCSS("border-radius", "22px");
+  await changeTheme(page, "Lab appearance", false);
+  await expect(sidebar).toHaveCSS("border-radius", "22px");
+  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+  if (info.project.name === "chromium") await info.attach("Floating sidebar on desktop", { body: await page.screenshot(), contentType: "image/png" });
+  const toggle = sidebar.locator(".menu ha-icon-button");
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "56px");
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "256px");
+
+  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
+  await expand(page, "Barre latérale");
+  await expect(heading).toHaveText("Home Assistant");
+  await radius.fill("0");
+  await page.getByLabel("Couleur du contour flottant", { exact: true }).fill("transparent");
+  await page.getByLabel("Ombre flottante", { exact: true }).selectOption("none");
+  await save.click();
+  await expect(heading).toHaveText(label);
+  await expect(sidebar).toHaveCSS("border-radius", "0px");
+  await expect(sidebar).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+  await expect(sidebar).toHaveCSS("box-shadow", "none");
+  await page.reload();
+  await tab(page, "Interface").click();
+  await expand(page, "Barre latérale");
+  await expect(title).toHaveValue(label);
+  await expect(floating).toBeChecked();
+  await floating.uncheck();
+  await save.click();
+  await expect.poll(async () => (await sidebar.boundingBox())?.x).toBe(0);
+  await expect(heading).toHaveText(label);
+  await expect(sidebar).toHaveCSS("outline-style", "none");
+  expect(doc(await get(), personal)?.entries["sidebar.floating"]?.value).toBe(false);
+  await page.locator("mha-theme-park-editor details").filter({ has: title })
+    .getByRole("button", { name: "Réinitialiser ce groupe", exact: true }).click();
+  await save.click();
+  await expect(heading).toHaveText("Home Assistant");
+  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+});
+
+test("page headers align with the uncompressed floating sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  const sidebar = page.locator("home-assistant-main ha-sidebar");
+  const menu = sidebar.locator(".menu");
+  const title = menu.locator(".title");
+  const toggle = menu.locator("ha-icon-button");
+  const targets = [
+    [dashboard, "hui-root .header", ".toolbar", "hui-root hui-view-container"],
+    ["/config/dashboard", ":is(ha-top-app-bar-fixed,ha-two-pane-top-app-bar-fixed) .top-app-bar:visible", ".row", ":is(ha-top-app-bar-fixed,ha-two-pane-top-app-bar-fixed) .top-app-bar-fixed-adjust:visible"],
+    ["/config/repairs", "hass-subpage .toolbar:visible", ".toolbar-content", "hass-subpage .content:visible"],
+    ["/config/areas/dashboard", "hass-tabs-subpage .toolbar:visible", ".toolbar-content", "hass-tabs-subpage .container:visible"],
+  ] as const;
+  const center = (box: { y: number; height: number }) => box.y + box.height / 2;
+  const prefs = { "sidebar.floating": setting(true, "frontend"), "header.divider": setting(true) };
+  await write(personal, {});
+  await page.goto(dashboard);
+  await expect(menu).toBeVisible();
+  const nativeHeight = (await menu.boundingBox())!.height;
+  for (const framed of [false, true]) {
+    await write(personal, { ...prefs, "frame.enabled": setting(framed, "frontend"), "frame.margin": setting("16px", "frontend") });
+    for (const [path, selector, rowSelector, contentSelector] of targets) {
+      await page.goto(path);
+      const header = page.locator(selector).first();
+      const row = header.locator(rowSelector).first();
+      const content = page.locator(contentSelector).first();
+      await expect(row).toBeVisible();
+      await expect(menu).toBeVisible();
+      if ((await sidebar.boundingBox())!.width < 100) await toggle.click();
+      await expect(sidebar).toHaveCSS("width", "256px");
+      await expect.poll(async () => {
+        const a = (await menu.boundingBox())!, b = (await row.boundingBox())!, h = (await header.boundingBox())!;
+        return Math.max(Math.abs(a.height - nativeHeight), Math.abs(a.y + a.height - b.y - b.height),
+          Math.abs(b.y - h.y - 8));
+      }).toBeLessThanOrEqual(1);
+      await expect.poll(async () => Math.abs(center((await title.boundingBox())!) - center((await row.boundingBox())!))).toBeLessThanOrEqual(1.5);
+      await expect.poll(async () => Math.abs(center((await toggle.boundingBox())!) - center((await row.boundingBox())!))).toBeLessThanOrEqual(1.5);
+      await expect.poll(async () => {
+        const h = (await header.boundingBox())!;
+        const top = await content.evaluate((node, isDashboard) =>
+          node.getBoundingClientRect().top + (isDashboard ? parseFloat(getComputedStyle(node).paddingTop) : 0), path === dashboard);
+        return top - h.y - h.height;
+      }).toBeGreaterThanOrEqual(-1);
+      await toggle.click();
+      await expect(sidebar).toHaveCSS("width", "56px");
+      await expect.poll(async () => {
+        const a = (await menu.boundingBox())!, b = (await row.boundingBox())!;
+        return Math.max(Math.abs(a.height - nativeHeight), Math.abs(a.y + a.height - b.y - b.height),
+          Math.abs(center((await toggle.boundingBox())!) - center(b)));
+      }).toBeLessThanOrEqual(1.5);
+      await toggle.click();
+      await expect(sidebar).toHaveCSS("width", "256px");
+    }
+  }
+  await write(personal, {});
+  await page.goto(dashboard);
+  await expect.poll(async () => {
+    const h = (await page.locator("hui-root .header").first().boundingBox())!;
+    const r = (await page.locator("hui-root .header .toolbar").first().boundingBox())!;
+    return Math.max(Math.abs(h.height - nativeHeight), Math.abs(r.y - h.y), Math.abs((await menu.boundingBox())!.height - nativeHeight));
+  }).toBeLessThanOrEqual(1);
+});
+
+test("floating sidebar keeps native and dashboard headers on the same surface", async ({ page }, info) => {
+  const floating = { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true) };
+  const nativeHeader = page.locator(":is(ha-top-app-bar-fixed,ha-two-pane-top-app-bar-fixed) .top-app-bar:visible").first();
+  const dashboardHeader = page.locator("hui-root .header").first();
+  const sidebar = page.locator("home-assistant-main ha-sidebar");
+  const pageColor = "rgb(226, 232, 241)";
+  const themeHeaderColor = "rgb(67, 46, 87)";
+  const settingsHeaderColor = "rgb(120, 84, 58)";
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  await changeTheme(page, "Lab floating header", false);
+  const navigate = (path: string) => page.evaluate((target) => {
+    history.pushState(null, "", target);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }, path);
+  try {
+    await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
+    await write(personal, floating);
+    await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(dashboardHeader).toHaveCSS("color", "rgb(32, 44, 70)");
+    await expect.poll(async () => {
+      const edge = (await sidebar.boundingBox())!;
+      return Math.round((await dashboardHeader.boundingBox())!.x - edge.x - edge.width);
+    }).toBe(8);
+    const desktopLeft = (await dashboardHeader.boundingBox())!.x;
+    const firstNativeFrame = page.evaluate(() => new Promise<string>((resolve, reject) => {
+      const deadline = performance.now() + 10_000;
+      const sample = () => {
+        const main = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main");
+        const panel = main?.shadowRoot?.querySelector("partial-panel-resolver");
+        const findHeader = (node: Element | ShadowRoot): Element | undefined => {
+          const header = node.querySelector(".top-app-bar");
+          if (header?.getBoundingClientRect().width) return header;
+          for (const child of node.querySelectorAll("*")) {
+            if (!child.shadowRoot) continue;
+            const nested = findHeader(child.shadowRoot);
+            if (nested) return nested;
+          }
+          return undefined;
+        };
+        const header = panel && findHeader(panel);
+        if (header) resolve(getComputedStyle(header).backgroundColor);
+        else if (performance.now() > deadline) reject(new Error("Native header did not render"));
+        else requestAnimationFrame(sample);
+      };
+      history.pushState(null, "", "/config/dashboard");
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      requestAnimationFrame(sample);
+    }));
+    expect(await firstNativeFrame).toBe(pageColor);
+    await expect.poll(() => cssVar(page, "--primary-background-color")).toBe("#e2e8f1");
+    await expect(nativeHeader).toHaveCSS("background-color", pageColor);
+    await expect(nativeHeader).toHaveCSS("color", "rgb(32, 44, 70)");
+    await expect.poll(async () => Math.abs((await nativeHeader.boundingBox())!.x - desktopLeft)).toBeLessThan(2);
+    await info.attach("Native header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
+
+    for (const width of [1440, 1024, 768, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const actions = nativeHeader.getByRole("toolbar");
+      await expect(actions).toBeVisible();
+      await expect.poll(async () => {
+        const box = (await actions.boundingBox())!;
+        return box.x + box.width;
+      }).toBeLessThanOrEqual(width);
+      await expect(nativeHeader).toHaveCSS("background-color", width <= 870 ? settingsHeaderColor : pageColor);
+      await page.keyboard.press("Tab");
+    }
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await navigate("/config/repairs");
+    await expect(page.locator("hass-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await navigate("/config/areas/dashboard");
+    await expect(page.locator("hass-tabs-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await navigate(dashboard);
+    await write(personal, { ...floating, "header.color": setting("#112233") });
+    await expect.poll(() => dashboardHeader.evaluate((node) =>
+      getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(17, 34, 51)");
+    await expect.poll(() => dashboardHeader.evaluate((node) =>
+      getComputedStyle(node, "::after").content)).toBe("none");
+    await expect(dashboardHeader).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect.poll(() => dashboardHeader.evaluate((node) => {
+      const band = getComputedStyle(node, "::before");
+      return [band.left, band.right, band.top];
+    })).toEqual(["14px", "14px", "14px"]);
+    await info.attach("Custom dashboard header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
+    await write(personal, { ...floating, "header.color": setting("#ffe4ba") });
+    await expect(dashboardHeader).toHaveCSS("color", "rgb(0, 0, 0)");
+    await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#112233") });
+    await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await write(personal, {});
+    await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
+    await navigate("/config/dashboard");
+    await expect(nativeHeader).toHaveCSS("background-color", settingsHeaderColor);
+  } finally {
+    await reset();
+    await changeTheme(page, "default", false);
+  }
+});
+
+test("global header appearance is identical across dashboards and native pages", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  await changeTheme(page, "Lab floating header", false);
+  const navigate = (path: string) => page.evaluate((target) => {
+    history.pushState(null, "", target);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }, path);
+  const targets = [
+    [dashboard, "hui-root .header"],
+    ["/config/dashboard", ":is(ha-top-app-bar-fixed,ha-two-pane-top-app-bar-fixed) .top-app-bar:visible"],
+    ["/config/repairs", "hass-subpage .toolbar:visible"],
+    ["/config/areas/dashboard", "hass-tabs-subpage .toolbar:visible"],
+  ] as const;
+  const extension = page.locator("home-assistant-main [data-mha-native-header-band]");
+  const base = {
+    "sidebar.floating": setting(true, "frontend"), "frame.margin": setting("16px", "frontend"),
+    "frame.radius": setting("20px", "frontend"),
+  };
+  try {
+    for (const framed of [false, true]) {
+      const prefs = { ...base, "frame.enabled": setting(framed, "frontend") };
+      await write(personal, { ...prefs, "header.sameAsPage": setting(false), "header.color": setting("#112233"),
+        "header.opacity": setting(100), "header.blur": setting("8px"),
+        "header.shadow": setting("soft"), "header.divider": setting(true), "header.border": setting("#aabbcc") });
+      const margin = framed ? "16px" : "0px";
+      for (const [path, selector] of targets) {
+        await navigate(path);
+        const header = page.locator(selector).first();
+        await expect(header).toBeVisible();
+        const isDashboard = path === dashboard;
+        if (!isDashboard) await expect(extension).toBeVisible();
+        else await expect(extension).toHaveCount(0);
+        const pseudo = (property: string) => (isDashboard ? header : extension).evaluate((node, args) =>
+          getComputedStyle(node, args.part).getPropertyValue(args.property), { part: isDashboard ? "::before" : null, property });
+        await expect.poll(() => pseudo("background-color")).toBe("rgb(17, 34, 51)");
+        await expect.poll(() => pseudo("backdrop-filter")).toBe("blur(8px)");
+        await expect.poll(() => pseudo("border-bottom-color")).toBe("rgb(170, 187, 204)");
+        await expect.poll(() => pseudo("box-shadow")).not.toBe("none");
+        for (const edge of isDashboard ? ["left", "right", "top"] : ["left", "top"]) await expect.poll(() => pseudo(edge)).toBe(margin);
+        if (!isDashboard) {
+          await expect(header).toHaveCSS("background-color", "rgb(17, 34, 51)");
+          await expect.poll(async () => {
+            const a = (await extension.boundingBox())!, b = (await header.boundingBox())!;
+            return Math.max(Math.abs(a.x + a.width - b.x), Math.abs(a.y - b.y), Math.abs(a.height - b.height));
+          }).toBeLessThanOrEqual(1);
+        }
+        await expect.poll(() => pseudo("border-top-left-radius")).toBe(framed ? "20px" : "0px");
+        await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::after").content)).toBe("none");
+        const bandHeight = parseFloat(await pseudo("height"));
+        await expect.poll(async () => {
+          const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
+          const inset = framed ? 16 : 0;
+          const y = inset + Math.floor(bandHeight / 2);
+          const box = (await header.boundingBox())!;
+          return [inset + 3, Math.floor(box.x - 3), Math.ceil(box.x + 3), png.width - inset - 4].every(x => {
+            const offset = (y * png.width + x) * 4;
+            const [r, g, b] = png.data.subarray(offset, offset + 3);
+            return Math.abs((r ?? 255) - 17) < 10 && Math.abs((g ?? 255) - 34) < 10 && Math.abs((b ?? 255) - 51) < 10;
+          });
+        }).toBe(true);
+        await info.attach(`Global header ${path} framed=${framed}`, {
+          body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png",
+        });
+      }
+      // Inherited means the active theme, not a native panel's local sidebar token.
+      await write(personal, { ...prefs, "header.sameAsPage": setting(false) });
+      for (const [path, selector] of targets) {
+        await navigate(path);
+        if (path === dashboard) await expect.poll(() => page.locator(selector).first().evaluate(node =>
+          getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(67, 46, 87)");
+        else await expect(extension).toHaveCSS("background-color", "rgb(67, 46, 87)");
+      }
+      await write(personal, { ...prefs, "header.sameAsPage": setting(true) });
+      for (const [path, selector] of targets) {
+        await navigate(path);
+        const header = page.locator(selector).first();
+        await expect(header).toHaveCSS("background-color", path === dashboard ? "rgba(0, 0, 0, 0)" : "rgb(226, 232, 241)");
+        if (path === dashboard) {
+          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").borderBottomWidth)).toBe("2px");
+        } else {
+          await expect(extension).toHaveCSS("background-color", "rgb(226, 232, 241)");
+          await expect(extension).toHaveCSS("border-bottom-width", "2px");
+          await expect.poll(async () => {
+            const box = (await extension.boundingBox())!;
+            const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
+            const y = Math.floor(box.y + box.height - 1), x = Math.floor(box.x + 3);
+            const offset = (y * png.width + x) * 4;
+            const [r,g,b] = png.data.subarray(offset, offset + 3);
+            return Math.abs((r ?? 255) - 18) < 10 && Math.abs((g ?? 255) - 52) < 10 && Math.abs((b ?? 255) - 86) < 10;
+          }).toBe(true);
+        }
+      }
+    }
+    await write(personal, { "sidebar.floating": setting(false, "frontend"), "header.color": setting("#112233") });
+    await navigate("/config/dashboard");
+    await expect(extension).toHaveCount(0);
+  } finally {
+    await reset();
+    await changeTheme(page, "default", false);
+  }
+});
+
+test("native dashboard backgrounds adapt the floating header and its frame per view", async ({ page }, info) => {
+  await page.route(/\/local\/mha-lab-(light|dark)\.svg$/, (route) => route.fulfill({
+    contentType: "image/svg+xml",
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${route.request().url().includes("light") ? "white" : "black"}"/></svg>`,
+  }));
+  const floating = { "sidebar.floating": setting(true, "frontend") };
+  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#123456"), "header.opacity": setting(40) });
+  await page.goto("/lab-alt/light-bg");
+  const header = page.locator("hui-root .header").first();
+  const pseudo = (part: string, property: string) => header.evaluate((node, args) =>
+    getComputedStyle(node, args.part).getPropertyValue(args.property), { part, property });
+  await expect(header).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect.poll(() => pseudo("::after", "content")).toBe("none");
+  await page.getByRole("tab", { name: "Dark background" }).click();
+  await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect.poll(() => pseudo("::before", "background-color")).toBe("rgba(0, 0, 0, 0)");
+  await write(personal, { ...floating, "header.sameAsPage": setting(false), "header.color": setting("#123456") });
+  await expect.poll(() => pseudo("::before", "background-color")).toBe("rgb(18, 52, 86)");
+  await expect.poll(() => pseudo("::before", "left")).toBe("0px");
+  await expect.poll(() => pseudo("::before", "right")).toBe("0px");
+  await expect.poll(() => pseudo("::after", "content")).toBe("none");
+  await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
+  await info.attach("Continuous header on dark native background", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await write(personal, { ...floating, "header.sameAsPage": setting(true) });
+  await page.getByRole("tab", { name: "Secondary lab" }).click();
+  await expect.poll(() => pseudo("::after", "content")).toBe("none");
+  await page.getByRole("tab", { name: "Light background" }).click();
+  await expect(header).toHaveCSS("color", "rgb(0, 0, 0)");
+});
+
+test("floating sidebar header extends across the window without a thin frame", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  const front = (value: Entry["value"]) => setting(value, "frontend");
+  const preferences = {
+    "sidebar.floating": front(true), "sidebar.radius": front("24px"),
+    "header.sameAsPage": setting(false), "header.color": setting("#112233"),
+    "header.opacity": setting(100), "header.blur": setting("0px"),
+    "background.kind": setting("solid"), "background.color": setting("#ffffff"),
+    "frame.border": setting("#112233"), "frame.margin": front("16px"), "frame.radius": front("16px"),
+  };
+  await write(personal, { ...preferences, "frame.enabled": front(false) });
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  const header = page.locator("hui-root .header").first();
+  const pseudo = (part: string, property: string) => header.evaluate((node, args) =>
+    getComputedStyle(node, args.part).getPropertyValue(args.property), { part, property });
+  for (const floating of [false, true]) {
+    await write(personal, { ...preferences, "frame.enabled": front(floating) });
+    const margin = floating ? 16 : 0;
+    for (const edge of ["top", "right", "left"]) {
+      await expect.poll(() => pseudo("::before", edge)).toBe(`${margin}px`);
+    }
+    await expect.poll(() => pseudo("::after", "content")).toBe("none");
+    await expect.poll(() => pseudo("::before", "background-color")).toBe("rgb(17, 34, 51)");
+    await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
+    await expect.poll(() => pseudo("::before", "border-top-left-radius")).toBe(`${margin}px`);
+    await expect.poll(() => pseudo("::before", "border-top-right-radius")).toBe(`${margin}px`);
+    await expect.poll(() => pseudo("::before", "border-bottom-left-radius")).toBe("0px");
+    await expect.poll(() => pseudo("::before", "border-bottom-right-radius")).toBe("0px");
+    await expect.poll(async () => {
+      const height = parseFloat(await pseudo("::before", "height"));
+      return Math.abs(height - (await header.boundingBox())!.height);
+    }).toBeLessThanOrEqual(1);
+    await expect.poll(async () => {
+      const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
+      const left = margin + 3;
+      const right = png.width - 1 - left;
+      const pixel = (x: number, y: number) => {
+        const i = (y * png.width + x) * 4;
+        return [...png.data.subarray(i, i + 3)];
+      };
+      const top = margin + 28;
+      const below = png.height - margin - 30;
+      return [left, right].every(x =>
+        Math.max(...pixel(x, top)) < 80 && Math.min(...pixel(x, below)) > 180);
+    }).toBe(true);
+    await info.attach(`Full-width header - floating frame ${floating}`, {
+      body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png",
+    });
+  }
+});
+
+test("floating sidebar preserves the native mobile drawer and works with the floating frame", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const front = (value: Entry["value"]) => setting(value, "frontend");
+  const preferences = {
+    "sidebar.floating": front(true), "sidebar.title": front("Maison"),
+    "sidebar.radius": front("18px"), "sidebar.floatingBorderWidth": front("0px"),
+    "sidebar.floatingShadow": front("lifted"),
+    "frame.enabled": front(true), "frame.margin": front("16px"),
+  };
+  await write(personal, preferences);
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  const sidebar = page.locator("ha-sidebar");
+  const drawer = page.locator("ha-drawer wa-drawer dialog");
+  const menu = page.locator("hui-root .toolbar ha-menu-button");
+  await expect(drawer).toBeHidden();
+  await menu.click();
+  await expect(drawer).toBeVisible();
+  await expect(sidebar.locator(".menu > .title")).toHaveText("Maison");
+  await expect(drawer).toHaveCSS("border-radius", "18px");
+  await expect(drawer).not.toHaveCSS("box-shadow", "none");
+  await expect(sidebar).toHaveCSS("outline-width", "0px");
+  await expect.poll(async () => {
+    const rect = await drawer.boundingBox();
+    return rect && [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+  }).toEqual([8, 8, 256, 828]);
+  if (info.project.name === "chromium") await info.attach("Floating sidebar on mobile", { body: await page.screenshot(), contentType: "image/png" });
+  await page.mouse.click(370, 400);
+  await expect(drawer).toBeHidden();
+  await menu.click();
+  await sidebar.locator("#sidebar-panel-lab-alt").click();
+  await expect(page).toHaveURL(/\/lab-alt/);
+  await expect(drawer).toBeHidden();
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  await menu.click();
+  await expect(drawer).toBeVisible();
+  await write(personal, { "frame.enabled": front(true), "frame.margin": front("16px") });
+  await expect(drawer).toHaveCSS("border-radius", "0px");
+  await expect(sidebar.locator(".menu > .title")).toHaveText("Home Assistant");
+  await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});
+
+test("mobile keeps header styling without either frame", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await write(personal, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
+    "frame.margin": setting("16px", "frontend"), "header.sameAsPage": setting(false),
+    "header.color": setting("#123456"), "header.opacity": setting(50), "header.blur": setting("8px") });
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  const header = page.locator("hui-root .header").first();
+  const drawer = page.locator("home-assistant-main ha-drawer").first();
+  await expect(drawer).toHaveCSS("margin-left", "0px");
+  await expect(header).toHaveCSS("backdrop-filter", "blur(8px)");
+  await expect(header).toHaveCSS("background-color", /color\(srgb 0\.070588\d* 0\.203922 0\.337255 \/ 0\.5\)/);
+  await expect.poll(() => header.evaluate((node) => getComputedStyle(node, "::after").content)).toBe("none");
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await expect.poll(() => header.evaluate((node) => getComputedStyle(node, "::before").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(() => header.evaluate((node) => getComputedStyle(node, "::after").content)).toBe("none");
+});
+
+test("Android phone keeps both frames disabled at a wide viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 600 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", {
+    value: "Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+  }));
+  await write(personal, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
+    "header.sameAsPage": setting(false), "header.color": setting("#123456"), "header.blur": setting("8px") });
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  const header = page.locator("hui-root .header").first();
+  await expect(page.locator("home-assistant-main ha-drawer").first()).toHaveCSS("margin-left", "0px");
+  await expect(header).toHaveCSS("background-color", "rgb(18, 52, 86)");
+  await expect(header).toHaveCSS("backdrop-filter", "blur(8px)");
+  await expect.poll(() => header.evaluate((node) => getComputedStyle(node, "::after").content)).toBe("none");
+});
+
 test("floating frame, sidebar corners, action menu and dialog backdrop work on native dashboards", async ({ page }) => {
   const preferences = {
     "frame.enabled": setting(true), "frame.margin": setting("16px"), "frame.radius": setting("27px"),
@@ -504,15 +1309,15 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const dialog = page.locator("ha-more-info-dialog ha-dialog wa-dialog dialog");
   const blur = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter);
   await expect(dialog).toBeVisible();
-  await expect.poll(blur).toBe("blur(12px)");
-  await expect(dialog).toHaveCSS("backdrop-filter", "blur(8px)");
+  await expect.poll(blur).toBe("brightness(0.68) blur(12px)");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(12px) blur(8px)");
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.266667 0.533333 0.6 / 0.5)");
   await write(personal, { "palette.card": setting("#667788"), "dialog.surfaceOpacity": setting(50, "frontend") });
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.4 0.466667 0.533333 / 0.5)");
   await write(personal, { "palette.card": setting("#667788"), "cards.color": setting("#224466") });
   await expect(dialog).toHaveCSS("background-color", "rgb(34, 68, 102)");
   await write(personal, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
-  await expect.poll(blur).toBe("blur(0px)");
+  await expect.poll(blur).toBe("brightness(0.68) blur(0px)");
   await expect(sidebar).toHaveCSS("border-radius", "0px");
   await expect.poll(() => sidebar.evaluate((node) => getComputedStyle(node, "::before").borderRadius)).toBe("0px");
 

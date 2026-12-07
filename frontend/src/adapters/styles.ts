@@ -2,6 +2,9 @@ import { makeBackground, type Values } from "../registry";
 import { frameRules } from "./frame";
 import { nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
+import { floatingSidebarRules } from "./sidebar";
+import { floatingPageHeaderContextRules, headerAppearance, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
+import { tileSliderRules } from "./tile-slider";
 
 type Rule = [selector: string, declarations: string];
 const shadows: Record<string, string> = {
@@ -52,32 +55,25 @@ function controlRules(type: string, selector: string, values: Values, suffix: st
   ];
 }
 
-function dashboardRules(values: Values): Rule[] {
+function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
   const tabs = get(values, "tabs.style");
   const header = ".header:where(:not(.edit-mode .header))";
-  const separator = values["header.divider"];
   const background = makeBackground(values["background.kind"], values["background.color"], values["background.end"],
     values["background.image"], values["background.angle"]);
   const blur = get(values, "background.blur");
   const dim = get(values, "background.dim");
-  const headerPaint = values["header.sameAsPage"] === true
-    ? (values["background.kind"] === "solid" ? get(values, "background.color") : undefined) ?? "var(--primary-background-color)"
-    : undefined;
-  const headerSurface = surface(values, "header", "var(--app-header-background-color)", headerPaint);
-  if (headerPaint && values["header.opacity"] === undefined) headerSurface["background-color"] = headerPaint;
-  if (headerPaint && values["header.opacity"] !== undefined) headerSurface["background-color"] =
-    `color-mix(in srgb,${headerPaint} ${values["header.opacity"]}%,transparent)`;
+  const appearance = headerAppearance(values, floatingSidebar, true);
   const tabsSelector = ".toolbar ha-tab-group";
   const tab = ".toolbar ha-tab-group-tab";
   return [
-    [header, css(headerSurface)],
-    [".toolbar:where(:not(.edit-mode .toolbar))", css({
-      "border-bottom": separator === false ? "none" :
-        separator === true || values["header.border"] !== undefined ? `1px solid ${get(values, "header.border") ?? "var(--divider-color)"}` : undefined,
-    })],
     [tabsSelector, css({
       "--ha-tab-indicator-color": tabs === "pills" || tabs === "underline" ? "transparent" : undefined,
     })],
+    [`${header} ha-tab-group`, css({ "--ha-tab-active-text-color": appearance.ink })],
+    [`${header} ha-tab-group::part(scroll-button)`, floatingSidebar ?
+      css({ background: !appearance.samePage ? `linear-gradient(90deg,${appearance.band},transparent)` : "transparent" }) : ""],
+    [`${header} ha-tab-group::part(scroll-button-end)`, floatingSidebar ?
+      css({ background: !appearance.samePage ? `linear-gradient(270deg,${appearance.band},transparent)` : "transparent" }) : ""],
     ["ha-tab-group[data-mha-tab-list]", tabs === "hidden" ? "display:none!important" : ""],
     [`${tab}[aria-selected="true"]::part(base)`, css({
       "box-shadow": tabs === "underline" ? "inset 0 -3px currentColor" : undefined,
@@ -120,16 +116,21 @@ const cardsNative = "var(--ha-card-background,var(--card-background-color,var(--
 export function styleFlags(values: Values): Record<string, boolean> {
   const keys = Object.keys(values);
   const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
+  const sidebarSurface = ["color", "opacity", "blur", "border", "dividers", "shadow"].some((key) => Object.hasOwn(values, `sidebar.${key}`));
   return {
     profileColors: has("palette.primary", "palette.accent"),
     cards: has("cards.", "shape.tiles"),
-    heading: keys.length > 0,
-    sidebar: has("sidebar.", "shape.buttons"),
+    heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
+    tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
+    sidebar: sidebarSurface || has("shape.buttons"),
+    floatingSidebar: values["sidebar.floating"] === true,
+    sidebarTitle: typeof values["sidebar.title"] === "string",
+    header: hasHeaderAppearance(values),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "shape.fields"),
-    native: values["native.activity"] === true || values["native.history"] === true,
+    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.settingsIcons"] === true,
     controls: has("buttons.", "shape.chips"),
     fields: has("fields.", "shape.fields"),
     icons: has("icons."),
@@ -138,6 +139,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
 
 export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string, boolean>): string {
   const name = root.host.localName;
+  if (name === "ha-control-slider") return flags.tileSliders ? tileSliderRules(root, values["tiles.slider"]) : "";
   const rules: Rule[] = [];
   if (name === "ha-theme-settings" && Object.keys(values).length && acrossShadow(root.host, "ha-pick-theme-row")) {
     rules.push(
@@ -164,10 +166,11 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   if (name === "ha-sidebar" && flags.sidebar) {
     const divider = values["sidebar.dividers"];
     const border = get(values, "sidebar.border");
-    const width = divider === false ? "0" : divider === true || border ? "1px" : undefined;
+    const width = flags.floatingSidebar || divider === false ? "0" : divider === true || border ? "1px" : undefined;
     rules.push(
       [":host", css({
         ...surface(values, "sidebar", "var(--sidebar-background-color)"),
+        ...(flags.floatingSidebar ? { "box-shadow": undefined } : {}),
         "border-inline-end": width === undefined ? undefined : `${width} solid ${border ?? "var(--divider-color)"}`,
       })],
       [".menu, hr, .divider", css({ "border-color": divider === false ? "transparent" : border })],
@@ -175,9 +178,12 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         css({ "border-radius": get(values, "shape.buttons") })],
     );
   }
+  if (name === "ha-sidebar" && flags.sidebarTitle && root.querySelector(".menu > .title")) {
+    rules.push([".menu > .title", "overflow:hidden;text-overflow:ellipsis"]);
+  }
   const mainDashboard = name === "hui-root" && !root.host.hasAttribute("embedded") &&
     !!acrossShadow(root.host, "ha-panel-lovelace,ha-panel-home");
-  if (mainDashboard && flags.dashboard) rules.push(...dashboardRules(values));
+  if (mainDashboard && (flags.dashboard || flags.floatingSidebar)) rules.push(...dashboardRules(values, !!flags.floatingSidebar));
   if (flags.dialog && name === "ha-drawer") {
     rules.push(["wa-drawer::part(dialog)::backdrop", "backdrop-filter:var(--ha-dialog-scrim-backdrop-filter,none)"]);
   }
@@ -232,7 +238,14 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     ]);
   }
   const targeted = rules.filter(([, declarations]) => declarations).map(([selector, declarations]) => `${selector}{${declarations}}`).join("\n");
-  return targeted +
+  const header = mainDashboard && (flags.header || flags.floatingSidebar) ? headerRules(values, !!flags.floatingSidebar, {
+    surface: ".header:where(:not(.edit-mode .header))", divider: ".toolbar:where(:not(.edit-mode .toolbar))", dashboard: true,
+  }) : (flags.header || flags.floatingSidebar) ? nativeHeaderRules(root, values, !!flags.floatingSidebar) : "";
+  return targeted + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
+    (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
     (flags.native ? nativePageRules(root, values) : "") +
-    (flags.frame && (name !== "hui-root" || mainDashboard) ? frameRules(name, values) : "");
+    (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
+    (flags.floatingSidebar ? floatingSidebarRules(root, values, shadows[get(values, "sidebar.floatingShadow") ?? ""]) : "") +
+    (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
+      name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "");
 }

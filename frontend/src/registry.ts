@@ -4,8 +4,9 @@ export type Application = "dashboards" | "frontend";
 export type Definition = {
   label: string;
   group: string;
-  type: "boolean" | "number" | "length" | "color" | "enum" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor";
+  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor";
   application?: Application;
+  interfaceWide?: true;
   device?: true;
   modes?: true;
   token?: string;
@@ -67,6 +68,8 @@ export function validValue(def: Definition, value: unknown): value is Value {
     }
     case "color": return typeof value === "string" && colorPattern.test(value) && !value.includes("\n") && (value.startsWith("#") || value === "transparent");
     case "enum": return typeof value === "string" && !!def.choices?.includes(value);
+    case "text": return typeof value === "string" && /\S/u.test(value) &&
+      !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value) && Array.from(value).length <= def.max!;
     case "image": return imageUrl(value);
     case "time": return typeof value === "string" && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value) && value.length === 5;
     case "sensor": return typeof value === "string" && /^binary_sensor\.[a-z0-9_]{1,100}$/.test(value) && !value.includes("\n");
@@ -90,7 +93,7 @@ export function sanitizeEntries(input: unknown, device: boolean, dashboard: bool
     const apply = entry.apply;
     if (apply !== "dashboards" && apply !== "frontend") continue;
     if ((def.application && apply !== def.application) || (dashboard && apply !== "dashboards")) continue;
-    if (validValue(def, entry.value)) entries[key] = { value: entry.value, apply };
+    if (validValue(def, entry.value)) entries[key] = { value: entry.value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
   }
   return entries;
 }

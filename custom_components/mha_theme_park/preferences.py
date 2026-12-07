@@ -101,7 +101,7 @@ class Preferences:
         self, user: str, kind: str, path: str, revision: int, entries: dict
     ) -> dict:
         """Save staged data before publishing it to readers."""
-        validate_entries(self.registry, entries, dashboard=bool(path))
+        entries = validate_entries(self.registry, entries, dashboard=bool(path))
         async with self.lock:
             if not self.active:
                 raise ValueError("Integration unavailable")

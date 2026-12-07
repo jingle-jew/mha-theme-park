@@ -15,6 +15,13 @@ export function acrossShadow(element: Element, match: string): Element | null {
   return null;
 }
 
+export function isTileSlider(element: Element): boolean {
+  if (element.localName !== "ha-control-slider") return false;
+  const root = element.getRootNode();
+  return root instanceof ShadowRoot && /^hui-.+-card-feature$/.test(root.host.localName) &&
+    !!acrossShadow(root.host, "hui-card-features") && !!acrossShadow(root.host, "hui-tile-card");
+}
+
 /** Discover inserted subtrees and release observers when their hosts are removed. */
 export class ShadowWatch {
   readonly roots = new Map<ShadowRoot, MutationObserver>();
@@ -24,7 +31,8 @@ export class ShadowWatch {
   #frame = 0;
   #closed = false;
 
-  constructor(private tags: ReadonlySet<string>, private changed: () => void) {}
+  constructor(private tags: ReadonlySet<string>, private changed: () => void,
+    private opened?: (root: ShadowRoot) => void) {}
 
   start(host: HTMLElement): void {
     this.#open(host);
@@ -71,7 +79,7 @@ export class ShadowWatch {
   }
 
   #open(element: HTMLElement): void {
-    if (this.#closed || privateTrees.has(element.localName)) return;
+    if (this.#closed || (privateTrees.has(element.localName) && !isTileSlider(element))) return;
     const root = element.shadowRoot;
     if (root) {
       if (this.roots.has(root)) return;
@@ -96,10 +104,12 @@ export class ShadowWatch {
       observer.observe(root, { childList: true, subtree: true });
       this.roots.set(root, observer);
       this.dirty.add(root);
+      this.opened?.(root);
       this.#scan(root);
       return;
     }
-    if (!element.localName.startsWith("hui-") && !element.localName.startsWith("ha-") && element.localName !== "home-assistant") return;
+    if (!this.tags.has(element.localName) && !element.localName.startsWith("hui-") &&
+      !element.localName.startsWith("ha-") && element.localName !== "home-assistant") return;
     if (this.#pending.has(element)) return;
     this.#pending.add(element);
     const ref = new WeakRef(element);

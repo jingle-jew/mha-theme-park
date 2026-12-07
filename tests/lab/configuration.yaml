@@ -20,9 +20,19 @@ frontend:
       app-header-backdrop-filter: "blur(3px)"
       app-header-border-bottom: "2px solid #123456"
       bar-box-shadow: "0px 2px 8px #0003"
+    Lab dialog filters:
+      ha-dialog-scrim-backdrop-filter: "saturate(140%) brightness(0.65) blur(7px)"
+    Lab dialog brightness:
+      ha-dialog-scrim-backdrop-filter: "brightness(0.42 px)"
     Lab RGB:
       primary-color: "rgb(203, 166, 247)"
       accent-color: "rgb(245 194 231)"
+    Lab floating header:
+      primary-background-color: "#e2e8f1"
+      primary-text-color: "#202c46"
+      sidebar-background-color: "#78543a"
+      app-header-background-color: "#432e57"
+      app-header-text-color: "#ffffff"
     Lab modes:
       modes:
         light:
