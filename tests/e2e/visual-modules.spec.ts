@@ -108,7 +108,9 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await page.getByRole("button",{name:"Retour à MHA Theme Park",exact:true}).click();
     await page.locator('[data-mha-page="gauges"]').click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Slider vertical","Slider horizontal"]);
-    await page.locator(".visual-live input[type=range]").fill("88");
+    const demo=page.locator("#demo-gauge").getByRole("slider");
+    await demo.press("End");
+    for(let i=0;i<12;i++)await demo.press("ArrowLeft");
     await expect(page.locator(".visual-live")).toContainText("88%");
   } finally {
     await ws.call({type:"call_service",domain:"input_number",service:"set_value",service_data:{value:21},target:{entity_id:"input_number.lab_temperature"}});

@@ -1,5 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
+import type { Hass } from "../ha";
+import type { NativeCompatibility } from "./native/compatibility";
+import { input, select, toggle, slider, multiline, time, entity, button, iconButton } from "./native/controls";
 import { displayColor } from "./color";
 import { type Application, type Definition, type Entry, type Value, validValue } from "../registry";
 
@@ -29,6 +31,9 @@ export const formatted = (value: Value | undefined, def: Definition): string => 
 };
 
 export interface Control {
+  ui: NativeCompatibility;
+  hass?: Hass;
+  narrow?: boolean;
   id: string;
   def: Definition;
   entry?: Entry;
@@ -80,108 +85,60 @@ function inheritedInput(control: Control): string {
 }
 
 function editor(control: Control): TemplateResult {
-  const { id, def, entry } = control;
+  const { id, def, entry, ui, hass } = control;
   const value = inputValue(control);
-  const input = (event: Event) => {
-    const node = event.target as HTMLInputElement;
-    const parsed = parse(def, node.value);
-    if (node.validity.badInput || (parsed !== undefined && !validValue(def, parsed))) control.invalid(node.value);
+  const changed = (raw:string) => {
+    const parsed = parse(def,raw);
+    if (parsed !== undefined && !validValue(def,parsed)) control.invalid(raw);
     else control.set(parsed);
   };
+  const field={id,label:def.label,value,changed,description:control.description};
   if (["dialog.blur", "dialog.brightness", "dialog.surfaceBlur"].includes(id) &&
-    (entry || validValue(def, parse(def, inheritedInput(control))))) {
+      (entry || validValue(def, parse(def, inheritedInput(control))))) {
     const amount = Number(entry ? value : inheritedInput(control));
-    const suffix = def.type === "length" ? "px" : "%";
-    return html`<div class="range-line">
-      <input id=${id} type="range" min=${def.min!} max=${def.max!} step="any" .value=${live(String(amount))}
-        aria-describedby=${`${id}-description`} aria-valuetext=${`${amount} ${suffix === "px" ? "pixels" : "%"}`}
-        @input=${(event: Event) => {
-          const next = (event.target as HTMLInputElement).valueAsNumber;
-          control.set(parse(def, next.toFixed(2)));
-        }}>
-      <output for=${id}>${amount} ${suffix}</output>
+    return html`<div class="range-line">${slider(ui,{...field,value:amount,min:def.min!,max:def.max!,step:0.01,changed:next=>control.set(parse(def,next.toFixed(2)))})}
+      <output>${amount} ${def.type==="length"?"px":"%"}</output></div>`;
+  }
+  if(def.type==="boolean") return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Oui",changed:next=>control.set(next)});
+  if(def.type==="enum") {
+    const choices=[{value:"__mha_inherited__",label:"Hérité · "+(control.inherited||"Natif")},...(def.choices??[]).map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?"Soleil (sun.sun)":choiceNames[choice]??choice}))];
+    return select(ui,{...field,value:entry?value:"__mha_inherited__",choices,changed:next=>control.set(next==="__mha_inherited__"?undefined:next)});
+  }
+  if(def.type==="dashboards") {
+    const selected=Array.isArray(entry?.value)?entry.value:[];
+    return html`<div id=${id} role="group" aria-labelledby=${id+"-label"} class="dashboard-checks">
+      ${!entry?button(ui,"Choisir des dashboards",()=>control.set([])):control.dashboards.map(([key,label])=>toggle(ui,{id:id+"-"+key,label,value:selected.includes(key),changed:on=>control.set(on?[...selected,key]:selected.filter(item=>item!==key))},true))}
     </div>`;
   }
-  if (def.type === "boolean") {
-    return html`<input class="switch" id=${id} type="checkbox" role="switch"
-      aria-describedby=${control.description ? `${id}-description` : nothing}
-      .checked=${live(entry ? entry.value === true : control.inherited === "Oui")}
-      @change=${(event: Event) => control.set((event.target as HTMLInputElement).checked)}>`;
-  }
-  if (def.type === "enum") {
-    const choices: [string, string][] = (def.choices ?? []).map((choice) => [
-      choice, def.label === "Source jour et nuit" && choice === "sun" ? "Soleil (sun.sun)" :
-        def.label === "Style des jauges" && choice === "sun" ? "Sun" : choiceNames[choice] ?? choice]);
-    const selected = entry ? String(entry.value) : "";
-    return html`<select id=${id} .value=${live(selected)}
-      aria-describedby=${control.description ? `${id}-description` : nothing} @change=${(event: Event) => {
-      const next = (event.target as HTMLSelectElement).value;
-      control.set(next === "" ? undefined : next);
-    }} title=${!entry ? control.inherited : nothing}><option value="" ?selected=${selected === ""}>Hérité · ${control.inherited || "Natif"}</option>${choices.map(([key, label]) => html`<option value=${key} ?selected=${key === selected}>${label}</option>`)}</select>`;
-  }
-  if (def.type === "dashboards") {
-    const selected = Array.isArray(entry?.value) ? entry.value : [];
-    return html`<div id=${id} role="group" aria-labelledby=${`${id}-label`} class="dashboard-checks">
-      ${!entry ? html`<button type="button" @click=${() => control.set([])}>Choisir des dashboards</button>` :
-        control.dashboards.map(([key, label]) => html`<label class="check"><input type="checkbox" .checked=${selected.includes(key)} @change=${(event: Event) => {
-          const on = (event.target as HTMLInputElement).checked;
-          control.set(on ? [...selected, key] : selected.filter((item) => item !== key));
-        }}>${label}</label>`)}
-    </div>`;
-  }
-  if (def.type === "icons" || def.type === "colors") {
-    return html`<textarea id=${id} rows="3" .value=${live(value)} @input=${input}
-      placeholder=${def.type === "icons" ? "lovelace = mdi:view-dashboard" : "sensor.temperature = #2d99ac"}
-      aria-invalid=${control.raw !== undefined ? "true" : "false"}></textarea><small>Une ligne par identifiant, au format « identifiant = valeur ».</small>`;
-  }
-  const suffix = def.type === "length" ? "px" : def.suffix;
-  const color = def.type === "color" ? pickerValue(value) ?? pickerValue(control.inherited) : undefined;
+  if(def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>Une ligne par identifiant, au format « identifiant = valeur ».</small>`;
+  if(def.type==="time") return time(ui,hass,field);
+  if(def.type==="sensor") return entity(ui,hass,field,"binary_sensor");
+  const suffix=def.type==="length"?"px":def.suffix;
+  const color=def.type==="color"?pickerValue(value)??pickerValue(control.inherited):undefined;
   return html`<div class="input-line">
-    ${def.type === "color" ? html`<span class=${color ? "color-choice" : "color-choice unresolved"}
-      title=${color ? nothing : "Couleur native selon le composant · choisir une couleur"}>
-      ${!color ? html`<span aria-hidden="true">?</span>` : nothing}
-      <input class="color" type="color" aria-label=${`Sélecteur · ${def.label}`}
-        .value=${color ?? "#000000"}
-        @input=${(event: Event) => control.set((event.target as HTMLInputElement).value)}>
-    </span>` : nothing}
-    <input id=${id} type=${def.type === "time" ? "time" : def.type === "number" || def.type === "length" ? "number" : "text"}
-      .value=${live(value)} @input=${input} min=${def.min ?? nothing} max=${def.max ?? nothing} step="any"
-      list=${def.type === "sensor" ? `${id}-sensors` : nothing} spellcheck="false"
-      placeholder=${inheritedInput(control) || (def.type === "color" ? "Natif" : def.type === "image" ? "/local/image.jpg" : "Natif")}
-      aria-describedby=${control.description ? `${id}-description` : nothing}
-      aria-invalid=${control.raw !== undefined ? "true" : "false"}>
-    ${suffix ? html`<span class="muted">${suffix}</span>` : nothing}
-    ${def.type === "sensor" ? html`<datalist id=${`${id}-sensors`}>${control.sensors.map(([key, label]) =>
-      html`<option value=${key} label=${label}></option>`)}</datalist>` : nothing}
+    ${def.type==="color"?html`<span class="native-color-choice" title=${color??"Couleur native selon le composant"}>${input(ui,{id:id+"-color",label:"Sélecteur · "+def.label,type:"color",value:color??"#000000",changed:next=>control.set(next)})}${!color?html`<small>?</small>`:nothing}</span>`:nothing}
+    ${input(ui,{...field,type:"text",inputmode:def.type==="number"||def.type==="length"?"decimal":"text",suffix,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||(def.type==="color"?"Natif":def.type==="image"?"/local/image.jpg":"Natif")})}
+    ${suffix&&!ui.available("ha-input")?html`<span class="muted">${suffix}</span>`:nothing}
   </div>`;
 }
 
 export function controlRow(control: Control): TemplateResult {
-  const { id, def, entry, dashboard, description } = control;
-  return html`<div class="setting ${def.type === "boolean" ? "toggle-row" : ""}">
-    <div class="setting-name">
-      <label id=${`${id}-label`} for=${id}>${def.label}</label>
-      ${description ? html`<small id=${`${id}-description`}>${description}</small>` : nothing}
-    </div>
+  const { id, def, entry, dashboard, description, ui } = control;
+  const label=html`<span id=${id+"-label"} slot="heading">${def.label}</span>`;
+  const desc=description?html`<small id=${id+"-description"} slot="description">${description}</small>`:nothing;
+  const content=html`<div class="native-setting-content">
     <div class="setting-input">
       ${editor(control)}
-      ${!entry && control.raw === undefined ? html`<small class="muted inherited-value">Hérité${!control.inherited ? " · Selon le composant ou la configuration HA" : ""}</small>` : nothing}
-      ${control.raw !== undefined ? html`<small class="error" role="status">Valeur invalide.</small>` : nothing}
+      ${!entry&&control.raw===undefined?html`<small class="muted inherited-value">Hérité${!control.inherited?" · Selon le composant ou la configuration HA":""}</small>`:nothing}
+      ${control.raw!==undefined?html`<small class="error" role="status">Valeur invalide.</small>`:nothing}
     </div>
     <div class="setting-tools">
-      ${entry || control.resettable || control.raw !== undefined ? html`<button class="reset-one icon-button" type="button" aria-label=${`Réinitialiser · ${def.label}`}
-        title="Réinitialiser" @click=${() => control.set(undefined)}>
-        <ha-icon .icon=${"mdi:undo-variant"} aria-hidden="true"></ha-icon>
-      </button>` : nothing}
-      ${entry && !dashboard && !def.application && !def.interfaceWide && !def.device ? html`<details class="setting-scope">
-        <summary title=${entry.apply === "frontend" ? "Tout Home Assistant" : "Dashboards"}
-          aria-label=${`Portée · ${def.label}`}><ha-icon .icon=${"mdi:target"} aria-hidden="true"></ha-icon></summary>
-        <select class="apply" aria-label=${`Application · ${def.label}`} .value=${live(entry.apply)}
-          @change=${(event: Event) => control.set(entry.value, (event.target as HTMLSelectElement).value as Application)}>
-          <option value="dashboards" ?selected=${entry.apply === "dashboards"}>Dashboards</option>
-          <option value="frontend" ?selected=${entry.apply === "frontend"}>Tout Home Assistant</option>
-        </select>
-      </details>` : nothing}
-    </div>
-  </div>`;
+      ${entry||control.resettable||control.raw!==undefined?iconButton(ui,"Réinitialiser · "+def.label,"mdi:undo-variant",()=>control.set(undefined)):nothing}
+      ${entry&&!dashboard&&!def.application&&!def.interfaceWide&&!def.device?html`<details class="setting-scope">
+        <summary title=${entry.apply==="frontend"?"Tout Home Assistant":"Dashboards"} aria-label=${"Portée · "+def.label}><ha-icon .icon=${"mdi:target"} aria-hidden="true"></ha-icon></summary>
+        <div class="native-apply">${select(ui,{id:id+"-apply",label:"Application · "+def.label,value:entry.apply,choices:[{value:"dashboards",label:"Dashboards"},{value:"frontend",label:"Tout Home Assistant"}],changed:next=>control.set(entry.value,next as Application)})}</div>
+      </details>`:nothing}
+    </div></div>`;
+  return ui.available("ha-settings-row")?html`<ha-settings-row class="native-setting" data-setting=${id} .wrapHeading=${true} .narrow=${!!control.narrow}>${label}${desc}${content}</ha-settings-row>`:
+    html`<div class="native-setting fallback-setting" data-setting=${id}><div>${label}${desc}</div>${content}</div>`;
 }

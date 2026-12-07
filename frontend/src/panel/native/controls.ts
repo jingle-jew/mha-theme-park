@@ -19,6 +19,8 @@ export interface InputField extends Field<string> {
   max?: number;
   step?: number | "any";
   invalid?: boolean;
+  inputmode?: "decimal" | "numeric" | "text";
+  suffix?: string;
 }
 export type Choice = { value: string; label: string };
 type SliderField = Field<number> & { min: number; max: number; step?: number };
@@ -26,15 +28,14 @@ type SliderField = Field<number> & { min: number; max: number; step?: number };
 export function input(ui: NativeCompatibility, field: InputField): TemplateResult {
   const change = valueHandler(field.value, stringValue, fieldValue, field.changed, field.disabled);
   return ui.available("ha-input") ? html`
-    <ha-input id=${field.id} .label=${field.label} .type=${field.type ?? "text"} .value=${live(field.value)}
+    <ha-input id=${field.id} .accessibleLabel=${field.label} .type=${field.type ?? "text"} .value=${live(field.value)}
       .placeholder=${field.placeholder ?? ""} .min=${field.min} .max=${field.max}
-      .step=${field.step ?? "any"} .disabled=${!!field.disabled} .invalid=${!!field.invalid}
-      aria-label=${field.label} aria-describedby=${field.description ? field.id+"-description" : nothing}
+      .step=${field.step ?? "any"} .inputmode=${field.inputmode ?? ""} .inputSuffix=${field.suffix ?? ""} .spellcheck=${false} .disabled=${!!field.disabled} .invalid=${!!field.invalid}
+      aria-describedby=${field.description ? field.id+"-description" : nothing}
       @input=${change}></ha-input>` : html`
-    <label for=${field.id}>${field.label}</label>
-    <input id=${field.id} type=${field.type ?? "text"} .value=${live(field.value)}
+    <input aria-label=${field.label} id=${field.id} type=${field.type ?? "text"} .value=${live(field.value)}
       placeholder=${field.placeholder ?? ""} min=${field.min ?? nothing} max=${field.max ?? nothing}
-      step=${field.step ?? "any"} ?disabled=${field.disabled} aria-invalid=${!!field.invalid}
+      step=${field.step ?? "any"} inputmode=${field.inputmode ?? nothing} ?disabled=${field.disabled} aria-invalid=${!!field.invalid}
       aria-describedby=${field.description ? field.id+"-description" : nothing} @input=${change}>`;
 }
 
@@ -43,7 +44,7 @@ export function select(ui: NativeCompatibility, field: Field<string> & { choices
   const native = ui.available("ha-select");
   const change = valueHandler(field.value, decode, native ? detailValue : fieldValue, field.changed, field.disabled);
   return native ? html`<ha-select id=${field.id} .label=${field.label} .options=${field.choices}
-    .value=${live(field.value)} .disabled=${!!field.disabled} aria-label=${field.label} @selected=${change}></ha-select>` :
+    .value=${live(field.value)} .disabled=${!!field.disabled} @selected=${change}></ha-select>` :
     html`<label for=${field.id}>${field.label}</label><select id=${field.id} .value=${live(field.value)} ?disabled=${field.disabled} @change=${change}>
       ${field.choices.map(option=>html`<option value=${option.value} ?selected=${option.value===field.value}>${option.label}</option>`)}
     </select>`;
@@ -52,10 +53,10 @@ export function select(ui: NativeCompatibility, field: Field<string> & { choices
 export function toggle(ui: NativeCompatibility, field: Field<boolean>, checkbox = false): TemplateResult {
   const change = valueHandler(field.value, booleanValue, checkedValue, field.changed, field.disabled);
   if (checkbox && ui.available("ha-checkbox")) return html`<ha-checkbox id=${field.id} .checked=${live(field.value)} .disabled=${!!field.disabled}
-    aria-label=${field.label} @change=${change}>${field.label}</ha-checkbox>`;
+    .accessibleLabel=${field.label} @change=${change}>${field.label}</ha-checkbox>`;
   if (!checkbox && ui.available("ha-switch")) return html`<ha-switch id=${field.id} .checked=${live(field.value)} .disabled=${!!field.disabled}
-    aria-label=${field.label} @change=${change}></ha-switch>`;
-  return html`<label for=${field.id}>${field.label}</label><input id=${field.id} type="checkbox" role=${checkbox ? "checkbox" : "switch"}
+    .accessibleLabel=${field.label} @change=${change}></ha-switch>`;
+  return html`<input aria-label=${field.label} id=${field.id} type="checkbox" role=${checkbox ? "checkbox" : "switch"}
     .checked=${live(field.value)} ?disabled=${field.disabled} @change=${change}>`;
 }
 
@@ -67,7 +68,7 @@ export function slider(ui: NativeCompatibility, field: SliderField): TemplateRes
   };
   const change = valueHandler(field.value, decode, native ? fieldValue : event => (event.currentTarget as HTMLInputElement).valueAsNumber, field.changed, field.disabled);
   return native ? html`<ha-slider id=${field.id} .value=${live(field.value)} .min=${field.min} .max=${field.max}
-    .step=${field.step ?? 1} .disabled=${!!field.disabled} .label=${field.label} aria-label=${field.label} @input=${change}></ha-slider>` :
+    .step=${field.step ?? 1} .disabled=${!!field.disabled} .accessibleLabel=${field.label} .withTooltip=${true} @input=${change}></ha-slider>` :
     html`<label for=${field.id}>${field.label}</label><input id=${field.id} type="range" .value=${live(String(field.value))}
       min=${field.min} max=${field.max} step=${field.step ?? 1} ?disabled=${field.disabled} @input=${change}>`;
 }
@@ -113,8 +114,18 @@ export function icon(ui: NativeCompatibility, hass: Hass | undefined, field: Fie
   return selector(ui,hass,"icon",{},field,stringValue,()=>input(ui,field));
 }
 
-export function button(ui: NativeCompatibility, label: string, clicked: () => void, disabled = false): TemplateResult {
+export function button(ui: NativeCompatibility, label: string, clicked: () => void, disabled = false, primary = false): TemplateResult {
   const click = () => { if (!disabled) clicked(); };
-  return ui.available("ha-button") ? html`<ha-button .disabled=${disabled} @click=${click}>${label}</ha-button>` :
+  return ui.available("ha-button") ? html`<ha-button .disabled=${disabled} .variant=${primary?"brand":"neutral"} .appearance=${primary?"accent":"outlined"} @click=${click}>${label}</ha-button>` :
     html`<button type="button" ?disabled=${disabled} @click=${click}>${label}</button>`;
+}
+
+export function presetButton(ui: NativeCompatibility, label:string, content:TemplateResult, active:boolean, clicked:()=>void, cssClass="preset"):TemplateResult {
+  return ui.available("ha-button") ? html`<ha-button class=${cssClass} data-selected=${String(active)} .accessibleLabel=${label} .ariaPressed=${active?"true":"false"} appearance="plain" variant="neutral" @click=${clicked}>${content}</ha-button>` :
+    html`<button type="button" class=${cssClass} aria-label=${label} aria-pressed=${active} @click=${clicked}>${content}</button>`;
+}
+export function iconButton(ui: NativeCompatibility,label:string,icon:string,clicked:()=>void):TemplateResult {
+  const glyph=html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>`;
+  return ui.available("ha-icon-button") ? html`<ha-icon-button .label=${label} @click=${clicked}>${glyph}</ha-icon-button>` :
+    html`<button type="button" class="icon-button" aria-label=${label} @click=${clicked}>${glyph}</button>`;
 }

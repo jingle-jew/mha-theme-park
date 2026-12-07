@@ -289,4 +289,38 @@ export const panelStyles = css`
   @media (prefers-reduced-motion: reduce) {
     .switch, .switch::after { transition: none; }
   }
+
+  /* Native module composition: only layout, not a second control theme. */
+  .module-section,.module-card-content,.native-settings { min-width:0; }
+  .module-card-content { padding:16px; display:grid; gap:12px; }
+  .native-setting { display:block; width:100%; min-width:0; }
+  .native-setting-content { display:flex; align-items:center; gap:4px; width:100%; min-width:0; }
+  .native-setting .setting-input { flex:1; min-width:0; display:grid; gap:3px; }
+  .native-setting .setting-tools { flex:none; display:flex; align-items:center; gap:2px; }
+  .native-setting .input-line { display:flex; align-items:center; gap:6px; }
+  .native-setting .input-line > ha-input { flex:1; min-width:0; }
+  .native-color-choice { width:50px; flex:none; display:block; min-width:0; }
+  .native-color-choice ha-input { width:100%; }
+  .native-setting ha-input,.native-setting ha-select,.native-setting ha-selector,.native-setting ha-slider { width:100%; min-width:0; }
+  .native-setting .setting-scope { position:relative; }
+  .native-apply { position:absolute; right:0; top:100%; z-index:8; min-width:200px; background:var(--paper); padding:8px; box-shadow:var(--shadow); }
+  .native-settings { display:grid; gap:8px; }
+  .fallback-setting { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .native-mode-select { min-width:140px; }
+  .native-statusbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; }
+  .module-footer { margin-top:16px; }
+  .module-state ha-select { min-width:130px; }
+  ha-button.preset { width:100%; min-width:0; display:block; border:0; background:transparent; box-shadow:none; }
+  ha-button.preset::part(base) { display:block; width:100%; height:auto; padding:0; }
+  ha-button.preset::part(label) { display:block; width:100%; min-width:0; }
+  ha-button.preset[data-selected="true"]::part(base) { outline:2px solid var(--primary-color); outline-offset:-2px; }
+  ha-button.preset[data-selected="true"] .preset-name { color:var(--primary-color); }
+  .try > ha-button { width:100%; }
+  .seed-row ha-input { max-width:64px; }
+  @media (max-width:600px) {
+    .native-setting-content { width:100%; }
+    .module-card-content { padding:12px; }
+    .native-statusbar { align-items:stretch; }
+    .fallback-setting { grid-template-columns:1fr; }
+  }
 `;

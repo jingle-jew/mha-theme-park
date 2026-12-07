@@ -17,7 +17,8 @@ import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-p
 import { controlRow, formatted } from "./setting-control";
 import { panelStyles } from "./styles";
 import { NativeCompatibility } from "./native/compatibility";
-import { card, alert } from "./native/surfaces";
+import { card, alert, expansion } from "./native/surfaces";
+import { input as nativeInput, select as nativeSelect, slider as nativeSlider, button as nativeButton, presetButton } from "./native/controls";
 import { groups, pageFromPath, pageInfo, pageLink, plainNavigation, type PageId } from "./navigation";
 
 const tabNames = { home: "Studio", portee: "Portée", transfer: "Importer / exporter", diagnostic: "Diagnostics" };
@@ -90,6 +91,7 @@ class ThemeParkEditor extends LitElement {
   #conflict = false;
   #busy = false;
   #seed = "#6d8e7a";
+  #seedExpanded = false;
   #previewDashboard = "";
   #demoGauge = 74;
   #variables?: VariableInfo[];
@@ -450,18 +452,15 @@ class ThemeParkEditor extends LitElement {
 
   #footer(draft: Draft, section: string) {
     const dirty = draft.dirtyFor(matchesTab(this.#tab));
-    return html`<div class="statusbar">
-      <div>
-        <span role="status">${this.#notice || (dirty ? "Modifications non enregistrées" : "À jour")}</span>
-        ${this.#conflict ? html`<button @click=${() => void this.#rebase(draft)}>Actualiser le brouillon</button>` : nothing}
-      </div>
-      <div class="actions" aria-label=${`Actions · ${section}`}>
-        <button ?disabled=${!dirty && !this.#errors.size || this.#busy} @click=${() => this.#cancel(draft)}>Annuler</button>
-        ${configTab(this.#tab) ? html`<button class="secondary" @click=${() => this.#openTransfer(this.#tab as ModuleId)}>Importer / exporter</button>` : nothing}
-        <button class="primary" ?disabled=${!dirty || this.#busy || !!this.#errors.size || this.#conflict}
-          @click=${() => void this.#save(draft)}>${this.#busy ? "Enregistrement…" : "Enregistrer"}</button>
-      </div>
-    </div>`;
+    const actions=html`
+      <div><span role="status">${this.#notice || (dirty ? "Modifications non enregistrées" : "À jour")}</span>
+        ${this.#conflict ? nativeButton(this.#ui,"Actualiser le brouillon",()=>void this.#rebase(draft)) : nothing}</div>
+      <div class="actions" aria-label=${"Actions · "+section}>
+        ${nativeButton(this.#ui,"Annuler",()=>this.#cancel(draft),!dirty&&!this.#errors.size||this.#busy)}
+        ${configTab(this.#tab) ? nativeButton(this.#ui,"Importer / exporter",()=>this.#openTransfer(this.#tab as ModuleId)) : nothing}
+        ${nativeButton(this.#ui,this.#busy?"Enregistrement…":"Enregistrer",()=>void this.#save(draft),!dirty||this.#busy||!!this.#errors.size||this.#conflict,true)}
+      </div>`;
+    return html`<div class="module-footer">${card(this.#ui,html`<div class="native-statusbar">${actions}</div>`)}</div>`;
   }
 
   #resetGroups(draft: Draft, groups: readonly string[], label = "Réinitialiser ce groupe") {
@@ -469,11 +468,15 @@ class ThemeParkEditor extends LitElement {
     const matches = (key: string) => belongs(key) && groups.includes(setting(key)?.group ?? "");
     const keys = Object.keys(draft.document.entries).filter(matches);
     if (!keys.length) return nothing;
-    return html`<button class="text-button group-reset" @click=${() => {
+    return nativeButton(this.#ui,label,()=>{
       draft.reset(keys);
       for (const key of this.#errors.keys()) if (matches(key)) this.#errors.delete(key);
       this.requestUpdate();
-    }}>${label}</button>`;
+    });
+  }
+
+  #moduleCard(content: ReturnType<typeof html>) {
+    return card(this.#ui,html`<div class="module-card-content">${content}</div>`);
   }
 
   #palette(draft: Draft, values: Values, mode: Mode) {
@@ -485,70 +488,37 @@ class ThemeParkEditor extends LitElement {
         }
       }
     };
-    return html`
-      <section class="surface palette-section" aria-labelledby="palette-title">
+    return html`<section class="module-section palette-section" aria-labelledby="palette-title">${this.#moduleCard(html`
         <div class="section-title">
           <div><h2 id="palette-title">Palette</h2><p class="description">Des nuances accordées, du fond aux accents.</p></div>
-          <div class="segmented" role="group" aria-label="Mode de couleur">
-            ${([["", "Les deux"], ["light", "Clair"], ["dark", "Sombre"]] as const).map(([id, label]) =>
-              html`<button type="button" aria-pressed=${id === this.#mode} @click=${() => {
-                this.#mode = id; this.requestUpdate();
-              }}>${label}</button>`)}
-          </div>
+          <div class="native-mode-select">${nativeSelect(this.#ui,{id:"palette-mode",label:"Mode de couleur",value:this.#mode||"both",choices:[{value:"both",label:"Les deux"},{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div>
         </div>
         <div class="preset-grid">
-          ${palettes.map((preset) => {
-            const colors = preset[mode];
-            const sample = styleMap({
-              "--tile-surface": String(colors["palette.background"]),
-              "--tile-card": String(colors["palette.card"]),
-              "--tile-ink": String(colors["palette.primary"]),
-              "--tile-accent": String(colors["palette.accent"]),
-            });
-            return html`<button class="preset palette-preset" type="button" aria-pressed=${selected(colors)}
-              @click=${() => apply(preset.light, preset.dark)}>
-              <span class="palette-sample" style=${sample} aria-hidden="true">
-                <i></i><i></i><i></i>
-              </span>
-              <span class="preset-name">${preset.name}</span>
-            </button>`;
+          ${palettes.map(preset => {
+            const colors=preset[mode];
+            const sample=styleMap({"--tile-surface":String(colors["palette.background"]),"--tile-card":String(colors["palette.card"]),"--tile-ink":String(colors["palette.primary"]),"--tile-accent":String(colors["palette.accent"])});
+            return presetButton(this.#ui,preset.name,html`<span class="palette-sample" style=${sample} aria-hidden="true"><i></i><i></i><i></i></span><span class="preset-name">${preset.name}</span>`,selected(colors),()=>apply(preset.light,preset.dark),"preset palette-preset");
           })}
         </div>
-        <details class="subsection">
-          <summary>Créer à partir d’une couleur</summary>
-          <div class="seed-row">
-            <label for="palette-seed">Couleur de départ</label>
-            <input id="palette-seed" type="color" .value=${this.#seed}
-              @input=${(event: Event) => { this.#seed = (event.target as HTMLInputElement).value; }}>
-            <button class="secondary" @click=${() => {
-              const light = generatePalette(this.#seed, "light");
-              const dark = generatePalette(this.#seed, "dark");
-              if (light && dark) apply(light, dark);
-            }}>Générer une palette</button>
-          </div>
-        </details>
-        ${this.#resetGroups(draft, ["Palette"], "Réinitialiser la palette")}
-      </section>`;
+        ${expansion(this.#ui,"Créer à partir d’une couleur",html`<div class="seed-row">
+          <span>Couleur de départ</span>${nativeInput(this.#ui,{id:"palette-seed",label:"Couleur de départ",type:"color",value:this.#seed,changed:value=>{this.#seed=value;this.requestUpdate();}})}
+          ${nativeButton(this.#ui,"Générer une palette",()=>{const light=generatePalette(this.#seed,"light"),dark=generatePalette(this.#seed,"dark");if(light&&dark)apply(light,dark);})}
+        </div>`,this.#seedExpanded,value=>{this.#seedExpanded=value;this.requestUpdate();})}
+        ${this.#resetGroups(draft,["Palette"],"Réinitialiser la palette")}
+      `)} </section>`;
   }
 
   #shapes(draft: Draft, values: Values) {
-    return html`<section class="surface" aria-labelledby="shapes-title">
+    return html`<section class="module-section" aria-labelledby="shapes-title">${this.#moduleCard(html`
       <div class="section-title"><div><h2 id="shapes-title">Formes</h2><p class="description">L’arrondi des cartes et des commandes.</p></div></div>
-      <div class="preset-grid shape-grid">
-        ${shapes.map((shape) => {
-          const radii = shapeValues(shape);
-          return html`<button class="preset" type="button"
-            aria-pressed=${shapeKeys.every((key, index) => !owns("shapes", key) || values[key] === radii[index])}
-            @click=${() => shapeKeys.forEach((key, index) => { if (owns("shapes", key)) this.#set(key, definitions[key]!, radii[index]); })}>
-            <span class="shape-sample" aria-hidden="true" style=${styleMap({ "--demo-card": shape.card, "--demo-button": shape.button })}>
-              <span><i></i><b></b></span>
-            </span>
-            <span class="preset-name">${shape.name}</span>
-          </button>`;
-        })}
-      </div>
-      ${this.#resetGroups(draft, ["Formes"], "Réinitialiser les formes")}
-    </section>`;
+      <div class="preset-grid shape-grid">${shapes.map(shape=>{
+        const radii=shapeValues(shape);
+        return presetButton(this.#ui,shape.name,html`<span class="shape-sample" aria-hidden="true" style=${styleMap({"--demo-card":shape.card,"--demo-button":shape.button})}><span><i></i><b></b></span></span><span class="preset-name">${shape.name}</span>`,
+          shapeKeys.every((key,index)=>!owns("shapes",key)||values[key]===radii[index]),
+          ()=>shapeKeys.forEach((key,index)=>{if(owns("shapes",key))this.#set(key,definitions[key]!,radii[index]);}));
+      })}</div>
+      ${this.#resetGroups(draft,["Formes"],"Réinitialiser les formes")}
+    `)}</section>`;
   }
 
   #advanced(draft: Draft, values: Values, inherited: Values) {
@@ -665,6 +635,7 @@ class ThemeParkEditor extends LitElement {
       const inheritedValue = def.modes && general && this.#mode ? formatted(general.value, def) :
         resettable ? formatted(values[key], def) : this.#inherit(key, def, inherited, native);
       return controlRow({
+        ui:this.#ui, hass, narrow:this.narrow,
         id: entryKey, entry: profile.entries[entryKey], def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
         description: descriptions[key], resettable, dashboard: !!profile.dashboard, dashboards: board, sensors,
         set: (value, application) => this.#set(entryKey, def, value, application),
@@ -679,71 +650,44 @@ class ThemeParkEditor extends LitElement {
         (floatingSidebar || !floatingSidebarFields.includes(key) || this.#errors.has(key)) &&
         (!floatingSidebar || key !== "sidebar.shadow"))
       .map(([key, def]) => field(key, def));
-    const groupSection = (group: string, name = group) => html`<section class="surface" aria-label=${name}>
+    const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
       <h2>${name}</h2>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}
       ${group === "Graphiques" && ["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) ? html`<p class="description">Les barres agrègent les échantillons numériques compatibles dans des intervalles de temps. Les heures indiquent le centre de l’intervalle. Les graphiques statistiques à barres natifs ou séries complexes conservent leurs valeurs d’origine.</p>` : nothing}
-      ${fields(group)}
-      ${this.#resetGroups(draft, [group])}
-    </section>`;
-    const shortcuts = (path: string, name: string) => html`<button class="secondary" ?disabled=${!this.#canPreview(path)}
-      @click=${() => this.#startPreview(draft, path)}>${name}${glyph("mdi:arrow-top-right")}</button>`;
+      <div class="native-settings">${fields(group)}</div>
+      ${this.#resetGroups(draft,[group])}
+    `)}</section>`;
+    const shortcuts = (path:string,name:string)=>nativeButton(this.#ui,name,()=>this.#startPreview(draft,path),!this.#canPreview(path));
     return html`<div class="layout">
       <div class="settings-column">
-        <section class="surface module-state" aria-label="État du module">
-          <div><h2>${moduleSuspended ? "Suspendu" : "Personnalisation active"}</h2>
-          <p class="description">La suspension conserve vos réglages et retire leurs effets.</p></div>
-          <label>Dans ce profil <select .value=${suspension === undefined ? "inherit" : suspension ? "paused" : "active"} @change=${(event: Event) => {
-            const value = (event.target as HTMLSelectElement).value;
-            const key = suspensionKey(tab);
-            this.#set(key, definitions[key]!, value === "inherit" ? undefined : value === "paused", profile.dashboard ? "dashboards" : "frontend");
-          }}>
-            <option value="inherit" ?selected=${suspension === undefined}>Hériter</option>
-            <option value="active" ?selected=${suspension === false}>Actif</option>
-            <option value="paused" ?selected=${suspension === true}>Suspendu</option>
-          </select></label>
-        </section>
-        ${tab === "palette" ? this.#palette(draft, values, mode) : nothing}
-        ${tab === "shapes" ? this.#shapes(draft, values) : nothing}
-        ${tab === "charts" || tab === "gauges" ? html`<section class="surface"><h2>Style de représentation</h2>
-          <p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
-          <div class="visual-catalog">${(tab === "charts" ? chartStyles : gaugeStyles).map(([id,label]) => html`<button class="preset" aria-pressed=${values[tab+".style"] === id} @click=${() => this.#set(tab+".style", definitions[tab+".style"]!, id)}>
-            ${tab === "charts" ? chartPreview(id) : gaugePreview(id)}<span class="preset-name">${label}</span>
-          </button>`)}</div>
-          <button class="text-button" @click=${() => this.#set(tab+".style", definitions[tab+".style"]!, undefined)}>Hériter du style</button>
-        </section>` : nothing}
-        ${tab === "advanced" ? this.#advanced(draft, values, inherited) : modules[tab].groups.map(group => groupSection(group, group === "Palette" ? "Couleurs individuelles" : group === "Formes" ? "Rayons individuels" : group))}
-        ${this.#resetGroups(draft, [...modules[tab].groups, "État du module"], "Réinitialiser ce module")}
+        <section class="module-section" aria-label="État du module">${this.#moduleCard(html`<div class="module-state">
+          <div><h2>${moduleSuspended?"Suspendu":"Personnalisation active"}</h2><p class="description">La suspension conserve vos réglages et retire leurs effets.</p></div>
+          ${nativeSelect(this.#ui,{id:"module-suspension",label:"Dans ce profil",value:suspension===undefined?"inherit":suspension?"paused":"active",choices:[{value:"inherit",label:"Hériter"},{value:"active",label:"Actif"},{value:"paused",label:"Suspendu"}],changed:value=>{const key=suspensionKey(tab);this.#set(key,definitions[key]!,value==="inherit"?undefined:value==="paused",profile.dashboard?"dashboards":"frontend");}})}
+        </div>`)}</section>
+        ${tab==="palette"?this.#palette(draft,values,mode):nothing}
+        ${tab==="shapes"?this.#shapes(draft,values):nothing}
+        ${tab==="charts"||tab==="gauges"?html`<section class="module-section" aria-label="Style de représentation">${this.#moduleCard(html`
+          <h2>Style de représentation</h2><p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
+          <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,label,html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${label}</span>`,values[tab+".style"]===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
+          ${nativeButton(this.#ui,"Hériter du style",()=>this.#set(tab+".style",definitions[tab+".style"]!,undefined))}
+        `)}</section>`:nothing}
+        ${tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
+        ${this.#resetGroups(draft,[...modules[tab].groups,"État du module"],"Réinitialiser ce module")}
       </div>
-      <aside class="surface preview" aria-label="Aperçu des réglages">
-        <div class="section-title">
-          <h2>${tab === "wall" ? "Essayer le mode mural" : "Aperçu"}</h2>
-          ${tab !== "wall" ? html`<small>Exemple · ${mode === "dark" ? "Sombre" : "Clair"}</small>` : nothing}
-        </div>
-        ${tab === "charts" ? html`<div class="visual-live"><small>Température du séjour · démonstration</small><strong>28 °C</strong>${chartPreview(String(values["charts.style"] ?? "native"), values, true)}</div>` :
-          tab === "gauges" ? html`<div class="visual-live"><small>Humidité du séjour · démonstration</small>${gaugePreview(String(values["gauges.style"] ?? "native"), values,this.#demoGauge)}
-            <label>Valeur de démonstration · ${this.#demoGauge}%<input type="range" min="0" max="100" .value=${String(this.#demoGauge)} @input=${(event: Event)=>{this.#demoGauge=Number((event.target as HTMLInputElement).value);this.requestUpdate();}}></label></div>` :
-          tab !== "wall" ? appearancePreview(values, mode, runtime.mode) : nothing}
+      <aside class="module-section preview" aria-label="Aperçu des réglages">${this.#moduleCard(html`
+        <div class="section-title"><h2>${tab==="wall"?"Essayer le mode mural":"Aperçu"}</h2>${tab!=="wall"?html`<small>Exemple · ${mode==="dark"?"Sombre":"Clair"}</small>`:nothing}</div>
+        ${tab==="charts"?html`<div class="visual-live"><small>Température du séjour · démonstration</small><strong>28 °C</strong>${chartPreview(String(values["charts.style"]??"native"),values,true)}</div>`:
+          tab==="gauges"?html`<div class="visual-live"><small>Humidité du séjour · démonstration</small>${gaugePreview(String(values["gauges.style"]??"native"),values,this.#demoGauge)}
+          <span>Valeur de démonstration · ${this.#demoGauge}%</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:"Valeur de démonstration",min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
+          tab!=="wall"?appearancePreview(values,mode,runtime.mode):nothing}
         <div class="try">
-          <label for="preview-dashboard">Dashboard d’essai</label>
-          <select id="preview-dashboard" .value=${preferredBoard} ?disabled=${!!profile.dashboard}
-            @change=${(event: Event) => { this.#previewDashboard = (event.target as HTMLSelectElement).value; this.requestUpdate(); }}>
-            ${board.map(([id, name]) => html`<option value=${id} ?selected=${id === preferredBoard}>${name}</option>`)}
-          </select>
-          ${shortcuts(preferredBoard, "Essayer sur le dashboard")}
-          ${tab !== "wall" && !profile.dashboard ? html`<div class="native-links">
-            ${nativePages.filter(([id]) => (this.hass ?? runtime.hass)?.panels?.[id])
-              .map(([id, name]) => shortcuts(id, `Essayer dans ${name}`))}
-          </div>` : nothing}
-          ${tab === "wall" ? html`<button class="secondary" @click=${() => void this.#saverPreview(draft)}>Aperçu de la veille</button>
-            <button class="text-button" @click=${async () => {
-              const { clearWallPause } = await import("../wall/controller");
-              clearWallPause();
-              this.#notice = "Le mode mural reprendra sur les dashboards sélectionnés.";
-              this.requestUpdate();
-            }}>Reprendre le mode mural</button>` : nothing}
+          ${nativeSelect(this.#ui,{id:"preview-dashboard",label:"Dashboard d’essai",value:preferredBoard,disabled:!!profile.dashboard,choices:board.map(([value,label])=>({value,label})),changed:value=>{this.#previewDashboard=value;this.requestUpdate();}})}
+          ${shortcuts(preferredBoard,"Essayer sur le dashboard")}
+          ${tab!=="wall"&&!profile.dashboard?html`<div class="native-links">${nativePages.filter(([id])=>(this.hass??runtime.hass)?.panels?.[id]).map(([id,name])=>shortcuts(id,`Essayer dans ${name}`))}</div>`:nothing}
+          ${tab==="wall"?html`${nativeButton(this.#ui,"Aperçu de la veille",()=>void this.#saverPreview(draft))}
+            ${nativeButton(this.#ui,"Reprendre le mode mural",async()=>{const {clearWallPause}=await import("../wall/controller");clearWallPause();this.#notice="Le mode mural reprendra sur les dashboards sélectionnés.";this.requestUpdate();})}`:nothing}
         </div>
-      </aside>
+      `)}</aside>
     </div>`;
   }
 
