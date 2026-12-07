@@ -1,6 +1,7 @@
 import type { Hass, Unsubscribe } from "./ha";
 import { stopSubscription } from "./ha";
-import { dashboardPattern, definitions, sanitizeEntries, type Entries, type Mode, type Values } from "./registry";
+import { dashboardPattern, definitions, setting, sanitizeEntries, type Entries, type Mode, type Values } from "./registry";
+import { moduleIds, moduleOf, suspensionKey } from "./modules/registry";
 
 export type Owner = "shared" | "personal" | "device";
 export interface DocumentKey { owner: Owner; dashboard: string }
@@ -16,7 +17,7 @@ export function getDocument(documents: PreferenceDocument[], key: DocumentKey): 
   return documents.find((document) => sameKey(document, key)) ?? { ...key, revision: 0, entries: {} };
 }
 
-export function resolve(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
+export function resolveRaw(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
   const priorities: DocumentKey[] = [{ owner: "shared", dashboard: "" }];
   if (dashboard) priorities.push({ owner: "shared", dashboard });
   priorities.push({ owner: "personal", dashboard: "" });
@@ -26,7 +27,10 @@ export function resolve(documents: PreferenceDocument[], dashboard: string | und
   const result: Values = {};
   for (const key of priorities) {
     const entries = getDocument(documents, key).entries;
-    for (const [id, definition] of Object.entries(definitions)) {
+    const keys = new Set([...Object.keys(definitions), ...Object.keys(entries).map(id => id.split("@")[0]!)]);
+    for (const id of keys) {
+      const definition = setting(id);
+      if (!definition) continue;
       const applicable = (entry: Entries[string] | undefined) => entry && (entry.apply === "frontend" || dashboard !== undefined || (!key.dashboard && (id.startsWith("frame.") || definition.interfaceWide)));
       const specific = definition.modes ? entries[`${id}@${mode}`] : undefined;
       const general = entries[id];
@@ -41,6 +45,15 @@ export function resolve(documents: PreferenceDocument[], dashboard: string | und
     }
   }
   return result;
+}
+
+export function resolve(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
+  const raw = resolveRaw(documents, dashboard, mode);
+  const suspended = new Set(moduleIds.filter(id => raw[suspensionKey(id)] === true));
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => {
+    const id = moduleOf(key);
+    return !key.startsWith("module.") && (!id || !suspended.has(id));
+  }));
 }
 
 export function replaceDocument(documents: PreferenceDocument[], document: PreferenceDocument): PreferenceDocument[] {

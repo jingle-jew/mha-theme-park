@@ -17,6 +17,28 @@ TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z")
 LENGTH = re.compile(r"(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)\Z")
 TEXT_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
 IMAGE_BAD_CHARS = re.compile(r"[\x00-\x20\x7f\"'\\()<>\x80-\uffff]")
+CSS_NAME = re.compile(r"--[A-Za-z_][A-Za-z0-9_-]{0,126}\Z")
+CSS_VALUE = re.compile(r"[A-Za-z0-9_#.,%+*/() -]{1,512}\Z")
+CSS_FUNCTIONS = frozenset(("var", "calc", "min", "max", "clamp", "rgb", "rgba", "hsl", "hsla",
+    "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "linear-gradient", "radial-gradient",
+    "conic-gradient", "blur", "brightness", "contrast", "saturate", "opacity", "drop-shadow"))
+
+
+def valid_css_value(value: Any) -> bool:
+    if not _match(CSS_VALUE, value) or not value.strip() or "/*" in value or "*/" in value:
+        return False
+    depth = 0
+    for char in value:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        if not 0 <= depth <= 12:
+            return False
+    return depth == 0 and all(
+        name.lower() in CSS_FUNCTIONS
+        for name in re.findall(r"([A-Za-z_][A-Za-z0-9_-]*) *\(", value)
+    )
 
 
 def valid_dashboard(value: str) -> bool:
@@ -50,6 +72,8 @@ def _image_url(value: Any) -> bool:
 def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
     """Check a scalar or bounded typed collection."""
     kind = definition["type"]
+    if kind == "css":
+        return valid_css_value(value)
     if kind == "boolean":
         return type(value) is bool
     if kind in ("length", "number"):
@@ -98,14 +122,22 @@ def validate_entries(
     registry: Mapping[str, Any], entries: Any, *, dashboard: bool = False
 ) -> dict:
     """Accept only declared preferences in a sparse server document."""
-    if not isinstance(entries, dict) or len(entries) > len(registry) * 3:
+    if not isinstance(entries, dict) or len(entries) > len(registry) * 3 + 200:
         raise ValueError("Invalid preference document")
     normalized = {}
+    css_count = 0
     for key, entry in entries.items():
         if not isinstance(key, str):
             raise ValueError("Invalid preference key")
         base, separator, mode = key.partition("@")
         definition = registry.get(base)
+        if base.startswith("advanced.css."):
+            name = base.removeprefix("advanced.css.")
+            if _match(CSS_NAME, name) and not name.startswith("--mha-"):
+                css_count += 1
+                if css_count > 200:
+                    raise ValueError("Too many custom CSS variables")
+                definition = {"type": "css", "modes": True}
         if not definition or definition.get("device") or (
             separator and (not definition.get("modes") or mode not in ("light", "dark"))
         ):

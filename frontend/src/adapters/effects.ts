@@ -10,13 +10,15 @@ import { hasHeaderAppearance, NativeHeaderBand, nativeHeaderHosts } from "./head
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { SidebarTitle } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
+import { NativeCharts, chartRequested } from "./charts";
+import { NativeGauges, gaugeRequested } from "./gauges";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "hui-root", "home-assistant-main", "ha-drawer",
   "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
-  "hui-heading-card", "ha-card", ...controls, ...fields]);
+  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
   "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
@@ -34,6 +36,8 @@ export class Effects {
   #nativeHeaderBand = new NativeHeaderBand();
   #icons = new Icons();
   #sidebarTitle = new SidebarTitle();
+  #charts = new NativeCharts(() => this.#defer());
+  #gauges = new NativeGauges();
   #wallLibrary?: typeof import("../wall/controller");
   #pending = new Set<string>();
   #unavailable = new Set<string>();
@@ -99,6 +103,10 @@ export class Effects {
     const watch = this.#watch;
     if (!env || !watch) return;
     const flags = styleFlags(env.values);
+    const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
+    const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values);
+    this.runtime.report("Graphiques", !chartRequested(env.values) ? "inactif" : charts.count ? "actif" : charts.fallback ? "repli natif" : "cible absente");
+    this.runtime.report("Jauges", !gaugeRequested(env.values) ? "inactif" : gauges.count ? "actif" : gauges.fallback ? "repli natif" : "cible absente");
     const enabled = Object.values(flags).some(Boolean);
     if (!enabled && this.#cssEnabled) this.#styles.prune();
     if (enabled) {
@@ -212,6 +220,8 @@ export class Effects {
   }
 
   #clear(): void {
+    this.#charts.clear();
+    this.#gauges.clear();
     for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
     this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);

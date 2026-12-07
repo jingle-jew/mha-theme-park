@@ -15,12 +15,35 @@ export class Draft {
 
   get dirty(): boolean { return this.#changes.size > 0; }
   get document(): PreferenceDocument {
+    return this.documentFor(() => true);
+  }
+
+  dirtyFor(matches: (key: string) => boolean): boolean {
+    return [...this.#changes.keys()].some(matches);
+  }
+
+  documentFor(matches: (key: string) => boolean): PreferenceDocument {
     const entries: Entries = { ...this.base.entries };
     for (const [key, change] of this.#changes) {
+      if (!matches(key)) continue;
       if (change) entries[key] = change;
       else delete entries[key];
     }
     return { ...this.base, entries };
+  }
+
+  discard(matches: (key: string) => boolean): void {
+    for (const key of this.#changes.keys()) if (matches(key)) this.#changes.delete(key);
+  }
+
+  acknowledge(submitted: PreferenceDocument, persisted: PreferenceDocument, matches: (key: string) => boolean): void {
+    if (!sameKey(this.base, submitted) || !sameKey(submitted, persisted) ||
+        this.base.revision !== submitted.revision || persisted.revision !== submitted.revision + 1 ||
+        !sameValue(submitted.entries, persisted.entries)) throw Error("Unexpected saved revision");
+    for (const [key, change] of this.#changes) {
+      if (matches(key) && sameValue(change, submitted.entries[key])) this.#changes.delete(key);
+    }
+    this.rebase(persisted);
   }
 
   edit(key: string, entry: Entry | undefined): void {

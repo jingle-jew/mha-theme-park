@@ -12,6 +12,11 @@ export const choiceNames: Record<string, string> = {
   classic: "Classic", glow: "Glow", minimal: "Minimal", step: "Step", bars: "Bars", columns: "Columns",
   band: "Band", ticks: "Ticks", dial: "Dial", ring: "Ring", ruler: "Ruler", liquid: "Liquid",
   thermo: "Thermo", tank: "Tank", battery: "Battery", pulse: "Pulse", air: "Air",
+  "vertical-bars": "Barres verticales", "horizontal-bars": "Barres horizontales",
+  graduated: "Graduée", "vertical-slider": "Slider vertical", "horizontal-slider": "Slider horizontal",
+  auto: "Automatique", "5":"5 minutes", "15":"15 minutes", "30":"30 minutes",
+  "60":"1 heure", "120":"2 heures", "240":"4 heures",
+  "mean-values":"Moyenne", minimum:"Minimum", maximum:"Maximum", "last-value":"Dernière valeur", "sum-values":"Somme",
 };
 
 export const formatted = (value: Value | undefined, def: Definition): string => {

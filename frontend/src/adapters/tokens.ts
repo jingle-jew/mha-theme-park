@@ -1,4 +1,5 @@
 import { definitions, type Values } from "../registry";
+import { cssNameForKey, validCssValue } from "../advanced/validation";
 import { dialogScrimToken, nativeDialogFilter, overrideDialogFilter } from "./dialog-filter";
 
 export function themeTokens(values: Values, nativeScrim: string[] = []): string {
@@ -51,6 +52,8 @@ export function themeTokens(values: Values, nativeScrim: string[] = []): string 
 
 export class ThemeTokens {
   #style?: HTMLStyleElement;
+  #advancedStyle?: HTMLStyleElement;
+  #advancedSignature = "";
   #css = "";
 
   apply(values: Values): void {
@@ -71,6 +74,7 @@ export class ThemeTokens {
         });
       }) : [];
     const css = themeTokens(values, nativeScrim);
+    this.#applyAdvanced(values);
     if (css === this.#css) return;
     this.#css = css;
     if (!css) {
@@ -81,9 +85,33 @@ export class ThemeTokens {
     if (!this.#style) {
       this.#style = document.createElement("style");
       this.#style.dataset.mha = "tokens";
-      document.head.append(this.#style);
+      if (this.#advancedStyle) document.head.insertBefore(this.#style, this.#advancedStyle);
+      else document.head.append(this.#style);
     }
     this.#style.textContent = css;
+  }
+
+  #applyAdvanced(values: Values): void {
+    const entries: [string, string][] = [];
+    for (const [key, value] of Object.entries(values)) {
+      const name = cssNameForKey(key);
+      if (name && validCssValue(value)) entries.push([name, value]);
+    }
+    const signature = JSON.stringify(entries);
+    if (signature === this.#advancedSignature) return;
+    this.#advancedSignature = signature;
+    this.#advancedStyle?.remove();
+    this.#advancedStyle = undefined;
+    if (!entries.length) return;
+    const style = document.createElement("style");
+    style.dataset.mha = "advanced";
+    document.head.append(style);
+    const sheet = style.sheet;
+    if (!sheet) { style.remove(); return; }
+    sheet.insertRule(":root{}", 0);
+    const rule = sheet.cssRules[0] as CSSStyleRule;
+    for (const [name, value] of entries) rule.style.setProperty(name, value, "important");
+    this.#advancedStyle = style;
   }
 
   inherited(token: string): string {
@@ -91,13 +119,13 @@ export class ThemeTokens {
   }
 
   withoutOverrides<T>(read: () => T): T {
-    const style = this.#style?.sheet;
-    const disabled = style?.disabled ?? false;
-    if (style) style.disabled = true;
+    const styles = [this.#style?.sheet, this.#advancedStyle?.sheet].filter((sheet): sheet is CSSStyleSheet => !!sheet);
+    const previous = styles.map(sheet => sheet.disabled);
+    for (const sheet of styles) sheet.disabled = true;
     try {
       return read();
     } finally {
-      if (style) style.disabled = disabled;
+      styles.forEach((sheet, index) => { sheet.disabled = previous[index]!; });
     }
   }
 }

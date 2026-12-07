@@ -33,6 +33,7 @@ frontend:
       sidebar-background-color: "#78543a"
       app-header-background-color: "#432e57"
       app-header-text-color: "#ffffff"
+      app-header-border-bottom: "2px solid #123456"
     Lab modes:
       modes:
         light:

@@ -1,10 +1,11 @@
 import source from "../../custom_components/mha_theme_park/registry.json";
+import { cssNameForKey, validCssValue } from "./advanced/validation";
 
 export type Application = "dashboards" | "frontend";
 export type Definition = {
   label: string;
   group: string;
-  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor";
+  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor" | "css";
   application?: Application;
   interfaceWide?: true;
   device?: true;
@@ -40,7 +41,9 @@ const imageBadCharacters = /[^!-~]|["'\\()<>]/;
 
 export function setting(key: string): Definition | undefined {
   const [base, mode, extra] = key.split("@");
-  const definition = base && Object.hasOwn(definitions, base) ? definitions[base] : undefined;
+  const name = base && cssNameForKey(base);
+  const definition: Definition | undefined = base && Object.hasOwn(definitions, base) ? definitions[base] :
+    name ? { label: name, group: "Avancé", type: "css", modes: true } : undefined;
   if (!definition || extra !== undefined || (mode !== undefined && (!definition.modes || !["light", "dark"].includes(mode)))) return;
   return definition;
 }
@@ -59,6 +62,7 @@ export function imageUrl(value: unknown): value is string {
 
 export function validValue(def: Definition, value: unknown): value is Value {
   switch (def.type) {
+    case "css": return validCssValue(value);
     case "boolean": return typeof value === "boolean";
     case "length":
     case "number": {
@@ -87,13 +91,14 @@ export function validValue(def: Definition, value: unknown): value is Value {
 export function sanitizeEntries(input: unknown, device: boolean, dashboard: boolean): Entries {
   const entries: Entries = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return entries;
+  let cssCount = 0;
   for (const [key, entry] of Object.entries(input)) {
     const def = setting(key);
     if (!def || (def.device && !device) || !entry || typeof entry !== "object") continue;
     const apply = entry.apply;
     if (apply !== "dashboards" && apply !== "frontend") continue;
     if ((def.application && apply !== def.application) || (dashboard && apply !== "dashboards")) continue;
-    if (validValue(def, entry.value)) entries[key] = { value: entry.value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
+    if (validValue(def, entry.value) && (def.type !== "css" || ++cssCount <= 200)) entries[key] = { value: entry.value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
   }
   return entries;
 }

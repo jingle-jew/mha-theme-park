@@ -70,6 +70,27 @@ export const panelStyles = css`
   main { padding-block: clamp(25px, 4vw, 47px) max(16px, var(--safe-area-inset-bottom, 0px)); }
   .intro { margin-block-end: clamp(19px, 3vw, 30px); }
   .intro p { color: var(--muted); font-size: .96rem; margin-block-start: 9px; }
+  .module-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+  .module-card { display: flex; flex-direction: column; align-items: stretch; text-align: start; justify-content: flex-start; gap: 9px; padding: 14px; background: var(--paper); border-color: var(--line); border-radius: 18px; }
+  .module-card:hover { border-color: var(--brand); background: var(--tint); }
+  .module-thumbnail { display: grid; place-items: center; min-height: 88px; border-radius: 12px; background: var(--field); color: var(--brand); }
+  .module-thumbnail ha-icon { --mdc-icon-size: 42px; }
+  .module-name { font-size: 1.15rem; letter-spacing: -.02em; }
+  .module-card .description { font-weight: 400; flex: 1; }
+  .module-card small { margin-block-start: 5px; font-weight: 500; }
+  .variable-list { display: grid; gap: 10px; margin-block: 14px; }
+  .variable-row { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; min-width: 0; }
+  .variable-row strong, .variable-row small { display: block; }
+  .variable-row input { width: 100%; }
+  .variable-swatch { display: inline-block; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px; }
+  .transfer-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; margin-block: 14px; }
+  .transfer-modules label { display: flex; align-items: center; gap: 8px; }
+  .visual-catalog { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 14px; }
+  .visual-sample { display: block; width: 100%; max-height: 220px; }
+  .visual-catalog .visual-sample { padding: 8px; background: var(--field); }
+  .visual-live { display: grid; gap: 8px; }
+  .visual-live strong { font-size: 1.8rem; }
+  .visual-live input { width: 100%; }
   .banner { background: var(--tint); border-radius: 12px; padding: 12px 15px; margin-bottom: 16px; }
   .layout { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(290px, 1fr); align-items: start; gap: clamp(16px, 2.5vw, 28px); }
   .settings-column { display: grid; gap: 15px; min-width: 0; }

@@ -1,5 +1,17 @@
 # Tests
 
+## Refonte modulaire : graphiques et jauges
+
+Correction More-info : l'adaptateur spécifique ne s'active que sous `ha-more-info-dialog > … > statistics-chart`. Il reconnaît la bande min/moyenne/max, agrège le minimum ou maximum réel (pas la différence empilée), ou les moyennes selon la méthode choisie. La moyenne de moyennes n'est pas pondérée par la durée ; dernière valeur et somme portent ici sur les moyennes disponibles. Le chemin générique de l'Historique et des cartes Lovelace est inchangé. Le scénario dédié teste le dialogue natif et 288 valeurs de démonstration injectées temporairement dans son composant, donnant six barres sur 24 h avec un intervalle de 4 h, dans les deux orientations.
+
+Agrégation des barres : 31 tests TypeScript passent, dont un scénario de 288 points sur 24 h ramenés à 24 barres horaires pour 480 px utiles. Sur le laboratoire Core 2026.12.0 port 18136, le scénario Chromium des huit variantes passe. Une sonde ECharts sur un composant natif alimenté temporairement par 288 valeurs de démonstration vérifie 12 barres automatiques à 350 px, 96 barres manuelles à 15 min avec maximum, 24 barres horizontales à 60 min, et 288 points conservés en Plein. Le test ne modifie pas Recorder. La compatibilité de cette amélioration n’a pas encore été rejouée sous Firefox/WebKit.
+
+Le registre propose exactement quatre styles de graphiques (Natif, Plein, Barres verticales, Barres horizontales) et quatre styles de jauges (Natif, Graduée, Slider vertical, Slider horizontal). Les miniatures sont des démonstrations et non des données d'entités.
+
+Les adaptateurs agissent sur les composants natifs `ha-chart-base` et `ha-gauge` par instance, sans remplacer les cartes Lovelace ni modifier les entités. Les graphiques conservent leurs séries numériques et les jauges leurs valeurs, unités et bornes. La suspension et le retrait des surcharges restaurent les méthodes et styles natifs. Les chronologies d'états catégoriels restent natives. La transposition horizontale des séries simples neutralise temporairement le zoom horizontal HA ; les sélections de plage, formats complexes ou formateurs non reconnus conservent le rendu natif.
+
+Le scénario permanent `visual-modules.spec.ts` passe sur Core 2026.12.0 avec Chromium, Firefox et WebKit (ce dernier dans le conteneur Playwright officiel). Il contrôle les huit styles, la mise à jour de température de 21 à 31 °C, la suspension et la restauration. Le formatage More-info et Historique a été sondé, sans encore couvrir toutes les surfaces et interactions. Les 29 tests TypeScript, 9 tests Python et le build passent. Huit scénarios Chromium de régression ciblés passent après correction du fixture de bordure et des attentes mobiles obsolètes ; le scénario mobile dédié passe également. Les anciennes validations ci-dessous ne constituent pas une certification de cette refonte.
+
 Le banc utilise les images officielles Home Assistant Core. Il crée ses propres dossiers `.lab/config-PORT`, son compte de test et ses fixtures. Son HTTP écoute sur la boucle locale. Les scripts du banc n’acceptent que des URL de la forme `http://127.0.0.1:PORT`.
 
 ## Reproduire

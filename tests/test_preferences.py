@@ -28,6 +28,18 @@ class ValidationTests(unittest.TestCase):
     def test_explicit_entries(self):
         self.assertEqual(validate_entries(REGISTRY, ENTRIES), ENTRIES)
 
+    def test_advanced_css(self):
+        key = "advanced.css.--custom-radius@dark"
+        for value in ("#123456", "0", "calc(2px + 3px)", "var(--primary-color)", "rgb(1 2 3 / 50%)", "linear-gradient(90deg, red, blue)"):
+            entries = {key: {"value": value, "apply": "frontend"}}
+            self.assertEqual(validate_entries(REGISTRY, entries), entries)
+        for value in ("url(https://example.org)", "red;display:none", "red!important", "x{}", "/*comment*/", "calc(1px", "expression(1)", "<svg>", "\\75rl(x)", "x" * 513):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_entries(REGISTRY, {key: {"value": value, "apply": "frontend"}})
+        for invalid in ("advanced.css.--mha-private", "advanced.css.--x\n", "advanced.css.--x;bad", "advanced.css.--", "advanced.css.--x@unknown"):
+            with self.subTest(key=invalid), self.assertRaises(ValueError):
+                validate_entries(REGISTRY, {invalid: {"value": "0", "apply": "frontend"}})
+
     def test_header_appearance_scope(self):
         legacy = {
             "header.color": {"value": "#112233", "apply": "dashboards"},

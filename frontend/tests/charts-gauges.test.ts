@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { definitions } from "../src/registry";
+import { numericSeries, styleChartOptions, styleChartSeries, supportsHorizontal } from "../src/adapters/charts";
+import { gaugeColor, gaugeFraction } from "../src/adapters/gauges";
+import { aggregatePoints, barPlan, intervalMinutes } from "../src/adapters/bar-aggregation";
+import { moreInfoBand, aggregationLabel } from "../src/adapters/more-info-bars";
+
+const options = { xAxis: { type: "time", min: 0, max: 100 }, yAxis: { type: "value", name: "°C" }, tooltip: { trigger: "axis" } };
+const data = [[0, -5], [10, 20]];
+const series = [{ type: "line", id: "sensor.test", data, step: "end", lineStyle: { width: 1.5 } }];
+describe("native visual adapters", () => {
+  it("formats the actual aggregation interval with localized units", () => {
+    expect(aggregationLabel(15,"fr")).toBe("Agrégé sur 15 minutes");
+    expect(aggregationLabel(60,"fr")).toMatch(/^Agrégé sur 1\sheure$/);
+    expect(aggregationLabel(120,"fr")).toMatch(/^Agrégé sur 2\sheures$/);
+    expect(aggregationLabel(240,"en")).toBe("Aggregated over 4 hours");
+    expect(aggregationLabel(1440,"en")).toBe("Aggregated over 1 day");
+  });
+  it("aggregates HA more-info statistic bands with actual min/mean/max rather than stacked differences", () => {
+    const data=Array.from({length:288},(_,i)=>[i*300000,10+i%4]);
+    const band=[
+      {id:"sensor.test-min",type:"line",stack:"band-sensor.test",data:data.map(([t,v])=>[t,v!-2])},
+      {id:"sensor.test-mean",type:"line",color:"blue",data},
+      {id:"sensor.test-max",type:"line",stack:"band-sensor.test",data:data.map(([t,v])=>[t,5,v!+3])},
+    ];
+    const ctx={axis:{type:"time",min:0,max:86400000},pixels:480};
+    const make=(method:string)=>moreInfoBand(band,{"charts.barInterval":"240","charts.barMethod":method},ctx)!;
+    expect(make("mean-values").plan.data[0]).toHaveLength(6);
+    expect(make("mean-values").plan.data[0]![0]![1]).toBe(11.5);
+    expect(make("minimum").plan.data[0]![0]![1]).toBe(8);
+    expect(make("maximum").plan.data[0]![0]![1]).toBe(16);
+    expect(make("maximum").originalIndex).toBe(1);
+    expect(make("maximum").series.color).toBe("blue");
+    expect(band[2]!.data[0]).toEqual([0,5,13]);
+    expect(barPlan(band,{},ctx)).toBeUndefined();
+    expect(moreInfoBand([{...band[0]!,stack:"other"},...band.slice(1)],{},ctx)).toBeUndefined();
+  });
+  it("groups a full day of five-minute readings into spaced hourly bars", () => {
+    const data=Array.from({length:288},(_,i)=>[i*300000,i]);
+    const source=[{type:"line",data}];
+    const context={axis:{type:"time",min:new Date(0),max:new Date(86400000)},pixels:480};
+    const plan=barPlan(source,{},context)!;
+    expect(plan.minutes).toBe(60);
+    expect(plan.data[0]).toHaveLength(24);
+    expect(plan.data[0]![0]).toEqual([1800000,5.5]);
+    expect(plan.width).toBe(14);
+    const styled=styleChartSeries(source,{"charts.style":"vertical-bars","charts.barSpacing":50},false,context);
+    expect(styled[0]).toMatchObject({type:"bar",barWidth:10});
+    expect(source[0]!.data).toHaveLength(288);
+    expect(styleChartSeries(source,{"charts.style":"native","charts.barSpacing":50},false,context)).toEqual(source);
+    expect(styleChartSeries(source,{"charts.style":"filled"},false,context)[0]!.data).toBe(data);
+    expect(intervalMinutes(86400000,240,"auto")).toBe(120);
+    expect(barPlan(source,{"charts.barInterval":"15"},context)!.data[0]).toHaveLength(96);
+    expect(barPlan([{type:"bar",data}],{},context)).toBeUndefined();
+    expect(barPlan(source,{}, {...context,axis:{type:"category"}})).toBeUndefined();
+  });
+  it("handles missing and zero samples, time order and explicit aggregation methods", () => {
+    const data:[number,number|null][]=[[1000,4],[500,0],[2000,null],[3000,-2],[4500,null]];
+    const reduce=(method:string)=>aggregatePoints(data,4000,method,0,8000);
+    expect(reduce("mean-values")).toEqual([[2000,2/3],[6000,null]]);
+    expect(reduce("minimum")[0]![1]).toBe(-2);
+    expect(reduce("maximum")[0]![1]).toBe(4);
+    expect(reduce("last-value")[0]![1]).toBe(-2);
+    expect(reduce("sum-values")[0]![1]).toBe(2);
+  });
+  it("contains exactly four variants per module", () => {
+    expect(definitions["charts.style"]!.choices).toEqual(["native","filled","vertical-bars","horizontal-bars"]);
+    expect(definitions["gauges.style"]!.choices).toEqual(["native","graduated","vertical-slider","horizontal-slider"]);
+  });
+  it("keeps native numeric data and independently controls axes and grid", () => {
+    const out = styleChartOptions(options, { "charts.axisX": false, "charts.grid": true }, false);
+    expect(out.xAxis).toMatchObject({ type: "time", show: true, axisLabel:{show:false}, axisLine:{show:false}, splitLine: { show: true } });
+    expect(out.yAxis).toMatchObject({ type: "value", splitLine: { show: true } });
+    expect(options.xAxis).not.toHaveProperty("show");
+    expect(styleChartSeries(series, { "charts.style": "native" }, false)).toEqual(series);
+    expect(numericSeries([{type:"custom"}])).toBe(false);
+  });
+  it("fills curves and converts series without mutating input", () => {
+    expect(styleChartSeries(series, { "charts.style":"filled", "charts.fill": 40 }, false)[0]).toMatchObject({ areaStyle: { opacity: .4 }, data });
+    expect(styleChartSeries(series, { "charts.style":"vertical-bars" }, false)[0]).toMatchObject({ type:"bar", data });
+    expect(series[0]!.type).toBe("line");
+    expect(series[0]!.step).toBe("end");
+    expect(styleChartSeries(series, { "charts.style":"native", "charts.smooth":true }, false)[0]).not.toHaveProperty("step");
+  });
+  it("transposes simple numeric graphs only", () => {
+    expect(supportsHorizontal(options, series)).toBe(true);
+    expect(supportsHorizontal(options, series, true)).toBe(false);
+    expect(supportsHorizontal({ ...options, tooltip: { formatter: () => "" } }, series)).toBe(false);
+    expect(supportsHorizontal({ ...options, tooltip: { formatter: () => "" } }, series, false, true)).toBe(true);
+    expect(styleChartOptions(options, {"charts.tooltip":true}, true).tooltip).toMatchObject({show:true,axisPointer:{axis:"y"}});
+    expect(styleChartOptions(options, {}, true)).toMatchObject({ xAxis:{type:"value"}, yAxis:{type:"time"}, dataZoom:[] });
+    expect(styleChartSeries(series, { "charts.style":"horizontal-bars" }, true)[0]).toMatchObject({ type:"bar", encode:{x:1,y:0}, data });
+  });
+  it("normalizes gauge values including negative and non-100 ranges", () => {
+    expect(gaugeFraction(15, -20, 50)).toBe(.5);
+    expect(gaugeFraction(-99, -20, 50)).toBe(0);
+    expect(gaugeFraction("99", -20, 50)).toBe(1);
+    expect(gaugeFraction("unavailable", 0, 100)).toBeUndefined();
+    expect(gaugeFraction(0, 10, 10)).toBeUndefined();
+    expect(gaugeFraction(null, 0, 100)).toBeUndefined();
+    expect(gaugeColor(21, [{level:33,stroke:"red"},{level:-20,stroke:"green"},{level:20,stroke:"yellow"}], "blue")).toBe("yellow");
+  });
+});
