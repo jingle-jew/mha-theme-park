@@ -328,7 +328,7 @@ test("digital entry traces and fades digits once; subsequent ticks change instan
   expect(await animated()).toEqual([]);
   await page.keyboard.press("Escape");
 });
-test("Flip folds only the panel whose value changes, including midnight",async({page})=>{
+test("Flip rotates a physical two-sided flap about its hinge, including midnight",async({page})=>{
   await page.clock.setFixedTime(new Date(2026,11,8,23,58,0));
   await page.goto(url);
   await page.waitForFunction(()=>!!window.clockLab);
@@ -338,7 +338,7 @@ test("Flip folds only the panel whose value changes, including midnight",async({
   await page.evaluate(()=>{
     // Pause each ephemeral overlay as soon as it is mounted; slow CI
     // must not miss a real 640 ms transition between locator calls.
-    const root=document.querySelector("dialog[open] [data-mha-clockface=flip]")!;
+    const root=document.querySelector("dialog[open] time")!;
     const observer=new MutationObserver(()=>{
       for(const el of root.querySelectorAll("[data-mha-flip-overlay]"))
         for(const a of el.getAnimations({subtree:true}))
@@ -347,21 +347,57 @@ test("Flip folds only the panel whose value changes, including midnight",async({
     observer.observe(root,{childList:true,subtree:true});
   });
   await page.clock.setFixedTime(new Date(2026,11,8,23,59,0));
-  const overlay=clock.locator("[data-mha-flip-overlay]");
+  const overlay=page.locator("dialog[open] time > [data-mha-flip-overlay]");
   await expect(overlay).toHaveCount(1);
   await expect(overlay).toHaveAttribute("data-mha-flip-overlay","minute");
-  expect(await overlay.locator("text").allTextContents()).toEqual(["58","59","58","59"]);
+  expect(await overlay.locator("[data-mha-flip-half=front] text").textContent()).toBe("58");
+  expect(await overlay.locator("[data-mha-flip-half=back] text").textContent()).toBe("59");
+  expect(await overlay.locator("[data-mha-flip-half=stationary-top] text").textContent()).toBe("59");
+  expect(await overlay.locator("[data-mha-flip-half=stationary-old-bottom] text").textContent()).toBe("58");
+  const physical=await overlay.evaluate(el=>{
+    const scene=el.querySelector<HTMLElement>("[data-mha-flip-scene]")!;
+    const flap=el.querySelector<HTMLElement>("[data-mha-flip-flap]")!;
+    const front=el.querySelector<HTMLElement>("[data-mha-flip-half=front]")!;
+    const back=el.querySelector<HTMLElement>("[data-mha-flip-half=back]")!;
+    const hinge=el.querySelector<SVGElement>("[data-mha-flip-hinge]")!;
+    const a=flap.getAnimations()[0]!,duration=Number(a.effect!.getTiming().duration);
+    const frames=(a.effect as KeyframeEffect).getKeyframes().map(k=>k.transform);
+    const sample=(phase:number)=>{
+      a.currentTime=duration*phase;
+      const matrix=new DOMMatrix(getComputedStyle(flap).transform);
+      return {angle:Math.atan2(matrix.m23,matrix.m22)*180/Math.PI,width:front.getBoundingClientRect().width,hinge:hinge.getBoundingClientRect().y};
+    };
+    return {frames,perspective:parseFloat(getComputedStyle(scene).perspective),style:getComputedStyle(flap).transformStyle,
+      front:getComputedStyle(front).backfaceVisibility,back:getComputedStyle(back).backfaceVisibility,
+      start:sample(0),middle:sample(.35),impact:sample(.81),rebound:sample(.9)};
+  });
+  expect(physical.perspective).toBeGreaterThan(0);
+  expect(physical.style).toBe("preserve-3d");
+  expect(physical.front).toBe("hidden");
+  expect(physical.back).toBe("hidden");
+  expect(physical.frames).toEqual(["rotateX(0deg)","rotateX(-90deg)","rotateX(-180deg)","rotateX(-174deg)","rotateX(-180deg)"]);
+  expect(physical.middle.angle).toBeLessThan(-5);
+  expect(physical.middle.width).toBeGreaterThan(physical.start.width);
+  expect(Math.abs(physical.impact.angle)).toBeCloseTo(180,0);
+  expect(Math.abs(physical.rebound.angle)).toBeCloseTo(174,0);
+  expect(physical.middle.hinge).toBeCloseTo(physical.start.hinge,2);
   expect(await overlay.evaluate(el=>el.getAnimations({subtree:true}).length)).toBeGreaterThan(0);
   await overlay.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish()));
   await expect(overlay).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2026,11,9,0,0,0));
   await expect(overlay).toHaveCount(2);
-  await expect(clock.locator('[data-mha-flip-overlay="hour"]')).toHaveCount(1);
-  await expect(clock.locator('[data-mha-flip-overlay="minute"]')).toHaveCount(1);
+  await expect(overlay.filter({has:page.locator("[data-mha-flip-half=front]")})).toHaveCount(2);
+  await expect(page.locator('dialog[open] [data-mha-flip-overlay="hour"]')).toHaveCount(1);
+  await expect(page.locator('dialog[open] [data-mha-flip-overlay="minute"]')).toHaveCount(1);
   await overlay.evaluateAll(els=>els.forEach(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish())));
   await expect(overlay).toHaveCount(0);
   await expect(clock.locator('[data-mha-flip-panel="hour"] [data-mha-digits]')).toHaveText("00");
   await expect(clock.locator('[data-mha-flip-panel="minute"] [data-mha-digits]')).toHaveText("00");
+  await page.clock.setFixedTime(new Date(2026,11,9,0,1,0));
+  await expect(overlay).toHaveCount(1);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(overlay).toHaveCount(0);
+  await expect(clock.locator('[data-mha-flip-panel="minute"] [data-mha-digits]')).toHaveCSS("visibility","visible");
   await page.keyboard.press("Escape");
 });
 test("analog hands start at twelve and land at the correct angle",async({page})=>{

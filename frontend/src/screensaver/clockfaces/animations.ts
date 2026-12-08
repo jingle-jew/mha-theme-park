@@ -55,7 +55,6 @@ export class ClockMotion {
   #layers:HTMLElement[]=[];
   #backgroundAnimations:Animation[]=[];
   #surfaceResize?:ResizeObserver;
-  #serial=0;
   #enabled=false;
   #metadataEntered=false;
   constructor(private values:Values){
@@ -176,40 +175,100 @@ export class ClockMotion {
   }
   #flip(panel:SVGGElement,text:SVGTextElement,previous:string){
     this.#flips.get(panel)?.();
-    // The old and new halves share the original hinge. Only the panel that
-    // changed gets an overlay; the other panel remains untouched.
-    const overlay=svgNode("g",{"data-mha-flip-overlay":panel.dataset.mhaFlipPanel??""});
-    const x=Number(panel.querySelector("rect")?.getAttribute("x")??0),hinge=85;
-    const id="mha-flip-"+(++this.#serial)+"-"+x;
-    const defs=svgNode("defs");
-    for(const [name,y,h] of [["top",29,56],["bottom",85,55]] as const){
-      const clip=svgNode("clipPath",{id:id+name});
-      clip.append(svgNode("rect",{x,y,width:102,height:h}));defs.append(clip);
-    }
-    overlay.append(defs);
+    const face=panel.closest<SVGSVGElement>("[data-mha-clockface]");
+    const host=face?.parentElement;
+    if(!face||!host)return;
+    const rect=panel.querySelector("rect");
+    if(!rect)return;
+    const x=Number(rect.getAttribute("x")),y=Number(rect.getAttribute("y"));
+    const w=Number(rect.getAttribute("width")),h=Number(rect.getAttribute("height"));
+    const hinge=85,top=hinge-y,bottom=y+h-hinge;
+    // HTML is a sibling of the vector face, not an SVG foreignObject.
+    // This preserves native browser perspective and avoids WebKit's
+    // compositing/coordinate problems on transformed foreignObjects.
+    const overlay=document.createElement("div");
+    overlay.dataset.mhaFlipOverlay=panel.dataset.mhaFlipPanel??"";
+    overlay.setAttribute("aria-hidden","true");
+    overlay.style.cssText=`position:absolute;left:${x/260*100}%;top:${y/190*100}%;width:${w/260*100}%;height:${h/190*100}%;pointer-events:none;opacity:${getComputedStyle(face).opacity};`;
+    const scene=document.createElement("div");
+    scene.dataset.mhaFlipScene="";
+    scene.style.cssText=`position:absolute;inset:0;perspective:${Math.max(1,rect.getBoundingClientRect().width*3.2)}px;perspective-origin:50% ${top/h*100}%;`;
+    overlay.append(scene);
     const current=text.textContent??"";
-    const half=(value:string,side:"top"|"bottom",flap=false)=>{
-      // Clip before folding so the half stays attached to its hinge.
-      const outer=svgNode("g");
-      const group=svgNode("g",{"clip-path":`url(#${id+side})`});
-      if(flap)group.append(svgNode("rect",{x,y:29,width:102,height:111,rx:16,fill:text.getAttribute("fill")??"currentColor","fill-opacity":".18"}));
+    const ink=text.getAttribute("fill")??"currentColor";
+    const base=panel.querySelector("path")?.getAttribute("stroke")??"#191517";
+    const surface=`color-mix(in srgb, ${base} 90%, ${ink} 10%)`;
+    const half=(value:string,side:"top"|"bottom",kind:string,physical=false)=>{
+      const half=document.createElement("div");
+      half.dataset.mhaFlipHalf=kind;
+      const radius=side==="top"?"15.7% 15.7% 0 0 / 28.6% 28.6% 0 0":"0 0 15.7% 15.7% / 0 0 28.6% 28.6%";
+      half.style.cssText=`position:absolute;left:0;width:100%;height:${(side==="top"?top:bottom)/h*100}%;${side==="top"?"top:0":"bottom:0"};overflow:hidden;border-radius:${radius};`;
+      const slice=svgNode("svg",{viewBox:`${x} ${side==="top"?y:hinge} ${w} ${side==="top"?top:bottom}`,width:"100%",height:"100%",preserveAspectRatio:"none"});
+      slice.style.cssText="display:block;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums";
       const clone=text.cloneNode(false) as SVGTextElement;
-      clone.removeAttribute("data-mha-digits");clone.textContent=value;group.append(clone);outer.append(group);overlay.append(outer);
-      outer.style.transformOrigin=`${x+51}px ${hinge}px`;
-      return outer;
+      clone.removeAttribute("data-mha-digits");clone.style.removeProperty("visibility");clone.textContent=value;
+      slice.append(clone);half.append(slice);
+      if(physical){
+        half.style.inset="0";half.style.height="100%";
+        half.style.backgroundColor=base;half.style.backgroundColor=surface;
+        half.style.backfaceVisibility="hidden";
+        half.style.setProperty("-webkit-backface-visibility","hidden");
+      }
+      return half;
     };
-    const oldBottom=half(previous,"bottom"),newTop=half(current,"top"),oldTop=half(previous,"top",true),newBottom=half(current,"bottom",true);
-    text.style.visibility="hidden";panel.append(overlay);
+    const newTop=half(current,"top","stationary-top");
+    const oldBottom=half(previous,"bottom","stationary-old-bottom");
+    const newBottom=half(current,"bottom","stationary-new-bottom");
+    const shadow=document.createElement("div");
+    shadow.dataset.mhaFlipShadow="";
+    shadow.style.cssText=`position:absolute;inset:${top/h*100}% 0 0;background:linear-gradient(to bottom,rgba(0,0,0,.65),transparent 95%);opacity:0;pointer-events:none`;
+    const flap=document.createElement("div");
+    flap.dataset.mhaFlipFlap="";
+    flap.style.cssText=`position:absolute;left:0;top:0;width:100%;height:${top/h*100}%;transform-origin:50% 100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;z-index:2;`;
+    const front=half(previous,"top","front",true);
+    const back=half(current,"bottom","back",true);
+    back.style.transform="rotateX(180deg)";
+    // Each face has its own lighting layer; applying filter or opacity
+    // to the entire rotating object would flatten its 3D descendants.
+    const shade=(el:HTMLElement)=>{
+      const layer=document.createElement("span");
+      layer.style.cssText="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.22));opacity:0;pointer-events:none";
+      el.append(layer);return layer;
+    };
+    const frontShade=shade(front),backShade=shade(back);
+    flap.append(front,back);
+    newBottom.style.opacity="0";
+    scene.append(newTop,oldBottom,newBottom,shadow,flap);
+    // Keep the pivot hardware in place even as the card comes forward.
+    const hardware=svgNode("svg",{viewBox:`${x} ${y} ${w} ${h}`,width:"100%",height:"100%","data-mha-flip-hinge":""});
+    hardware.style.cssText="position:absolute;inset:0;z-index:3;overflow:visible;pointer-events:none";
+    for(const path of panel.querySelectorAll("path"))hardware.append(path.cloneNode(true));
+    scene.append(hardware);
+    text.style.visibility="hidden";host.append(overlay);
     const animations:Animation[]=[];
     const play=(el:Element,frames:Keyframe[],options:KeyframeAnimationOptions)=>{
       const a=this.#play(el,frames,options);if(a)animations.push(a);return a;
     };
-    const d=320;
-    play(oldBottom,[{opacity:1},{opacity:0}],{duration:1,delay:d,fill:"both"});
-    play(newTop,[{opacity:0},{opacity:1}],{duration:1,delay:d,fill:"both"});
-    play(oldTop,[{transform:"scaleY(1)",opacity:1},{transform:"scaleY(0)",opacity:1}],{duration:d,easing:"ease-in",fill:"both"});
-    const last=play(newBottom,[{transform:"scaleY(0)"},{transform:"scaleY(1)"}],{duration:d,delay:d,easing:"ease-out",fill:"both"});
+    const duration=640,impact=.81;
+    const timing={duration,fill:"both"} as const;
+    play(oldBottom,[{opacity:1,offset:0},{opacity:1,offset:impact-.001},{opacity:0,offset:impact},{opacity:0,offset:1}],timing);
+    play(newBottom,[{opacity:0,offset:0},{opacity:0,offset:impact-.001},{opacity:1,offset:impact},{opacity:1,offset:1}],timing);
+    play(frontShade,[{opacity:0},{opacity:.78,offset:.49},{opacity:.85,offset:1}],timing);
+    play(backShade,[{opacity:.8},{opacity:.55,offset:.49},{opacity:0,offset:impact},{opacity:0}],timing);
+    play(shadow,[{opacity:0},{opacity:.75,offset:.49},{opacity:.15,offset:impact},{opacity:0}],timing);
+    // One continuous two-sided flap. Gravity accelerates the first swing,
+    // the second half lands with a small damped rebound at the stop.
+    const last=play(flap,[
+      {transform:"rotateX(0deg)",offset:0,easing:"cubic-bezier(.42,0,.78,.45)"},
+      {transform:"rotateX(-90deg)",offset:.49,easing:"cubic-bezier(.18,.52,.55,1)"},
+      {transform:"rotateX(-180deg)",offset:impact,easing:"ease-out"},
+      {transform:"rotateX(-174deg)",offset:.90,easing:"ease-in-out"},
+      {transform:"rotateX(-180deg)",offset:1},
+    ],timing);
+    let cleaned=false;
     const clean=()=>{
+      if(cleaned)return;
+      cleaned=true;
       for(const a of animations)a.cancel();
       overlay.remove();text.style.removeProperty("visibility");this.#flips.delete(panel);
     };
