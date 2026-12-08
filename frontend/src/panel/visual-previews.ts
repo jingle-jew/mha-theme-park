@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { html, svg, nothing } from "lit";
 import type { Values } from "../registry";
 import { aggregationRequested, barPlan } from "../adapters/bar-aggregation";
@@ -31,7 +32,7 @@ export function chartPreview(kind: string, values: Values = {}, demo = false) {
       ${values["charts.points"]===true?coords.map(([x,y])=>svg`<circle cx=${x} cy=${y} r="3" fill=${color}/>`):nothing}`}
     ${values["charts.axisX"]!==false?svg`<path d="M30 112H240" stroke="var(--divider-color)"/><g fill="var(--secondary-text-color)" font-size="9"><text x="30" y="130">${horizontal?"16":"00:00"}</text><text x="132" y="130">${horizontal?"22":"12:00"}</text><text x="217" y="130">${horizontal?"28":"18:00"}</text></g>`:nothing}
     ${values["charts.axisY"]!==false?svg`<path d="M30 25V112" stroke="var(--divider-color)"/><g fill="var(--secondary-text-color)" font-size="9"><text x="5" y="29">${horizontal?"00h":"28°"}</text><text x="5" y="112">${horizontal?"18h":"16°"}</text></g>`:nothing}
-  </svg>${plan?html`<small>24 h · ${plan.data[0]!.length} ${bars?"barres":"points"} · intervalle ${plan.minutes} min (simulation)</small>`:nothing}`;
+  </svg>${plan?html`<small>${t("ui.aggregate_demo",{count:plan.data[0]!.length,kind:bars?t("ui.bars"):t("ui.points"),minutes:plan.minutes})}</small>`:nothing}`;
 }
 export function gaugePreview(kind: string, values: Values = {}, value = 74) {
   const fraction=value/100;

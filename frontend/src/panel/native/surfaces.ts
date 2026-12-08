@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { NativeCompatibility } from "./compatibility";
@@ -35,5 +36,5 @@ export function dialog(ui: NativeCompatibility, title: string, content: Content,
   if(ui.available("ha-dialog")) return html`<ha-dialog .headerTitle=${title} .open=${live(open)}
     @closed=${()=>{if(open) close();}}>${content}${actions?html`<div slot="footer" class="mha-dialog-actions">${actions}</div>`:nothing}</ha-dialog>`;
   return open ? html`<section role="region" aria-label=${title}><h2>${title}</h2>${content}
-    <div class="mha-dialog-actions">${actions??html`<button type="button" @click=${close}>Fermer</button>`}</div></section>` : html``;
+    <div class="mha-dialog-actions">${actions??html`<button type="button" @click=${close}>${t("ui.close")}</button>`}</div></section>` : html``;
 }

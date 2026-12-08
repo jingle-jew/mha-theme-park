@@ -1,3 +1,4 @@
+import { t, setLanguage } from "./i18n";
 import { sameValue } from "./draft";
 import { currentHass, host, navigate, route, isDashboard, type Hass, type Route } from "./ha";
 import { getDocument, emptySnapshot, loadLegacy, initializeDevice, type DeviceDocument, type PreferenceDocument, type DocumentKey, readDevice, resolveDevice, saveDevice, type Snapshot, deviceKey, deviceScope } from "./preferences";
@@ -111,6 +112,7 @@ export class Runtime extends EventTarget {
     if (!hass.user) return;
     const changed = this.#hass?.connection !== hass.connection || this.#hass?.user?.id !== hass.user.id;
     this.#hass = hass;
+
     if (changed) {
       this.#detach?.();
       this.#visualSamples.clear();
@@ -174,6 +176,7 @@ export class Runtime extends EventTarget {
 
   refresh(): void {
     const hass = this.hass;
+    if(hass&&setLanguage(hass.language)){this.#theme="";this.changed();}
     const activeRoute = route(hass);
     const mode = this.mode;
     const theme = `${mode}:${hass?.themes?.theme ?? ""}:${document.documentElement.getAttribute("style") ?? ""}`;
@@ -215,11 +218,11 @@ export class Runtime extends EventTarget {
       this.#previewButton = undefined;
       return;
     }
-    if (this.#previewButton) return;
+    if (this.#previewButton) { this.#previewButton.textContent=t("ui.end_mha_preview"); return; }
     const button = document.createElement("button");
     button.dataset.mhaOwned = "";
     button.type = "button";
-    button.textContent = "Terminer l’essai MHA";
+    button.textContent = t("ui.end_mha_preview");
     button.style.cssText = "position:fixed;z-index:8;inset-inline-start:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:12px;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;cursor:pointer;font:inherit;";
     button.onclick = () => {
       const target = this.#previewReturn ?? "/mha-theme-park";

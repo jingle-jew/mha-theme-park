@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Mode, Values } from "../registry";
 import { render } from "lit";
 import { currentHass } from "../ha";
@@ -19,7 +20,7 @@ export class ScreenSaver {
     const dialog = document.createElement("dialog");
     dialog.dataset.mhaOwned = "";
     dialog.dataset.mhaSaver = preview ? "preview" : "active";
-    dialog.setAttribute("aria-label", preview ? "Aperçu de la veille" : "Écran de veille");
+    dialog.setAttribute("aria-label", preview ? t("ui.screensaver_preview_apercu_de_la_veille") : t("ui.screensaver"));
     const themed=saverTheme(values,mode,currentHass()?.themes?.darkMode===undefined?mode:currentHass()?.themes?.darkMode?"dark":"light");
     const {background:paint,opacity,blur,backdropBlur,dim}=saverBackground(themed);
     dialog.style.cssText = "box-sizing:border-box;position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:none;overflow:hidden;background:transparent;color:white;";
@@ -36,7 +37,7 @@ export class ScreenSaver {
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
-    button.setAttribute("aria-label", preview ? "Fermer l’aperçu de veille" : "Réveiller l’écran");
+    button.setAttribute("aria-label", preview ? t("ui.close_screensaver_preview") : t("ui.wake_screen"));
     button.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;";
     // Filter only the background, never the clock or its dimming overlay.
     // Extend the painted surface by three standard deviations to avoid

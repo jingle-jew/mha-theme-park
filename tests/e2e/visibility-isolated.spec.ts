@@ -5,7 +5,7 @@ import type {Entries} from "../../frontend/src/registry";
 
 declare global {
   interface Window {
-    visibilityLab:{navigate:(id:string)=>void;read:()=>{revision:number;entries:Entries};seed:(entries:Entries)=>void};
+    visibilityLab:{language:(language:string)=>void;navigate:(id:string)=>void;read:()=>{revision:number;entries:Entries};seed:(entries:Entries)=>void};
   }
 }
 let server:ViteDevServer,url:string;
@@ -184,4 +184,35 @@ test("combined modules suspend independently and chart aggregation remains reach
   await expect(setting(page,"charts.barMethod")).toHaveCount(0);
   await choose(page,"charts.barInterval","auto");
   await expect(setting(page,"charts.barMethod")).toBeVisible();
+});
+
+test("HA language switches the complete editor without changing preferences",async({page})=>{
+  await page.goto(url+"?page=charts&lang=en-US");
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await control(page,"module-suspension").check();
+  await expect(setting(page,"charts.grid").locator('[slot="heading"]')).toHaveText("Grid");
+  await expect(setting(page,"charts.smooth").locator('[slot="heading"]')).toHaveText("Smooth curve");
+  await expect(page.locator("mha-theme-park-editor h1")).toHaveText("Charts");
+  await expect.poll(async()=> (await read(page))["module.charts.suspended"]?.value).toBe(false);
+  const before=await read(page);
+  await page.evaluate(()=>window.visibilityLab.language("fr-CA"));
+  await expect(page.locator("mha-theme-park-editor h1")).toHaveText("Graphiques");
+  await expect(setting(page,"charts.grid").locator('[slot="heading"]')).toHaveText("Quadrillage");
+  await expect(setting(page,"charts.smooth").locator('[slot="heading"]')).toHaveText("Courbe lissée");
+  await expect(control(page,"module-suspension")).toBeChecked();
+  expect(await read(page)).toEqual(before);
+  await page.evaluate(()=>window.visibilityLab.language("de-DE"));
+  await expect(page.locator("mha-theme-park-editor h1")).toHaveText("Charts");
+  await expect(setting(page,"charts.grid").locator('[slot="heading"]')).toHaveText("Grid");
+  expect(await read(page)).toEqual(before);
+  await navigate(page,"home");
+  await expect(page.locator('mha-theme-park-editor [data-mha-page="screensaver"]')).toContainText("Screensaver");
+  await page.evaluate(()=>window.visibilityLab.language("fr-FR"));
+  await expect(page.locator('mha-theme-park-editor [data-mha-page="screensaver"]')).toContainText("Écran de veille");
+  await navigate(page,"palette");
+  await control(page,"module-suspension").check();
+  await expect(page.locator("mha-theme-park-editor h1")).toHaveText("Palette");
+  await expect(setting(page,"palette.primary").locator('[slot="heading"]')).toHaveText("Couleur primaire");
+  await page.evaluate(()=>window.visibilityLab.language("en-GB"));
+  await expect(setting(page,"palette.primary").locator('[slot="heading"]')).toHaveText("Primary color");
 });

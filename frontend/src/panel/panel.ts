@@ -1,3 +1,4 @@
+import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
 import { html, LitElement, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -95,7 +96,7 @@ let lastActor: string | undefined;
 
 
 function configTab(tab: Tab): tab is ConfigTab { return Object.hasOwn(modules, tab); }
-function tabName(tab: Tab): string { return configTab(tab) ? pageInfo(tab).label : tabNames[tab]; }
+function tabName(tab: Tab): string { return configTab(tab) ? pageInfo(tab).label : text(tabNames[tab]); }
 function matchesTab(tab: Tab): (key: string) => boolean { return configTab(tab) ? key => ownsPage(tab, key) : () => true; }
 const availableModules = () => moduleIds.filter(id => id === "advanced" || visualKeys(id).length > 0);
 function keyOf(key: DocumentKey): string { return `${key.owner}:${key.dashboard}`; }
@@ -148,6 +149,7 @@ class ThemeParkEditor extends LitElement {
   #transferNotice = "";
   #saver?: ScreenSaver;
   #clockPreviewTimer?: number;
+  #unsubscribeLanguage?: ()=>void;
   #yamlExpanded = false;
   #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string; seed?:boolean} |
     {kind:"confirm"; title:string; message:string; action:()=>void};
@@ -164,11 +166,11 @@ class ThemeParkEditor extends LitElement {
       title=state.title;
       content=html`<div class="special-dialog confirmation-dialog"><p>${state.message}</p></div>`;
       actions=html`
-        ${nativeButton(this.#ui,"Annuler",this.#closeDialog)}
-        ${nativeButton(this.#ui,"Confirmer",()=>{this.#closeDialog();state.action();},false,true)}
+        ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
+        ${nativeButton(this.#ui,t("ui.confirm"),()=>{this.#closeDialog();state.action();},false,true)}
       `;
     }else if(state?.kind==="color"){
-      title=state.def.label;
+      title=settingLabel(state.key,state.def.label);
       const resolved=parseHexColor(state.raw)??parseHexColor(displayColor(state.inherited)??"");
       const rgb=resolved?.rgb??[0,0,0] as Rgb;
       const alpha=resolved?.alpha??255;
@@ -177,9 +179,9 @@ class ThemeParkEditor extends LitElement {
       const selectedColor=resolved?formatHexColor(rgb,255):undefined;
       const change=(raw:string)=>{state.raw=raw;this.requestUpdate();};
       content=html`<div class="special-dialog color-editor">
-        <div class="color-sample" aria-label="Aperçu de la couleur"><span style=${styleMap({backgroundColor:resolved?formatHexColor(rgb,state.seed?255:alpha):"transparent"})}></span></div>
-        ${palette.length?html`<div class="color-palette" role="group" aria-label="Palette active">
-          <span class="color-palette-label">Palette active</span>
+        <div class="color-sample" aria-label=${t("ui.color_preview")}><span style=${styleMap({backgroundColor:resolved?formatHexColor(rgb,state.seed?255:alpha):"transparent"})}></span></div>
+        ${palette.length?html`<div class="color-palette" role="group" aria-label=${t("ui.active_palette")}>
+          <span class="color-palette-label">${t("ui.active_palette")}</span>
           <div class="color-palette-swatches">${palette.map(item=>html`
             <button type="button" class="color-palette-swatch" title=${item.label}
               aria-label=${item.label} aria-pressed=${selectedColor===item.color}
@@ -192,8 +194,8 @@ class ThemeParkEditor extends LitElement {
           @alpha-changed=${(event:CustomEvent<{value:number}>)=>change(formatHexColor(rgb,event.detail.value))}></mha-color-sliders>
       </div>`;
       actions=html`
-          ${nativeButton(this.#ui,"Annuler",this.#closeDialog)}
-          ${nativeButton(this.#ui,"Appliquer",()=>{if(state.raw){if(state.seed)this.#seed=formatHexColor(parseHexColor(state.raw)!.rgb,255);else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
+          ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
+          ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed)this.#seed=formatHexColor(parseHexColor(state.raw)!.rgb,255);else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
       `;
 
     }
@@ -205,6 +207,7 @@ class ThemeParkEditor extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.#unsubscribeLanguage=onLanguageChange(()=>{this.#dialog=undefined;this.#notice="";this.#transferNotice="";this.#transferError="";this.requestUpdate();});
     this.#clockPreviewTimer=window.setInterval(()=>{if(this.#tab==="screensaver"&&!this.#sliderPointer)this.requestUpdate();},15000);
     runtime.addEventListener("change", this.#runtimeChanged);
     runtime.addEventListener("effects", this.#runtimeChanged);
@@ -218,6 +221,7 @@ class ThemeParkEditor extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#unsubscribeLanguage?.();
     clearInterval(this.#clockPreviewTimer);
     runtime.removeEventListener("change", this.#runtimeChanged);
     runtime.removeEventListener("effects", this.#runtimeChanged);
@@ -231,6 +235,8 @@ class ThemeParkEditor extends LitElement {
   }
 
   protected willUpdate(): void {
+    const lang=(this.hass??runtime.hass)?.language;
+    if(lang)setLanguage(lang);
     const id = this.hass?.user?.id;
     if (id && id !== lastActor) {
       if (lastActor !== undefined) {
@@ -260,7 +266,7 @@ class ThemeParkEditor extends LitElement {
 
   #dashboards(): [string, string][] {
     return Object.entries((this.hass ?? runtime.hass)?.panels ?? {}).filter(([, panel]) => isDashboard(panel))
-      .map(([id, panel]) => [id, id === "home" ? "Accueil" : panel.title || (id === "lovelace" ? "Aperçu" : id)]);
+      .map(([id, panel]) => [id, id === "home" ? t("ui.home") : panel.title || (id === "lovelace" ? t("ui.overview") : id)]);
   }
 
   #routeChanged = (): void => {
@@ -307,7 +313,7 @@ class ThemeParkEditor extends LitElement {
       const preset = parsePreset(text);
       this.#importPreset = preset;
       this.#importModules = new Set(Object.keys(preset.modules) as ModuleId[]);
-    } catch (error) { this.#transferError = error instanceof Error ? error.message : "Preset invalide"; }
+    } catch (error) { this.#transferError = error instanceof Error ? translateError(error.message) : t("ui.invalid_preset"); }
     this.requestUpdate();
   }
 
@@ -332,49 +338,49 @@ class ThemeParkEditor extends LitElement {
           changes = changes.filter(change=>change.key!==stateKey);
           if (current.entries[stateKey]?.value!==false) changes.push({key:stateKey,before:current.entries[stateKey],after});
         }
-      } catch (reason) { error = reason instanceof Error ? reason.message : "Import incompatible"; }
+      } catch (reason) { error = reason instanceof Error ? translateError(reason.message) : t("ui.incompatible_import"); }
     }
     const affected = importModules.filter(id => draft.dirtyFor(key => owns(id, key)));
     const toggle = (set: Set<ModuleId>, id: ModuleId, checked: boolean) => { if (checked) set.add(id); else set.delete(id); this.requestUpdate(); };
     const show = (entry: TransferChange["after"]) => entry ? JSON.stringify(entry.value) : "—";
-    const choices = (ids: ModuleId[], set: Set<ModuleId>, prefix:string) => html`<div class="transfer-modules">${ids.map(id=>nativeToggle(this.#ui,{id:prefix+"-"+id,label:modules[id].label,value:set.has(id),changed:checked=>toggle(set,id,checked)},true))}</div>`;
+    const choices = (ids: ModuleId[], set: Set<ModuleId>, prefix:string) => html`<div class="transfer-modules">${ids.map(id=>nativeToggle(this.#ui,{id:prefix+"-"+id,label:text(modules[id].label),value:set.has(id),changed:checked=>toggle(set,id,checked)},true))}</div>`;
     return html`<div class="settings-column native-transfer">
-      <p class="description">Les presets contiennent les surcharges enregistrées sur cet appareil, sans données personnelles ni thème d’origine.</p>
-      <section class="module-section">${this.#moduleCard(html`<h2>Exporter</h2>
-        <span>Nom</span>${nativeInput(this.#ui,{id:"export-name",label:"Nom",value:this.#exportName,changed:value=>{this.#exportName=value.slice(0,120);this.requestUpdate();}})}
+      <p class="description">${t("ui.presets_contain_overrides_saved_on_this_device_without_personal_data_or_the_original_theme")}</p>
+      <section class="module-section">${this.#moduleCard(html`<h2>${t("ui.export")}</h2>
+        <span>${t("ui.name")}</span>${nativeInput(this.#ui,{id:"export-name",label:t("ui.name"),value:this.#exportName,changed:value=>{this.#exportName=value.slice(0,120);this.requestUpdate();}})}
         ${choices(availableModules(),this.#exportModules,"export-module")}
-        <div class="actions">${nativeButton(this.#ui,"Tout sélectionner",()=>{this.#exportModules=new Set(availableModules());this.requestUpdate();})}
-          ${nativeButton(this.#ui,"Aucun",()=>{this.#exportModules.clear();this.requestUpdate();})}</div>
-        <p>${Object.keys(selectedEntries).length} surcharges explicites</p>
+        <div class="actions">${nativeButton(this.#ui,t("ui.select_all"),()=>{this.#exportModules=new Set(availableModules());this.requestUpdate();})}
+          ${nativeButton(this.#ui,t("ui.none"),()=>{this.#exportModules.clear();this.requestUpdate();})}</div>
+        <p>${Object.keys(selectedEntries).length} ${t("ui.explicit_overrides")}</p>
         <div class="actions">
-          ${nativeButton(this.#ui,"Exporter le preset JSON",()=>this.#download(JSON.stringify(preset,null,2),"json","application/json"),!Object.keys(selectedEntries).length,true)}
-          ${nativeButton(this.#ui,"Exporter YAML",()=>this.#download(report.yaml,"yaml","text/yaml"),!report.faithful.length&&!report.approximate.length)}
+          ${nativeButton(this.#ui,t("ui.export_json_preset"),()=>this.#download(JSON.stringify(preset,null,2),"json","application/json"),!Object.keys(selectedEntries).length,true)}
+          ${nativeButton(this.#ui,t("ui.export_yaml"),()=>this.#download(report.yaml,"yaml","text/yaml"),!report.faithful.length&&!report.approximate.length)}
         </div>
-        ${expansion(this.#ui,"Rapport de compatibilité YAML",html`
-          <p class="description">Seules les variables explicites compatibles sont exportées. Le thème source n'est pas inclus ; le résultat n'est pas une reproduction autonome garantie. Vérifiez les licences avant redistribution.</p>
-          ${([["Correspondances directes",report.faithful],["Approximations et portées perdues",report.approximate],["Nécessitent MHA / non exportées",report.requiresMha],["Références à vérifier",report.references]] as const).map(([label,keys])=>html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ")||"Aucune"}</p>`)}
+        ${expansion(this.#ui,t("ui.yaml_compatibility_report"),html`
+          <p class="description">${t("ui.only_compatible_explicit_variables_are_exported_the_source_theme_is_not_included_the_result_is_not_guaranteed_to_be_a_standalone_reproduction_check_licenses_before_redistribution")}</p>
+          ${([[t("ui.direct_matches"),report.faithful],[t("ui.approximations_and_lost_scopes"),report.approximate],[t("ui.require_mha_not_exported"),report.requiresMha],[t("ui.references_to_check"),report.references]] as const).map(([label,keys])=>html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ")||t("ui.none_aucune")}</p>`)}
         `,this.#yamlExpanded,value=>{this.#yamlExpanded=value;this.requestUpdate();})}
       `)}</section>
-      <section class="module-section">${this.#moduleCard(html`<h2>Importer un preset MHA</h2>
+      <section class="module-section">${this.#moduleCard(html`<h2>${t("ui.import_an_mha_preset")}</h2>
         <input id="preset-file" type="file" accept=".json,application/json" hidden @change=${async(event:Event)=>{
           const input=event.currentTarget as HTMLInputElement;const file=input.files?.[0];input.value="";
           if(!file)return;
-          if(file.size>500_000){this.#transferError="Fichier trop volumineux";this.#importPreset=undefined;this.requestUpdate();return;}
+          if(file.size>500_000){this.#transferError=t("ui.file_too_large");this.#importPreset=undefined;this.requestUpdate();return;}
           try{const text=await file.text();if(this.isConnected)this.#loadPreset(text);}
-          catch{this.#transferError="Impossible de lire le fichier.";this.#importPreset=undefined;this.requestUpdate();}
+          catch{this.#transferError=t("ui.unable_to_read_the_file");this.#importPreset=undefined;this.requestUpdate();}
         }}>
-        ${nativeButton(this.#ui,"Choisir un fichier JSON",()=>this.renderRoot.querySelector<HTMLInputElement>("#preset-file")?.click())}
-        ${nativeMultiline(this.#ui,this.hass??runtime.hass,{id:"preset-json",label:"Ou coller le JSON",value:this.#importText,changed:value=>{this.#importText=value;this.#importPreset=undefined;this.#transferError="";this.requestUpdate();}})}
-        ${nativeButton(this.#ui,"Valider le preset",()=>this.#loadPreset(this.#importText))}
+        ${nativeButton(this.#ui,t("ui.choose_a_json_file"),()=>this.renderRoot.querySelector<HTMLInputElement>("#preset-file")?.click())}
+        ${nativeMultiline(this.#ui,this.hass??runtime.hass,{id:"preset-json",label:t("ui.or_paste_json"),value:this.#importText,changed:value=>{this.#importText=value;this.#importPreset=undefined;this.#transferError="";this.requestUpdate();}})}
+        ${nativeButton(this.#ui,t("ui.validate_preset"),()=>this.#loadPreset(this.#importText))}
         ${this.#importPreset?html`<h3>${this.#importPreset.name}</h3>
-          ${this.#importPreset.partialModules?.includes("shapes")?alert(this.#ui,"Ancien preset : le rayon des cartes est transféré vers Mise en forme sans remplacer les autres rayons.","info"):nothing}
+          ${this.#importPreset.partialModules?.includes("shapes")?alert(this.#ui,t("ui.legacy_preset_the_card_radius_is_transferred_to_shapes_without_replacing_other_radii"),"info"):nothing}
           ${choices(Object.keys(this.#importPreset.modules) as ModuleId[],this.#importModules,"import-module")}
-          ${nativeSelect(this.#ui,{id:"import-mode",label:"Mode",value:this.#replaceImport?"replace":"merge",choices:[{value:"merge",label:"Fusionner les surcharges"},{value:"replace",label:"Remplacer uniquement les modules sélectionnés"}],changed:value=>{this.#replaceImport=value==="replace";this.requestUpdate();}})}
-          <p>${changes.length} modification(s) · ${changes.filter(change=>change.before!==undefined).length} valeur(s) existante(s) concernée(s)</p>
-          ${affected.length?alert(this.#ui,`Brouillons existants : ${affected.map(id=>modules[id].label).join(", ")}. Attendez leur sauvegarde avant d'importer.`,"warning"):nothing}
+          ${nativeSelect(this.#ui,{id:"import-mode",label:t("ui.mode"),value:this.#replaceImport?"replace":"merge",choices:[{value:"merge",label:t("ui.merge_overrides")},{value:"replace",label:t("ui.replace_selected_modules_only")}],changed:value=>{this.#replaceImport=value==="replace";this.requestUpdate();}})}
+          <p>${changes.length} modification(s) · ${changes.filter(change=>change.before!==undefined).length} ${t("ui.existing_value_s_affected")}</p>
+          ${affected.length?alert(this.#ui,t("ui.existing_drafts",{modules:affected.map(id=>text(modules[id].label)).join(", ")}),"warning"):nothing}
           <div class="variable-list">${changes.slice(0,150).map(change=>card(this.#ui,html`<div class="special-row"><strong>${change.key}</strong><small>${show(change.before)} → ${show(change.after)}</small></div>`))}</div>
-          ${changes.length>150?html`<small>${changes.length-150} autres modifications.</small>`:nothing}
-          ${nativeButton(this.#ui,"Importer les réglages",()=>this.#confirm("Importer les réglages","Les réglages sélectionnés seront enregistrés automatiquement.",()=>{for(const change of changes)draft.edit(change.key,change.after);this.#transferNotice="Import lancé.";this.#importPreset=undefined;this.#scheduleSave(draft);this.requestUpdate();}),!!error||!changes.length||!!affected.length||this.#busy,true)}
+          ${changes.length>150?html`<small>${changes.length-150} ${t("ui.more_changes")}</small>`:nothing}
+          ${nativeButton(this.#ui,t("ui.import_settings"),()=>this.#confirm(t("ui.import_settings"),t("ui.selected_settings_will_be_saved_automatically"),()=>{for(const change of changes)draft.edit(change.key,change.after);this.#transferNotice=t("ui.import_started");this.#importPreset=undefined;this.#scheduleSave(draft);this.requestUpdate();}),!!error||!changes.length||!!affected.length||this.#busy,true)}
         `:nothing}
         ${error?alert(this.#ui,error,"error"):nothing}
         ${this.#transferNotice?alert(this.#ui,this.#transferNotice,"success"):nothing}
@@ -426,10 +432,10 @@ class ThemeParkEditor extends LitElement {
     if(this.#busy)return;
     this.#busy=true;this.requestUpdate();
     try{
-      if(!await autosave.settle())throw Error("Sauvegarde en attente");
+      if(!await autosave.settle())throw Error(t("ui.save_pending"));
       await runtime.resetAll();drafts.clear();this.#errors.clear();runtime.setPreview();
-      this.#notice="Préférences de cet appareil réinitialisées.";
-    }catch{this.#notice="Réinitialisation impossible. Réessayez.";}
+      this.#notice=t("ui.preferences_on_this_device_have_been_reset");
+    }catch{this.#notice=t("ui.unable_to_reset_try_again");}
     finally{this.#busy=false;this.requestUpdate();}
   }
 
@@ -450,7 +456,7 @@ class ThemeParkEditor extends LitElement {
     for (const path of paths) for (const mode of ["light", "dark"] as const) {
       const cycles = cssCycles(resolveDevice(document, path, mode));
       if (cycles.length) {
-        this.#notice = "Référence CSS circulaire : " + cycles.join(", ");
+        this.#notice = (t("ui.circular_css_reference")+" ") + cycles.join(", ");
         this.requestUpdate();
         return true;
       }
@@ -468,7 +474,7 @@ class ThemeParkEditor extends LitElement {
       const values={...clockDefaults,"screensaver.clock":true,...resolveDevice(draft.document,board,mode)};
       if (!this.#saver.open(values, () => undefined, true,mode)) throw Error();
     } catch {
-      this.#notice = "Cette fenêtre ne peut pas afficher l’aperçu de la veille.";
+      this.#notice = t("ui.this_window_cannot_display_the_screensaver_preview");
       this.requestUpdate();
     }
   }
@@ -484,21 +490,21 @@ class ThemeParkEditor extends LitElement {
     const failed=state==="error";
     const pending=state!=="saved"||this.#busy||!!this.#errors.size;
     const conflict=(autosave.error(draft) as {code?:string}|undefined)?.code==="conflict";
-    const message=this.#errors.size?"Corrigez les réglages invalides.":failed?
-      (conflict?"Les préférences locales ont changé dans un autre onglet.":"Échec de l’enregistrement."):this.#busy||state==="pending"?"Enregistrement…":this.#notice||"Modifications enregistrées";
-    return html`<section class="module-footer auto-save" aria-label=${"Enregistrement · "+section} ?data-pending=${pending}>
+    const message=this.#errors.size?t("ui.correct_the_invalid_settings"):failed?
+      (conflict?t("ui.local_preferences_changed_in_another_tab"):t("ui.save_failed")):this.#busy||state==="pending"?t("ui.saving"):this.#notice||t("ui.changes_saved");
+    return html`<section class="module-footer auto-save" aria-label=${(t("ui.saving_enregistrement")+" ")+section} ?data-pending=${pending}>
       <div class="native-statusbar"><div class="save-status" role="status">${glyph(failed?"mdi:alert-circle-outline":pending?"mdi:cloud-upload-outline":"mdi:check-circle-outline")}<span>${message}</span></div>
-        ${failed?html`<div class="actions">${nativeButton(this.#ui,conflict?"Réessayer avec la dernière version":"Réessayer",()=>void autosave.retry(draft))}
-          ${nativeButton(this.#ui,"Abandonner les changements",()=>this.#confirm("Abandonner les changements","Les modifications locales non enregistrées seront perdues.",()=>autosave.discard(draft)))}</div>`:nothing}
+        ${failed?html`<div class="actions">${nativeButton(this.#ui,conflict?t("ui.retry_with_the_latest_version"):t("ui.retry"),()=>void autosave.retry(draft))}
+          ${nativeButton(this.#ui,t("ui.discard_changes"),()=>this.#confirm(t("ui.discard_changes"),t("ui.unsaved_local_changes_will_be_lost"),()=>autosave.discard(draft)))}</div>`:nothing}
       </div></section>`;
   }
 
-  #resetGroups(draft: Draft, groups: readonly string[], label = "Réinitialiser ce groupe", module?: ModuleId) {
+  #resetGroups(draft: Draft, groups: readonly string[], label = t("ui.reset_this_group"), module?: ModuleId) {
     const belongs = module ? (key:string)=>owns(module,key) : matchesTab(this.#tab);
     const matches = (key: string) => belongs(key) && groups.includes(setting(key)?.group ?? "");
     const keys = Object.keys(draft.document.entries).filter(matches);
     if (!keys.length && ![...this.#errors.keys()].some(matches)) return nothing;
-    return cardAction(this.#ui,label,()=>this.#confirm(label,"Les réglages de cette section seront réinitialisés.",()=>{
+    return cardAction(this.#ui,label,()=>this.#confirm(label,t("ui.settings_in_this_section_will_be_reset"),()=>{
       draft.reset(keys);
       if (groups.includes("État du module") && configTab(this.#tab)) {
         const key = suspensionKey(module??this.#tab);
@@ -525,24 +531,24 @@ class ThemeParkEditor extends LitElement {
     };
     return html`<section class="module-section palette-section" aria-labelledby="palette-title">${this.#moduleCard(html`
         <div class="section-title">
-          <div><h2 id="palette-title">Palette</h2><p class="description">Des nuances accordées, du fond aux accents.</p></div>
-          <div class="native-mode-select">${nativeSelect(this.#ui,{id:"palette-mode",label:"Mode de couleur",value:this.#mode||"both",choices:[{value:"both",label:"Les deux"},{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div>
+          <div><h2 id="palette-title">${t("ui.palette")}</h2><p class="description">${t("ui.coordinated_shades_from_backgrounds_to_accents")}</p></div>
+          <div class="native-mode-select">${nativeSelect(this.#ui,{id:"palette-mode",label:t("ui.color_mode"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div>
         </div>
         <div class="preset-grid">
           ${palettes.map(preset => {
             const colors=preset[mode];
             const sample=styleMap({"--tile-surface":String(colors["palette.background"]),"--tile-card":String(colors["palette.card"]),"--tile-ink":String(colors["palette.primary"]),"--tile-accent":String(colors["palette.accent"]),"--tile-text":String(colors["palette.text"])});
-            return presetButton(this.#ui,preset.name,html`<span class="palette-tile" style=${sample}><span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i></span><span class="preset-name">${preset.name}</span></span>`,selected(colors),()=>apply(preset.light,preset.dark),"preset palette-preset");
+            return presetButton(this.#ui,text(preset.name),html`<span class="palette-tile" style=${sample}><span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i></span><span class="preset-name">${text(preset.name)}</span></span>`,selected(colors),()=>apply(preset.light,preset.dark),"preset palette-preset");
           })}
         </div>
-        ${expansion(this.#ui,"Créer à partir d’une couleur",html`<div class="seed-row">
-          <span>Couleur de départ</span><button type="button" id="palette-seed" class="visual-color-swatch" aria-label="Couleur de départ"
-          @click=${()=>{this.#dialog={kind:"color",key:"palette-seed",def:{...definitions["palette.primary"]!,label:"Couleur de départ"},raw:this.#seed,inherited:this.#seed,seed:true};this.requestUpdate();}}>
+        ${expansion(this.#ui,t("ui.create_from_a_color"),html`<div class="seed-row">
+          <span>${t("ui.seed_color")}</span><button type="button" id="palette-seed" class="visual-color-swatch" aria-label=${t("ui.seed_color")}
+          @click=${()=>{this.#dialog={kind:"color",key:"palette-seed",def:{...definitions["palette.primary"]!,label:t("ui.seed_color")},raw:this.#seed,inherited:this.#seed,seed:true};this.requestUpdate();}}>
           <span style=${styleMap({backgroundColor:this.#seed})}></span></button>
-          ${nativeButton(this.#ui,"Générer une palette",()=>{const light=generatePalette(this.#seed,"light"),dark=generatePalette(this.#seed,"dark");if(light&&dark)apply(light,dark);})}
+          ${nativeButton(this.#ui,t("ui.generate_palette"),()=>{const light=generatePalette(this.#seed,"light"),dark=generatePalette(this.#seed,"dark");if(light&&dark)apply(light,dark);})}
         </div>`,this.#seedExpanded,value=>{this.#seedExpanded=value;this.requestUpdate();})}
 
-      `,this.#resetGroups(draft,["Palette"],"Réinitialiser la palette"))} </section>`;
+      `,this.#resetGroups(draft,["Palette"],t("ui.reset_palette")))} </section>`;
   }
 
   #shapes(draft: Draft, values: Values) {
@@ -562,19 +568,19 @@ class ThemeParkEditor extends LitElement {
       "--demo-tile":String(values["shape.tiles"] ?? "var(--ha-card-border-radius,12px)"),
     });
     return html`<section class="module-section" aria-labelledby="shapes-title">${this.#moduleCard(html`
-      <div class="section-title"><div><h2 id="shapes-title">Formes</h2><p class="description">L’arrondi des cartes et des commandes.</p></div></div>
+      <div class="section-title"><div><h2 id="shapes-title">${t("ui.shapes")}</h2><p class="description">${t("ui.corner_rounding_for_cards_and_controls")}</p></div></div>
       <div class="shape-sample" aria-hidden="true" style=${sample}>
         <span class="shape-demo-card"><i></i><span class="shape-demo-actions"><b></b><b></b></span></span><span class="shape-demo-tile"><i></i><b></b></span>
       </div>
       <div class="shape-selector">
-        ${nativeSlider(this.#ui,{id:"shape-preset",label:"Formes · "+(selected<0?"Personnalisé":shapes[level]!.name),min:0,max:2,step:1,value:level,tooltip:false,changed:apply})}
-        <div class="shape-marks" aria-hidden="true">${shapes.map((shape,index)=>html`<span ?data-selected=${selected===index}>${shape.name}</span>`)}</div>
-        <div class="shape-preset-status"><span role="status">${selected<0?"Personnalisé":shapes[level]!.name}</span>
-          ${selected<0?nativeButton(this.#ui,"Appliquer Équilibré",()=>apply(1)):nothing}
+        ${nativeSlider(this.#ui,{id:"shape-preset",label:(t("ui.shapes_formes")+" ")+(selected<0?t("ui.custom"):text(shapes[level]!.name)),min:0,max:2,step:1,value:level,tooltip:false,changed:apply})}
+        <div class="shape-marks" aria-hidden="true">${shapes.map((shape,index)=>html`<span ?data-selected=${selected===index}>${text(shape.name)}</span>`)}</div>
+        <div class="shape-preset-status"><span role="status">${selected<0?t("ui.custom"):text(shapes[level]!.name)}</span>
+          ${selected<0?nativeButton(this.#ui,t("ui.apply_balanced"),()=>apply(1)):nothing}
         </div>
       </div>
 
-    `,this.#resetGroups(draft,["Formes"],"Réinitialiser les formes"))}</section>`;
+    `,this.#resetGroups(draft,["Formes"],t("ui.reset_shapes")))}</section>`;
   }
 
   #advanced(draft: Draft, values: Values, inherited: Values) {
@@ -601,7 +607,7 @@ class ThemeParkEditor extends LitElement {
         // Do not save another module implicitly: transfer to its own draft.
         this.#changeTab(module);
         this.#set(mapped + (def.modes && this.#mode ? "@" + this.#mode : ""), def, value || undefined);
-        this.#notice = "Variable liée modifiée dans son module. Enregistrez pour appliquer.";
+        this.#notice = t("ui.linked_variable_changed_in_its_module_save_to_apply");
         return;
       }
       const base = variableKey(name);
@@ -612,21 +618,21 @@ class ThemeParkEditor extends LitElement {
       }
       this.#set(key, definition, value || undefined);
     };
-    return html`<section class="module-section" aria-label="Variables CSS">${this.#moduleCard(html`
-      <h2>Variables CSS</h2>
-      <p class="description">Les variables sont détectées sur les surfaces ouvertes accessibles. Les déclarations masquées, feuilles inaccessibles et Shadow DOM fermés ne sont pas exhaustivement inspectables.</p>
+    return html`<section class="module-section" aria-label=${t("ui.css_variables")}>${this.#moduleCard(html`
+      <h2>${t("ui.css_variables")}</h2>
+      <p class="description">${t("ui.variables_are_detected_on_accessible_open_surfaces_hidden_declarations_inaccessible_stylesheets_and_closed_shadow_dom_cannot_be_fully_inspected")}</p>
       <div class="form-grid">
-        ${nativeInput(this.#ui,{id:"variable-search",label:"Rechercher",placeholder:"Rechercher une variable",value:this.#variableSearch,changed:value=>{this.#variableSearch=value;this.#variableLimit=60;this.requestUpdate();}})}
-        ${nativeSelect(this.#ui,{id:"variable-origin",label:"Origine",value:this.#variableOrigin||"__all__",choices:[{value:"__all__",label:"Toutes"},...[...new Set([...found.values()].map(item=>item.origin))].sort().map(value=>({value,label:value}))],changed:value=>{this.#variableOrigin=value==="__all__"?"":value;this.requestUpdate();}})}
-        ${nativeSelect(this.#ui,{id:"variable-mode",label:"Variante",value:this.#mode||"both",choices:[{value:"both",label:"Les deux"},{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}
-        ${nativeToggle(this.#ui,{id:"variable-modified",label:"Personnalisées seulement",value:this.#variableModified,changed:value=>{this.#variableModified=value;this.requestUpdate();}},true)}
+        ${nativeInput(this.#ui,{id:"variable-search",label:t("ui.search"),placeholder:t("ui.search_for_a_variable"),value:this.#variableSearch,changed:value=>{this.#variableSearch=value;this.#variableLimit=60;this.requestUpdate();}})}
+        ${nativeSelect(this.#ui,{id:"variable-origin",label:t("ui.origin"),value:this.#variableOrigin||"__all__",choices:[{value:"__all__",label:t("ui.all")},...[...new Set([...found.values()].map(item=>item.origin))].sort().map(value=>({value,label:text(value)}))],changed:value=>{this.#variableOrigin=value==="__all__"?"":value;this.requestUpdate();}})}
+        ${nativeSelect(this.#ui,{id:"variable-mode",label:t("ui.variant"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}
+        ${nativeToggle(this.#ui,{id:"variable-modified",label:t("ui.customized_only"),value:this.#variableModified,changed:value=>{this.#variableModified=value;this.requestUpdate();}},true)}
       </div>
       <div class="special-add">
-        ${nativeInput(this.#ui,{id:"new-variable",label:"Nom de la nouvelle variable",placeholder:"--ma-variable",value:this.#newVariable,changed:value=>{this.#newVariable=value;this.requestUpdate();}})}
-        ${nativeButton(this.#ui,"Ajouter",()=>{const name=this.#newVariable.trim();this.#variables=[...(this.#variables??[]).filter(item=>item.name!==name),{name,origin:"Personnalisée",declared:"",inherited:"",mapped:mappedVariables.get(name)??[]}];this.#variableSearch=name;this.#variableOrigin="";this.#variableModified=false;this.#newVariable="";this.requestUpdate();},!validCssName(this.#newVariable.trim()))}
-        ${nativeButton(this.#ui,"Actualiser la détection",()=>{this.#variables=discoverVariables(runtime.tokens);this.requestUpdate();})}
+        ${nativeInput(this.#ui,{id:"new-variable",label:t("ui.new_variable_name"),placeholder:"--ma-variable",value:this.#newVariable,changed:value=>{this.#newVariable=value;this.requestUpdate();}})}
+        ${nativeButton(this.#ui,t("ui.add"),()=>{const name=this.#newVariable.trim();this.#variables=[...(this.#variables??[]).filter(item=>item.name!==name),{name,origin:"Personnalisée",declared:"",inherited:"",mapped:mappedVariables.get(name)??[]}];this.#variableSearch=name;this.#variableOrigin="";this.#variableModified=false;this.#newVariable="";this.requestUpdate();},!validCssName(this.#newVariable.trim()))}
+        ${nativeButton(this.#ui,t("ui.refresh_detection"),()=>{this.#variables=discoverVariables(runtime.tokens);this.requestUpdate();})}
       </div>
-      <small>${rows.length} variables · tri alphabétique</small>
+      <small>${rows.length} ${t("ui.variables_alphabetical_order")}</small>
       <div class="variable-list">${rows.slice(0,this.#variableLimit).map(item=>{
         const base=variableKey(item.name),key=base+(this.#mode?"@"+this.#mode:""),mapped=directPreference(item.name);
         const mappedKey=mapped&&mapped+(this.#mode&&setting(mapped)?.modes?"@"+this.#mode:"");
@@ -634,18 +640,18 @@ class ThemeParkEditor extends LitElement {
         const effective=values[base]??(mapped?values[mapped]:undefined)??item.inherited;
         const lower=inherited[base]??(mapped?inherited[mapped]:undefined)??item.inherited;
         return card(this.#ui,html`<div class="special-row" data-variable=${item.name}>
-          <strong>${item.name}</strong><small>${item.origin}${item.mapped.length?" · "+item.mapped.map(id=>definitions[id]?.label??id).join(" / "):""}</small>
+          <strong>${item.name}</strong><small>${text(item.origin)}${item.mapped.length?" · "+item.mapped.map(id=>settingLabel(id,definitions[id]?.label??id)).join(" / "):""}</small>
           ${nativeInput(this.#ui,{id:"css-"+item.name,label:item.name,value:this.#errors.get(key)??String(current?.value??""),placeholder:String(lower??""),invalid:this.#errors.has(key),commitOnChange:true,changed:value=>edit(item.name,value)})}
-          <div class="actions"><small>Effective (résolution) : ${String(effective||"—")}</small>
+          <div class="actions"><small>${t("ui.effective_resolved")} ${String(effective||"—")}</small>
             ${typeof effective==="string"&&/^#[0-9a-f]{3,8}$/i.test(effective)?html`<span class="variable-swatch" style=${styleMap({backgroundColor:effective})}></span>`:nothing}
           </div>
-          ${this.#errors.has(key)?alert(this.#ui,"Valeur CSS refusée.","error"):nothing}
-          ${mapped?html`<small>Une valeur typée est enregistrée dans son module d'origine.</small>`:item.mapped.length?html`<small>Variable composite : la surcharge avancée peut influencer les réglages graphiques; les styles locaux du composant peuvent rester prioritaires.</small>`:nothing}
+          ${this.#errors.has(key)?alert(this.#ui,t("ui.css_value_rejected"),"error"):nothing}
+          ${mapped?html`<small>${t("ui.a_typed_value_is_saved_in_its_original_module")}</small>`:item.mapped.length?html`<small>${t("ui.composite_variable_the_advanced_override_may_affect_chart_settings_local_component_styles_may_still_take_precedence")}</small>`:nothing}
         </div>`);
       })}</div>
-      ${rows.length>this.#variableLimit?nativeButton(this.#ui,"Afficher davantage",()=>{this.#variableLimit+=60;this.requestUpdate();}):nothing}
-      <p class="description">La validation syntaxique ne garantit pas la compatibilité avec chaque composant. Les URL littérales et les constructions non autorisées sont refusées.</p>
-    `,this.#resetGroups(draft,["Avancé"],"Réinitialiser les variables CSS"))}</section>`;
+      ${rows.length>this.#variableLimit?nativeButton(this.#ui,t("ui.show_more"),()=>{this.#variableLimit+=60;this.requestUpdate();}):nothing}
+      <p class="description">${t("ui.syntax_validation_does_not_guarantee_compatibility_with_every_component_literal_urls_and_unsupported_constructs_are_rejected")}</p>
+    `,this.#resetGroups(draft,["Avancé"],t("ui.reset_css_variables")))}</section>`;
   }
 
   #settings(tab: ConfigTab, draft: Draft) {
@@ -663,7 +669,7 @@ class ThemeParkEditor extends LitElement {
     const saverValues:Values=tab==="screensaver"?saverTheme({...clockDefaults,"screensaver.clock":true,...values},mode,runtime.mode):values;
     const stateKey = suspensionKey(tab);
     const moduleSuspended = storedValues[stateKey] === true;
-    const moduleTitle = moduleSuspended ? "Activer ce module" : "Désactiver ce module";
+    const moduleTitle = moduleSuspended ? t("ui.enable_this_module") : t("ui.disable_this_module");
     const setSuspension = (value:boolean|undefined) => this.#set(stateKey,definitions[stateKey]!,value,"frontend");
     const observed=runtime.visualInheritance(preferredBoard,mode);
     const native = {...observed,...inheritedAppearance(runtime.tokens, values)};
@@ -707,15 +713,15 @@ class ThemeParkEditor extends LitElement {
         openColor:def.type==="color"?()=>{this.#dialog={kind:"color",key:entryKey,def,raw:String(profile.entries[entryKey]?.value??""),inherited:inheritedValue};this.requestUpdate();}:undefined,
         id: entryKey, entry: key==="screensaver.backgroundMode"&&saverValues["screensaver.clock"]===false&&profile.entries[entryKey]?.value==="original"?undefined:profile.entries[entryKey],
         def: key==="screensaver.backgroundMode"&&saverValues["screensaver.clock"]===false?{...def,choices:def.choices?.filter(choice=>choice!=="original")}:def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
-        description: descriptions[key], resettable, dashboards: board,
+        description: descriptions[key]?text(descriptions[key]!):undefined, resettable, dashboards: board,
         set: (value) => this.#set(entryKey, def, value),
         invalid: (raw) => { this.#errors.set(entryKey, raw); this.requestUpdate(); },
       });
       return def.type==="image"?keyed(imageScope,control):control;
     };
 
-    const gallery=()=>html`<div class="clock-gallery" aria-label="Galerie des cadrans">
-      <p class="description">Quinze designs · aperçu à l’heure actuelle. La palette et le fond artistique peuvent être personnalisés.</p>
+    const gallery=()=>html`<div class="clock-gallery" aria-label=${t("ui.clock_face_gallery")}>
+      <p class="description">${t("ui.fifteen_designs_live_time_preview_the_palette_and_artistic_background_can_be_customized")}</p>
       <div class="visual-catalog clock-catalog">${clockfaces.map(([id,label])=>{
         const sample:Values={...saverValues,"screensaver.clockStyle":id};
         if(!profile.entries["screensaver.dim"])delete sample["screensaver.dim"];
@@ -735,21 +741,21 @@ class ThemeParkEditor extends LitElement {
         settingVisible(key,visibility))
       .map(([key, def]) => field(key, def));
     const saverFields=(keys:readonly string[])=>keys.filter(key=>settingVisible(key,visibility)).map(key=>field(key,definitions[key]!));
-    const saverSection=(name:string,keys:readonly string[])=>html`<section class="module-section saver-settings-section" aria-label=${name}>${this.#moduleCard(html`<h2>${name}</h2><div class="native-settings">${saverFields(keys)}</div>`)}</section>`;
+    const saverSection=(name:string,keys:readonly string[])=>html`<section class="module-section saver-settings-section" aria-label=${text(name)}>${this.#moduleCard(html`<h2>${text(name)}</h2><div class="native-settings">${saverFields(keys)}</div>`)}</section>`;
     const saverSettings=()=>html`
-      <section class="module-section saver-settings-section" aria-label="Cadrans">${this.#moduleCard(html`
-        <h2>Cadrans</h2>
+      <section class="module-section saver-settings-section" aria-label=${t("ui.clock_faces")}>${this.#moduleCard(html`
+        <h2>${t("ui.clock_faces")}</h2>
         <div class="native-settings">${saverFields(["screensaver.clock"])}
           ${saverValues["screensaver.clock"]!==false?html`${gallery()}${saverFields(["screensaver.clockAnimated","screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition"])}`:nothing}
         </div>
       `)}</section>
-      ${saverSection("Arrière-plan",["screensaver.backgroundMode","screensaver.gradientSource","screensaver.color","screensaver.end","screensaver.image","screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"])}
-      ${saverValues["screensaver.clock"]!==false?saverSection("Infos",["screensaver.clockFormat","screensaver.clockDate","screensaver.clockWeather","screensaver.clockWeatherEntity"]):nothing}
+      ${saverSection(t("ui.background"),["screensaver.backgroundMode","screensaver.gradientSource","screensaver.color","screensaver.end","screensaver.image","screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"])}
+      ${saverValues["screensaver.clock"]!==false?saverSection(t("ui.information"),["screensaver.clockFormat","screensaver.clockDate","screensaver.clockWeather","screensaver.clockWeatherEntity"]):nothing}
     `;
-    const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
-      <h2>${name}</h2>
-      ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}
-      ${group === "Graphiques" ? html`<p class="description">L’agrégation regroupe les échantillons numériques compatibles dans des intervalles de temps, indépendamment du style. Les heures indiquent le centre de l’intervalle. Les graphiques statistiques à barres natifs et les séries complexes conservent leurs valeurs d’origine.</p>` : nothing}
+    const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${text(name)}>${this.#moduleCard(html`
+      <h2>${text(name)}</h2>
+      ${group === "Palette" && !this.#mode ? html`<p class="description">${t("ui.a_color_selected_here_applies_to_both_modes")}</p>` : nothing}
+      ${group === "Graphiques" ? html`<p class="description">${t("ui.aggregation_groups_compatible_numeric_samples_into_time_intervals_regardless_of_style_times_indicate_the_center_of_each_interval_native_statistical_bar_charts_and_complex_series_retain_their_original_values")}</p>` : nothing}
       <div class="native-settings">${fields(group)}</div>
 
     `,this.#resetGroups(draft,[group]))}</section>`;
@@ -757,50 +763,50 @@ class ThemeParkEditor extends LitElement {
     const combinedSection = (id:"header"|"tabs") => {
       const state = suspensionKey(id);
       const suspended = storedValues[state] === true;
-      return html`<section class="module-section" aria-label=${modules[id].label}>${this.#moduleCard(html`
-        <div class="module-state"><h2>${modules[id].label}</h2>
+      return html`<section class="module-section" aria-label=${text(modules[id].label)}>${this.#moduleCard(html`
+        <div class="module-state"><h2>${text(modules[id].label)}</h2>
           <div class="module-state-actions">${nativeToggle(this.#ui,{
             id:id==="header"?"module-suspension":"tabs-module-suspension",
-            label:modules[id].label,value:!suspended,
+            label:text(modules[id].label),value:!suspended,
             changed:active=>this.#set(state,definitions[state]!,!active,"frontend")
           })}</div>
         </div>
         ${suspended?nothing:html`<div class="native-settings">${modules[id].groups.map(group=>fields(group))}</div>`}
-      `,suspended?nothing:this.#resetGroups(draft,[...modules[id].groups,"État du module"],id==="header"?"Réinitialiser l’en-tête":"Réinitialiser les onglets",id))}</section>`;
+      `,suspended?nothing:this.#resetGroups(draft,[...modules[id].groups,"État du module"],id==="header"?t("ui.reset_header"):t("ui.reset_tabs"),id))}</section>`;
     };
     const shortcuts = (path:string,name:string)=>cardAction(this.#ui,name,()=>this.#startPreview(draft,path),!this.#canPreview(path));
     return html`<div class="layout" ?data-module-inactive=${!activePage}>
       <div class="settings-column">
-        ${combined?nothing:html`<section class="module-section" aria-label="État du module">${this.#moduleCard(html`<div class="module-state">
+        ${combined?nothing:html`<section class="module-section" aria-label=${t("ui.module_status")}>${this.#moduleCard(html`<div class="module-state">
           <h2>${moduleTitle}</h2>
           <div class="module-state-actions">
-            ${nativeToggle(this.#ui,{id:"module-suspension",label:modules[tab].label,value:!moduleSuspended,changed:active=>setSuspension(!active)})}
+            ${nativeToggle(this.#ui,{id:"module-suspension",label:text(modules[tab].label),value:!moduleSuspended,changed:active=>setSuspension(!active)})}
           </div>
         </div>${tab==="screensaver"&&!moduleSuspended?html`<div class="native-settings">${saverFields(["screensaver.delay","screensaver.clockOled"])}</div>`:nothing}`)}</section>`}
         ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
         ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
-        ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label="Style de représentation">${this.#moduleCard(html`
-          <h2>Style de représentation</h2><p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
-          <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,label,html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${label}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
+        ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
+          <h2>${t("ui.visualization_style")}</h2><p class="description">${t("ui.without_overrides_home_assistant_components_retain_their_native_appearance_previews_use_demonstration_data")}</p>
+          <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,text(label),html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${text(label)}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
         `)}</section>`:nothing}
-        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
-        ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],"Réinitialiser ce module");return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
+        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?t("ui.individual_colors"):group==="Formes"?t("ui.individual_radii"):group))}
+        ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],t("ui.reset_this_module"));return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
       </div>
-      <aside class="preview" aria-label="Aperçu et enregistrement">${activePage?html`<section class="module-section preview-content" aria-label="Aperçu des réglages">${this.#moduleCard(html`
-        <div class="section-title"><h2>${tab==="screensaver"?"Aperçu de l’écran de veille":"Aperçu"}</h2>${tab!=="screensaver"?html`<small>Exemple · ${mode==="dark"?"Sombre":"Clair"}</small>`:nothing}</div>
-        ${tab==="charts"?html`<div class="visual-live"><small>Température du séjour · démonstration</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`:
-          tab==="gauges"?html`<div class="visual-live"><small>Humidité du séjour · démonstration</small>${gaugePreview(String(effectiveValues["gauges.style"]??"native"),visualPreviewValues,this.#demoGauge)}
-          <span>Valeur de démonstration · ${this.#demoGauge}%</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:"Valeur de démonstration",min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
+      <aside class="preview" aria-label=${t("ui.preview_and_saving")}>${activePage?html`<section class="module-section preview-content" aria-label=${t("ui.settings_preview")}>${this.#moduleCard(html`
+        <div class="section-title"><h2>${tab==="screensaver"?t("ui.screensaver_preview"):t("ui.preview")}</h2>${tab!=="screensaver"?html`<small>${t("ui.example")} ${mode==="dark"?t("ui.dark"):t("ui.light")}</small>`:nothing}</div>
+        ${tab==="charts"?html`<div class="visual-live"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`:
+          tab==="gauges"?html`<div class="visual-live"><small>${t("ui.living_room_humidity_demo")}</small>${gaugePreview(String(effectiveValues["gauges.style"]??"native"),visualPreviewValues,this.#demoGauge)}
+          <span>${t("ui.demo_value")} ${this.#demoGauge}%</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.demo_value_valeur_de_demonstration"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
           tab!=="screensaver"?appearancePreview(effectiveValues,mode,runtime.mode):nothing}
         <div class="try">
-          ${tab==="charts"||tab==="gauges"?html`<small>${Object.keys(observed).some(key=>key.startsWith(tab+"."))?"Valeurs natives : dernière vue observée du dashboard d’essai.":"Valeurs natives non observées. Visitez le dashboard d’essai, puis revenez."}</small>`:nothing}
-          ${tab==="screensaver"?html`<p class="description">La veille s’active dans toute l’interface Home Assistant après le délai d’inactivité. Aucun panneau n’est masqué. Les réglages restent propres à ce navigateur.</p>`:html`
-            ${nativeSelect(this.#ui,{id:"preview-dashboard",label:"Dashboard d’essai",value:preferredBoard,choices:board.map(([value,label])=>({value,label})),changed:value=>{this.#previewDashboard=value;this.requestUpdate();}})}
+          ${tab==="charts"||tab==="gauges"?html`<small>${Object.keys(observed).some(key=>key.startsWith(tab+"."))?t("ui.native_values_last_observed_view_of_the_test_dashboard"):t("ui.native_values_not_observed_visit_the_test_dashboard_then_return")}</small>`:nothing}
+          ${tab==="screensaver"?html`<p class="description">${t("ui.the_screensaver_activates_throughout_home_assistant_after_the_inactivity_delay_no_panels_are_hidden_settings_remain_specific_to_this_browser")}</p>`:html`
+            ${nativeSelect(this.#ui,{id:"preview-dashboard",label:t("ui.test_dashboard"),value:preferredBoard,choices:board.map(([value,label])=>({value,label})),changed:value=>{this.#previewDashboard=value;this.requestUpdate();}})}
           `}
         </div>
-      `,tab==="screensaver"?cardAction(this.#ui,"Aperçu de la veille",()=>void this.#saverPreview(draft)):html`
-        ${shortcuts(preferredBoard,"Essayer sur le dashboard")}
-        ${nativePages.filter(([id])=>(this.hass??runtime.hass)?.panels?.[id]).map(([id,name])=>shortcuts(id,`Essayer dans ${name}`))}
+      `,tab==="screensaver"?cardAction(this.#ui,t("ui.screensaver_preview_apercu_de_la_veille"),()=>void this.#saverPreview(draft)):html`
+        ${shortcuts(preferredBoard,t("ui.try_on_dashboard"))}
+        ${nativePages.filter(([id])=>(this.hass??runtime.hass)?.panels?.[id]).map(([id,name])=>shortcuts(id,t("ui.try_in",{name:text(name)})))}
       `)}</section>`:nothing}
         ${this.#footer(draft, tabName(tab))}
       </aside>
@@ -810,28 +816,28 @@ class ThemeParkEditor extends LitElement {
   #diagnostics() {
     return html`
       <dl class="diag">
-        <dt>Home Assistant</dt><dd>${this.hass?.config?.version ?? "Inconnu"}</dd>
-        <dt>Préférences</dt><dd>${runtime.loaded ? "Locales · cet appareil" : "Indisponibles"}</dd>
-        <dt>Mode de couleur</dt><dd>${runtime.mode === "dark" ? "Sombre" : "Clair"}</dd>
-        <dt>Veille native de l’écran</dt><dd>${"wakeLock" in navigator ? "API disponible" : "API indisponible"}</dd>
-        <dt>Éléments en Shadow DOM</dt><dd>${"attachShadow" in Element.prototype ? "Pris en charge" : "Indisponibles"}</dd>
-        ${[...runtime.diagnostics].map(([feature, state]) => html`<dt>${feature}</dt><dd>${state}</dd>`)}
+        <dt>Home Assistant</dt><dd>${this.hass?.config?.version ?? t("ui.unknown")}</dd>
+        <dt>${t("ui.preferences")}</dt><dd>${runtime.loaded ? t("ui.local_this_device") : t("ui.unavailable")}</dd>
+        <dt>${t("ui.color_mode")}</dt><dd>${runtime.mode === "dark" ? t("ui.dark") : t("ui.light")}</dd>
+        <dt>${t("ui.native_screen_wake_lock")}</dt><dd>${"wakeLock" in navigator ? t("ui.api_available") : t("ui.api_unavailable")}</dd>
+        <dt>${t("ui.shadow_dom_elements")}</dt><dd>${"attachShadow" in Element.prototype ? t("ui.supported") : t("ui.unavailable")}</dd>
+        ${[...runtime.diagnostics].map(([feature, state]) => html`<dt>${text(feature)}</dt><dd>${text(state)}</dd>`)}
       </dl>
-      <h2>Compatibilité des composants</h2>
-      <dl class="diag">${Object.entries(this.#ui.snapshot()).map(([name,status])=>html`<dt>${name}</dt><dd>${status==="native"?"Natif":status==="loading"?"Chargement":"Secours"}</dd>`)}</dl>
+      <h2>${t("ui.component_compatibility")}</h2>
+      <dl class="diag">${Object.entries(this.#ui.snapshot()).map(([name,status])=>html`<dt>${name}</dt><dd>${status==="native"?t("ui.native"):status==="loading"?t("ui.loading"):t("ui.fallback")}</dd>`)}</dl>
       <div class="actions">
-        ${nativeButton(this.#ui,runtime.safe?"Réactiver dans cet onglet":"Suspendre dans cet onglet",()=>runtime.setSafe(!runtime.safe))}
-        ${nativeButton(this.#ui,runtime.snapshot.enabled?"Suspendre sur cet appareil":"Réactiver sur cet appareil",()=>{
+        ${nativeButton(this.#ui,runtime.safe?t("ui.re_enable_in_this_tab"):t("ui.suspend_in_this_tab"),()=>runtime.setSafe(!runtime.safe))}
+        ${nativeButton(this.#ui,runtime.snapshot.enabled?t("ui.suspend_on_this_device"):t("ui.re_enable_on_this_device"),()=>{
           const enabled=!runtime.snapshot.enabled;
-          this.#confirm(enabled?"Réactiver MHA":"Suspendre MHA","Ce réglage concerne uniquement ce navigateur.",async()=>{
-            try{await runtime.setGlobal(enabled);this.#notice="Interrupteur général mis à jour.";}
-            catch{this.#notice="Impossible de modifier l’interrupteur général.";}
+          this.#confirm(enabled?t("ui.re_enable_mha"):t("ui.suspend_mha"),t("ui.this_setting_affects_only_this_browser"),async()=>{
+            try{await runtime.setGlobal(enabled);this.#notice=t("ui.global_switch_updated");}
+            catch{this.#notice=t("ui.unable_to_change_the_global_switch");}
             this.requestUpdate();
           });
         },!runtime.loaded)}
-        ${nativeButton(this.#ui,"Réinitialiser cet appareil",()=>this.#confirm("Réinitialiser cet appareil","Toutes les personnalisations locales seront effacées. Les autres appareils ne seront pas modifiés.",()=>void this.#resetDevice()),!runtime.loaded||this.#busy)}
+        ${nativeButton(this.#ui,t("ui.reset_this_device"),()=>this.#confirm(t("ui.reset_this_device"),t("ui.all_local_customizations_will_be_cleared_other_devices_will_not_be_changed"),()=>void this.#resetDevice()),!runtime.loaded||this.#busy)}
       </div>
-      <p class="description">Pour désactiver MHA dans un onglet depuis n’importe quelle page, ajoutez <code>?mha_safe=1</code> à son adresse.</p>
+      <p class="description">${t("ui.to_disable_mha_in_a_tab_from_any_page_add")} <code>?mha_safe=1</code> ${t("ui.to_its_url")}</p>
       <p role="status">${this.#notice}</p>
     `;
   }
@@ -866,13 +872,13 @@ class ThemeParkEditor extends LitElement {
       const suspended=ids.every(module=>states[suspensionKey(module)]===true);
       const partial=ids.length>1&&!suspended&&ids.some(module=>states[suspensionKey(module)]===true);
       const dirty = drafts.get(keyOf(key))?.dirtyFor(entry => ownsPage(id, entry));
-      return dirty ? "Brouillon" : suspended ? "Suspendu" : partial ? "Partiellement actif" : count ? `${count} réglage(s) personnalisé(s)` : undefined;
+      return dirty ? t("ui.draft") : suspended ? t("ui.suspended") : partial ? t("ui.partially_active") : count ? t("ui.customized_count",{count}) : undefined;
     };
-    return html`<div class="native-library" aria-label="Sections de Theme Park">
+    return html`<div class="native-library" aria-label=${t("ui.theme_park_sections")}>
       ${groups.map(group => {
         const rows=group.pages.filter(id=>!configTab(id)||availableModules().includes(id)).map(id=>this.#link(id,configTab(id)?status(id):undefined));
-        const list=this.#ui.available("ha-list-nav") ? html`<ha-list-nav .ariaLabel=${group.label}>${rows}</ha-list-nav>` : html`<nav class="native-list-fallback" aria-label=${group.label}>${rows}</nav>`;
-        return html`<section aria-label=${group.label}><h2 class="category-title">${group.label}</h2>${card(this.#ui,list)}</section>`;
+        const list=this.#ui.available("ha-list-nav") ? html`<ha-list-nav .ariaLabel=${text(group.label)}>${rows}</ha-list-nav>` : html`<nav class="native-list-fallback" aria-label=${text(group.label)}>${rows}</nav>`;
+        return html`<section aria-label=${text(group.label)}><h2 class="category-title">${text(group.label)}</h2>${card(this.#ui,list)}</section>`;
       })}
     </div>`;
   }
@@ -881,16 +887,16 @@ class ThemeParkEditor extends LitElement {
     const tab = this.#tab;
     const draft = this.#draft();
     const title = tab === "home" ? "Theme Park" : tabName(tab);
-    const back = this.#ui.available("ha-icon-button") ? html`<ha-icon-button slot="navigationIcon" .label=${"Retour à Theme Park"} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</ha-icon-button>` :
-      html`<button slot="navigationIcon" aria-label="Retour à Theme Park" @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</button>`;
-    const content=html`<main aria-label="Réglages de Theme Park" class=${tab==="home"?"native-home":""}>
+    const back = this.#ui.available("ha-icon-button") ? html`<ha-icon-button slot="navigationIcon" .label=${t("ui.back_to_theme_park")} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</ha-icon-button>` :
+      html`<button slot="navigationIcon" aria-label=${t("ui.back_to_theme_park")} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</button>`;
+    const content=html`<main aria-label=${t("ui.theme_park_settings")} class=${tab==="home"?"native-home":""}>
         ${configTab(tab) ? html`<p class="page-description">${pageInfo(tab).description}</p>` : nothing}
-        ${autosave.failures.filter(f=>f!==draft||tab==="home"||tab==="diagnostic").map(f=>html`<ha-alert alert-type="warning">Une sauvegarde est en attente pour sur cet appareil.
-          ${nativeButton(this.#ui,"Réessayer",()=>void autosave.retry(f))}
+        ${autosave.failures.filter(f=>f!==draft||tab==="home"||tab==="diagnostic").map(f=>html`<ha-alert alert-type="warning">${t("ui.a_save_is_pending_on_this_device")}
+          ${nativeButton(this.#ui,t("ui.retry"),()=>void autosave.retry(f))}
         </ha-alert>`)}
-        ${runtime.safe ? alert(this.#ui,"Personnalisations suspendues dans cet onglet.","warning") : nothing}
-        ${runtime.loaded && !runtime.snapshot.enabled ? alert(this.#ui,"L’interrupteur général suspend les personnalisations.","warning") : nothing}
-        ${!runtime.loaded && tab !== "diagnostic" ? html`<p role="status">${runtime.failed ? "Les préférences sont indisponibles. Rechargez la page pour réessayer." : "Chargement des préférences locales…"}</p>` :
+        ${runtime.safe ? alert(this.#ui,t("ui.customizations_suspended_in_this_tab"),"warning") : nothing}
+        ${runtime.loaded && !runtime.snapshot.enabled ? alert(this.#ui,t("ui.the_global_switch_suspends_customizations"),"warning") : nothing}
+        ${!runtime.loaded && tab !== "diagnostic" ? html`<p role="status">${runtime.failed ? t("ui.preferences_are_unavailable_reload_the_page_to_try_again") : t("ui.loading_local_preferences")}</p>` :
           configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="module-section wide">${this.#moduleCard(this.#diagnostics())}</section>`}
         ${runtime.loaded && tab === "transfer" ? this.#footer(draft, tabName(tab)) : nothing}
       </main>`;

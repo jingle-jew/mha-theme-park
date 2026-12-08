@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { runtime } from "./runtime";
 import { DialogFocus } from "./adapters/dialog-focus";
 import type { Hass } from "./ha";
@@ -32,7 +33,7 @@ class PanelLoader extends HTMLElement {
       this.style.minWidth = "0";
       this.replaceChildren(this.#panel);
     } catch {
-      this.textContent = "Le panneau Theme Park n’a pas pu se charger. Ajoutez ?mha_safe=1 à l’adresse pour reprendre la main.";
+      this.textContent = t("ui.theme_park_could_not_load_add_mha_safe_1_to_the_url_to_recover");
     }
   }
 }

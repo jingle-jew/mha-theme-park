@@ -1,3 +1,4 @@
+import { t, onLanguageChange } from "../../i18n";
 import {html, LitElement, css, nothing} from "lit";
 import {styleMap} from "lit/directives/style-map.js";
 import {hslToRgb,rgbToHsl,formatHexColor,type Hsl} from "./color-editor";
@@ -12,6 +13,9 @@ export class MhaColorSliders extends LitElement {
   declare opaque:boolean;
   #hsl:Hsl=[0,0,0];
   #last="";
+  #languageOff?:()=>void;
+  connectedCallback(){super.connectedCallback();this.#languageOff=onLanguageChange(()=>this.requestUpdate());}
+  disconnectedCallback(){this.#languageOff?.();super.disconnectedCallback();}
   constructor(){super();this.rgb=[0,0,0];this.alpha=255;this.opaque=false;}
   #sync(){
     const key=this.rgb.join(",");
@@ -47,9 +51,9 @@ export class MhaColorSliders extends LitElement {
     const color=formatHexColor(this.rgb,255);
     const midpoint=formatHexColor(hslToRgb([h,s,.5]),255);
     return html`
-      ${this.#range("advanced-color-hue","Couleur",h,360,"°","linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)",`hsl(${h} 100% 50%)`,v=>this.#hue(v))}
-      ${this.#range("advanced-color-tone","Teinte",l*100,100," %",`linear-gradient(90deg,#000,${midpoint},#fff)`,color,v=>this.#change([h,s,v/100]))}
-      ${this.opaque?nothing:this.#range("advanced-color-alpha","Opacité",this.alpha*100/255,100," %",`linear-gradient(90deg,transparent,${color}),repeating-conic-gradient(#aaa 0% 25%,#eee 0% 50%) 0 0/12px 12px`,formatHexColor(this.rgb,this.alpha),v=>this.#opacity(v))}
+      ${this.#range("advanced-color-hue",t("ui.color"),h,360,"°","linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)",`hsl(${h} 100% 50%)`,v=>this.#hue(v))}
+      ${this.#range("advanced-color-tone",t("ui.tone"),l*100,100," %",`linear-gradient(90deg,#000,${midpoint},#fff)`,color,v=>this.#change([h,s,v/100]))}
+      ${this.opaque?nothing:this.#range("advanced-color-alpha",t("ui.opacity"),this.alpha*100/255,100," %",`linear-gradient(90deg,transparent,${color}),repeating-conic-gradient(#aaa 0% 25%,#eee 0% 50%) 0 0/12px 12px`,formatHexColor(this.rgb,this.alpha),v=>this.#opacity(v))}
     `;
   }
   static styles=css`

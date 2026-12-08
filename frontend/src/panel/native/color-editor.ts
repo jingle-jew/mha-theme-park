@@ -1,3 +1,4 @@
+import { settingLabel } from "../../i18n";
 import type { Definition } from "../../registry";
 import { displayColor } from "../color";
 import type { Rgb } from "./controls";
@@ -47,8 +48,8 @@ export function paletteSwatches(definitions:Readonly<Record<string,Definition>>,
     const parsed=parseHexColor(normalize(raw)??"");
     if(!parsed||parsed.alpha===0)continue;
     const color=formatHexColor(parsed.rgb,255),existing=result.get(color);
-    if(existing){existing.label+=" · "+def.label;existing.roles.push(key);}
-    else result.set(color,{color,rgb:parsed.rgb,label:def.label,roles:[key]});
+    if(existing){existing.label+=" · "+settingLabel(key,def.label);existing.roles.push(key);}
+    else result.set(color,{color,rgb:parsed.rgb,label:settingLabel(key,def.label),roles:[key]});
   }
   return [...result.values()];
 }

@@ -1,3 +1,4 @@
+import { t, normalizeLanguage } from "../i18n";
 import type { Values } from "../registry";
 import type { Hass } from "../ha";
 import { MaintenancePanel } from "./settings-maintenance";
@@ -138,8 +139,7 @@ export class SettingsAlerts {
 
   #label(entry:Card){
     const label=Array.from(entry.link.childNodes).filter(node=>node.nodeType===Node.TEXT_NODE||node instanceof Element&&!node.matches("[data-mha-owned],ha-icon-next")).map(node=>node.textContent??"").join("").trim()||entry.kind;
-    const fr=entry.language.toLowerCase().startsWith("fr");
-    const accessible=(fr?"Afficher ou masquer : ":"Show or hide: ")+label;
+    const accessible=t("ui.show_or_hide",{},normalizeLanguage(entry.language))+" "+label;
     if(entry.button.getAttribute("aria-label")!==accessible)entry.button.setAttribute("aria-label",accessible);
     entry.button.title=accessible;
   }

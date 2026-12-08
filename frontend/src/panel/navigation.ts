@@ -1,3 +1,4 @@
+import { text } from "../i18n";
 import { moduleIds, modules, owns, type ModuleId } from "../modules/registry";
 
 export const panelPath="/mha-theme-park";
@@ -23,8 +24,8 @@ export const pageModules = (page:ModuleId): readonly ModuleId[] =>
   page==="header"||page==="tabs"?["header","tabs"]:[page];
 export const ownsPage = (page:ModuleId,key:string):boolean => pageModules(page).some(id=>owns(id,key));
 export function pageInfo(page:Exclude<PageId,"home">){
-  if(page==="header"||page==="tabs")return {...modules.header,label:"En-tête et onglets",description:"Bandeau, actions et navigation des dashboards"};
-  return Object.hasOwn(modules,page)?modules[page as ModuleId]:tools[page as keyof typeof tools];
+  const info=page==="header"||page==="tabs"?{...modules.header,label:"En-tête et onglets",description:"Bandeau, actions et navigation des dashboards"}:Object.hasOwn(modules,page)?modules[page as ModuleId]:tools[page as keyof typeof tools];
+  return {...info,label:text(info.label),description:text(info.description)};
 }
 export function pageLink(page:PageId,search=""):string {
   // Retain explicit safe-mode query and other HA query flags during navigation.

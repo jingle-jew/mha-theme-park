@@ -1,3 +1,4 @@
+import { t, normalizeLanguage } from "../i18n";
 import { stopSubscription, type Hass, type HassState, type Unsubscribe } from "../ha";
 
 type Kind="repairs"|"updates";
@@ -30,6 +31,7 @@ export class MaintenancePanel {
   #loading=false;
   #lastFetch=0;
   #disposed=false;
+  #repairStatus:"loading"|"empty"|"error"|"ready"="ready";
   constructor(private kind:Kind,private dashboard:Dashboard,private original:NativeList,private fallback:Hass){
     this.element.dataset.mhaMaintenance="";
     this.#status.dataset.mhaMaintenanceStatus="";
@@ -50,7 +52,7 @@ export class MaintenancePanel {
     }
   }
   #hass(){return this.dashboard.hass??this.fallback;}
-  #fr(){return (this.#hass().language??"").toLowerCase().startsWith("fr");}
+  #locale(){return normalizeLanguage(this.#hass().language);}
   #text(node:HTMLElement,value:string){if(node.textContent!==value)node.textContent=value;}
   update(hass:Hass){this.fallback=hass;if(this.#open)this.#refresh();}
   setOpen(open:boolean){
@@ -80,7 +82,7 @@ export class MaintenancePanel {
     if(!this.#open||this.#disposed)return;
     const epoch=this.#epoch,id=++this.#request,hass=this.#hass();
     this.#loading=true;this.#lastFetch=Date.now();
-    this.#text(this.#status,this.#fr()?"Chargement des corrections…":"Loading repairs…");
+    this.#repairStatus="loading";this.#paintRepairStatus();
     try{
       const result=await hass.callWS<{issues:Issue[]}>({type:"repairs/list_issues"});
       if(this.#disposed||!this.#open||epoch!==this.#epoch||id!==this.#request)return;
@@ -90,25 +92,29 @@ export class MaintenancePanel {
       if(this.#disposed||!this.#open||epoch!==this.#epoch||id!==this.#request)return;
       this.#repairs!.hass=this.#hass();
       this.#repairs!.repairsIssues=issues;
-      this.#text(this.#status,issues.length?"":this.#fr()?"Aucune correction":"No repairs");
+      this.#repairStatus=issues.length?"ready":"empty";this.#paintRepairStatus();
     }catch{
       if(epoch===this.#epoch&&id===this.#request&&this.#open){
         this.#repairs!.repairsIssues=this.original.repairsIssues??[];
-        this.#text(this.#status,this.#fr()?"Liste complète indisponible. Ouvrir la page Corrections.":"Full list unavailable. Open the Repairs page.");
+        this.#repairStatus="error";this.#paintRepairStatus();
       }
     }finally{if(epoch===this.#epoch&&id===this.#request)this.#loading=false;}
+  }
+  #paintRepairStatus(){
+    const key=this.#repairStatus==="loading"?"ui.loading_repairs":this.#repairStatus==="empty"?"ui.no_repairs":this.#repairStatus==="error"?"ui.full_list_unavailable_open_the_repairs_page":undefined;
+    this.#text(this.#status,key?t(key,{},this.#locale()):"");
   }
   #refresh(){
     const hass=this.#hass();
     if(this.kind==="repairs"){
-      this.#repairs!.hass=hass;this.#repairs!.narrow=this.original.narrow;return;
+      this.#repairs!.hass=hass;this.#repairs!.narrow=this.original.narrow;this.#paintRepairStatus();return;
     }
     const states=dashboardUpdates(hass),list=this.#updates!;
     list.narrow=this.original.narrow;
     const previous=list.updateEntities;
     if(!previous||previous.length!==states.length||states.some((state,i)=>state!==previous[i]))
       list.updateEntities=states;
-    this.#text(this.#status,states.length?"":this.#fr()?"Aucune mise à jour disponible":"No updates available");
+    this.#text(this.#status,states.length?"":t("ui.no_updates_available",{},this.#locale()));
   }
   dispose(){this.#disposed=true;this.#open=false;this.#stop();this.element.remove();}
 }

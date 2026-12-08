@@ -50,12 +50,14 @@ document.body.append(host);
 const key="mha-theme-park:v2:visibility-lab";
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({revision:1,enabled:true,entries:{}}));
 const initial=new URLSearchParams(location.search).get("page")||"screensaver";
+if(new URLSearchParams(location.search).has("lang"))host.hass.language=new URLSearchParams(location.search).get("lang");
 history.replaceState(null,"","/mha-theme-park/"+initial);
 await import("../../frontend/src/panel/panel.ts");
 const editor=document.createElement("mha-theme-park-editor");
 editor.hass=host.hass;
 document.body.append(editor);
 window.visibilityLab={
+  language(language){host.hass={...host.hass,language};editor.hass=host.hass;},
   navigate(id){history.pushState(null,"","/mha-theme-park/"+id);window.dispatchEvent(new Event("location-changed"));},
   read(){return JSON.parse(localStorage.getItem(key));},
   seed(entries){const old=localStorage.getItem(key);const previous=JSON.parse(old);const next=JSON.stringify({...previous,revision:previous.revision+1,entries});localStorage.setItem(key,next);window.dispatchEvent(new StorageEvent("storage",{key,oldValue:old,newValue:next}));}

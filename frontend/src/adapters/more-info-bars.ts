@@ -1,3 +1,4 @@
+import { text, t, normalizeLanguage, getLanguage } from "../i18n";
 import type { Values } from "../registry";
 import { barPlan, type BarContext } from "./bar-aggregation";
 
@@ -29,7 +30,7 @@ export function moreInfoBand(series: Series[], values: Values, context: BarConte
     if(points.length&&points[points.length-1]![0]===p[0])points.pop();
     points.push([p[0],v]);
   }
-  const clean:Series={...series[mean]!,data:points,name:methods[method]??methods["mean-values"]};
+  const clean:Series={...series[mean]!,data:points,name:text(methods[method]??methods["mean-values"]!)};
   const plan=barPlan([clean],values,context);
   if(!plan)return;
   return {series:clean,plan,originalIndex:mean};
@@ -48,9 +49,8 @@ export function isMoreInfoStatistics(element: HTMLElement): boolean {
 export function aggregationLabel(minutes: number, language: string): string {
   const unit = minutes % 1440 === 0 ? "day" : minutes % 60 === 0 ? "hour" : "minute";
   const amount = minutes / (unit === "day" ? 1440 : unit === "hour" ? 60 : 1);
-  const duration = new Intl.NumberFormat(language, {style:"unit",unit,unitDisplay:"long"}).format(amount);
-  return language.startsWith("fr") ? "Agrégé sur " + duration :
-    language.startsWith("en") ? "Aggregated over " + duration : "MHA · " + duration;
+  const duration = new Intl.NumberFormat(normalizeLanguage(language), {style:"unit",unit,unitDisplay:"long"}).format(amount);
+  return t("ui.aggregated_over",{},normalizeLanguage(language))+" "+duration;
 }
 
 /** Keep HA's own Lit text node intact; only hide its label while MHA
@@ -89,7 +89,7 @@ export class MoreInfoAggregationLabel {
     this.#label.className="header-secondary";
     this.#label.dataset.mhaAggregation="";
     this.#label.dataset.mhaOwned="";
-    const value=aggregationLabel(this.#minutes,this.#history?.hass?.locale?.language??"en");
+    const value=aggregationLabel(this.#minutes,this.#history?.hass?.locale?.language??getLanguage());
     if(this.#label.textContent!==value)this.#label.textContent=value;
     if(native.nextElementSibling!==this.#label)native.after(this.#label);
     if(this.#style.parentNode!==root)root.append(this.#style);

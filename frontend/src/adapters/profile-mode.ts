@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { acrossShadow } from "./shadow";
 
 type Radio = HTMLElement & {value:string; checked?:boolean; disabled?:boolean};
@@ -45,7 +46,7 @@ export class ProfileModeButtons {
       row.slot=group.slot;
       row.setAttribute("role","group");
       const label=group.parentElement?.querySelector('[slot="headline"]')?.textContent?.trim();
-      row.setAttribute("aria-label",label || "Mode du thème");
+      row.setAttribute("aria-label",label || t("ui.theme_mode"));
       for(const value of modes){
         const button=document.createElement("ha-button") as ModeButton;
         button.dataset.mode=value;
@@ -66,6 +67,9 @@ export class ProfileModeButtons {
       group.setAttribute(marker,"");
       observer.observe(group,{attributes:true,subtree:true,childList:true,characterData:true,attributeFilter:["value","checked","aria-checked","disabled"]});
     }
+    const label=group.parentElement?.querySelector('[slot="headline"]')?.textContent?.trim();
+    const accessible=label||t("ui.theme_mode");
+    if(state.row.getAttribute("aria-label")!==accessible)state.row.setAttribute("aria-label",accessible);
     const selected=group.value || options.find(option=>option?.checked)?.value || "auto";
     for(const [index,button] of [...state.row.querySelectorAll<ModeButton>("ha-button")].entries()){
       const option=options[index]!;

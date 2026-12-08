@@ -1,3 +1,4 @@
+import { t, text, settingLabel } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Hass } from "../ha";
 import type { NativeCompatibility } from "./native/compatibility";
@@ -91,7 +92,7 @@ function editor(control: Control): TemplateResult {
     if (parsed !== undefined && !validValue(def,parsed)) control.invalid(raw);
     else control.set(parsed);
   };
-  const field={id,label:def.label,value,changed,description:control.description};
+  const field={id,label:settingLabel(id,def.label),value,changed,description:control.description};
   if ((def.type === "length" || def.type === "number") && def.min !== undefined && def.max !== undefined) {
     const range = visualRange(id, def, entry?.value ?? control.inherited);
     return html`<div class="range-line">${slider(ui,{...field,value:range.value,min:range.min,max:range.max,step:range.step,changed:next=>control.set(range.store(next))})}
@@ -100,35 +101,35 @@ function editor(control: Control): TemplateResult {
   if(def.type==="image") return html`<mha-image-upload id=${id} .hass=${hass} .value=${String(entry?.value??"")} .inherited=${control.inherited} .scope=${control.imageScope??id} .changed=${control.setImage}></mha-image-upload>`;
   if (def.type === "color") {
     const color = displayColor(value || control.inherited);
-    return html`<button type="button" id=${id} class="visual-color-swatch" aria-label=${def.label}
-      title=${def.label} @click=${control.openColor}>
+    return html`<button type="button" id=${id} class="visual-color-swatch" aria-label=${settingLabel(id,def.label)}
+      title=${settingLabel(id,def.label)} @click=${control.openColor}>
       <span style=${styleMap({backgroundColor:color??"transparent"})}></span>
       ${!color?html`<ha-icon .icon=${"mdi:palette-outline"}></ha-icon>`:nothing}
     </button>`;
   }
   if(def.type==="boolean"){
     if(!entry&&control.inherited!=="Oui"&&control.inherited!=="Non")
-      return select(ui,{...field,value:"__mha_inherited__",choices:[{value:"__mha_inherited__",label:control.inherited===mixedValue?mixedValue:"Non déterminé"},{value:"true",label:"Activé"},{value:"false",label:"Désactivé"}],changed:next=>control.set(next==="__mha_inherited__"?undefined:next==="true")});
+      return select(ui,{...field,value:"__mha_inherited__",choices:[{value:"__mha_inherited__",label:control.inherited===mixedValue?text(mixedValue):t("ui.undetermined")},{value:"true",label:t("ui.enabled")},{value:"false",label:t("ui.disabled")}],changed:next=>control.set(next==="__mha_inherited__"?undefined:next==="true")});
     return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Oui",changed:next=>control.set(next)});
   }
   if(def.type==="enum") {
     const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="charts.barInterval"||id==="screensaver.backgroundMode"||id==="screensaver.gradientSource"||id==="screensaver.clockColorSource";
-    const defaultLabel=entry?"Par défaut":explicitParent&&control.inherited?"Hérité : "+control.inherited:control.inherited||"Non déterminé";
+    const defaultLabel=entry?t("ui.default"):explicitParent&&control.inherited?(t("ui.inherited")+" ")+text(control.inherited):text(control.inherited)||t("ui.undetermined");
     const choices=[{value:"__mha_inherited__",label:defaultLabel},...(def.choices??[])
-      .map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?"Soleil (sun.sun)":choiceNames[choice]??choice}))
+      .map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?t("ui.sun_sun_sun"):text(choiceNames[choice]??choice)}))
       .filter(choice=>!!entry||choice.label!==defaultLabel)];
     return select(ui,{...field,value:entry?value:"__mha_inherited__",choices,changed:next=>control.set(next==="__mha_inherited__"?undefined:next)});
   }
   if(def.type==="dashboards") {
     const selected=Array.isArray(entry?.value)?entry.value:[];
     return html`<div id=${id} role="group" aria-labelledby=${id+"-label"} class="dashboard-checks">
-      ${!entry?button(ui,"Choisir des dashboards",()=>control.set([])):control.dashboards.map(([key,label])=>toggle(ui,{id:id+"-"+key,label,value:selected.includes(key),changed:on=>control.set(on?[...selected,key]:selected.filter(item=>item!==key))},true))}
+      ${!entry?button(ui,t("ui.choose_dashboards"),()=>control.set([])):control.dashboards.map(([key,label])=>toggle(ui,{id:id+"-"+key,label,value:selected.includes(key),changed:on=>control.set(on?[...selected,key]:selected.filter(item=>item!==key))},true))}
     </div>`;
   }
-  if(def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>Une ligne par identifiant, au format « identifiant = valeur ».</small>`;
+  if(def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>${t("ui.one_line_per_identifier_in_the_format_identifier_value")}</small>`;
   if(def.type==="time") return time(ui,hass,field);
   if(def.type==="sensor"||def.type==="weather") return entity(ui,hass,field,def.type==="weather"?"weather":"binary_sensor",def.type==="weather");
-  return input(ui,{...field,type:"text",commitOnChange:true,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||"Natif"});
+  return input(ui,{...field,type:"text",commitOnChange:true,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||t("ui.native")});
 }
 
 export function controlRow(control: Control): TemplateResult {
@@ -141,13 +142,13 @@ export function controlRow(control: Control): TemplateResult {
   // Long value editors need their own line. Keep compact settings beside
   // their heading on every viewport, independent of the HA narrow flag.
   const stacked = ["text","image","icons","colors","dashboards","sensor","weather"].includes(def.type) ||
-    (def.type === "enum" && (def.choices ?? []).some(choice => (choiceNames[choice] ?? choice).length > 20));
-  const label=def.type==="weather"?nothing:html`<span id=${id+"-label"} slot="heading">${def.type==="image"?"Image de fond":def.label}</span>`;
-  const desc=description||unknown||mixed?html`<small id=${id+"-description"} slot="description">${description}${description&&(unknown||mixed)?" · ":""}${mixed?"Variable selon le composant":unknown?control.inherited?"Valeur native non représentable : "+control.inherited:"Valeur native non déterminée":""}</small>`:nothing;
+    (def.type === "enum" && (def.choices ?? []).some(choice => text(choiceNames[choice] ?? choice).length > 20));
+  const label=def.type==="weather"?nothing:html`<span id=${id+"-label"} slot="heading">${def.type==="image"?t("ui.background_image"):settingLabel(id,def.label)}</span>`;
+  const desc=description||unknown||mixed?html`<small id=${id+"-description"} slot="description">${description}${description&&(unknown||mixed)?" · ":""}${mixed?t("ui.varies_by_component"):unknown?control.inherited?(t("ui.native_value_cannot_be_represented")+" ")+text(control.inherited):t("ui.native_value_undetermined"):""}</small>`:nothing;
   const content=html`<div class="native-setting-content">
     <div class="setting-input">
       ${editor(control)}
-      ${control.raw!==undefined?html`<small class="error" role="status">Valeur invalide.</small>`:nothing}
+      ${control.raw!==undefined?html`<small class="error" role="status">${t("ui.invalid_value")}</small>`:nothing}
     </div>
   </div>`;
   if(def.type==="weather")return html`<div class="native-setting" data-setting=${id} data-inheritance=${state} data-control-type=${def.type} data-layout="stacked">${content}</div>`;

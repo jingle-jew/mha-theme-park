@@ -1,3 +1,4 @@
+import { setLanguage } from "../src/i18n";
 import { describe,it,expect } from "vitest";
 import { groups,pageFromPath,pagePath,pageLink,plainNavigation,tools,pageModules,ownsPage,pageInfo } from "../src/panel/navigation";
 import { moduleIds } from "../src/modules/registry";
@@ -11,7 +12,8 @@ describe("native navigation",()=>{
   it("handles deep links, aliases and unknown routes",()=>{
     expect(pageFromPath("/mha-theme-park/tabs")).toBe("header");
     expect(pagePath("tabs")).toBe(pagePath("header"));
-    expect(pageInfo("header").label).toBe("En-tête et onglets");
+    setLanguage("en");expect(pageInfo("header").label).toBe("Header and tabs");
+    setLanguage("fr-CA");expect(pageInfo("header").label).toBe("En-tête et onglets");setLanguage("en");
     expect(pageModules("header")).toEqual(["header","tabs"]);
     expect(ownsPage("header","title.visible")).toBe(true);
     expect(ownsPage("header","header.divider")).toBe(true);

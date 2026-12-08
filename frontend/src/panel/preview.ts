@@ -1,3 +1,4 @@
+import { t, getLanguage } from "../i18n";
 import { frameRadius as automaticFrameRadius } from "../adapters/frame";
 import { sidebarFloatingGap, sidebarRadius } from "../adapters/sidebar";
 import { surfaceShadow } from "../adapters/shadows";
@@ -54,7 +55,7 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
   };
   const tabs = values["tabs.style"];
   const content = values["tabs.content"];
-  return html`<figure class="sample-stage" style=${styleMap(full)} aria-label="Aperçu d’exemple du tableau de bord">
+  return html`<figure class="sample-stage" style=${styleMap(full)} aria-label=${t("ui.sample_dashboard_preview")}>
     <div class="sample" ?data-floating-sidebar=${values["sidebar.floating"]===true}>
       <div class="sample-rail" aria-hidden="true">
         <span class="sample-current">${glyph("mdi:home-outline")}</span>
@@ -63,17 +64,17 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
       </div>
       <div class="sample-page">
         <div class="sample-header">
-          <strong style=${styleMap({visibility:values["title.visible"]===false?"hidden":"visible"})}>Maison</strong>
-          ${tabs === "hidden" ? html`<span>Vues ${glyph("mdi:chevron-down")}</span>` : html`<span class="sample-tab ${tabs === "pills" || tabs === "underline" ? tabs : ""}">
+          <strong style=${styleMap({visibility:values["title.visible"]===false?"hidden":"visible"})}>${t("ui.home_maison")}</strong>
+          ${tabs === "hidden" ? html`<span>${t("ui.views")} ${glyph("mdi:chevron-down")}</span>` : html`<span class="sample-tab ${tabs === "pills" || tabs === "underline" ? tabs : ""}">
             ${content === "icon" || content === "both" ? glyph("mdi:home-outline") : nothing}
-            ${content !== "icon" ? "Accueil" : nothing}</span>`}
+            ${content !== "icon" ? t("ui.home") : nothing}</span>`}
           <span class="sample-menu">${glyph(values["header.actions"] === true ? "mdi:dots-horizontal" : "mdi:dots-vertical")}</span>
         </div>
         <div class="sample-body">
-          <div class="sample-room"><strong>Séjour</strong><span>Vue d’ensemble</span></div>
+          <div class="sample-room"><strong>${t("ui.living_room")}</strong><span>${t("ui.overview_vue_densemble")}</span></div>
           <div class="sample-card">
             <div class="sample-metric"><span class="sample-current">${glyph("mdi:thermometer")}</span>
-              <div><span>Température</span><strong>21,5 <small>°C</small></strong></div>
+              <div><span>${t("ui.temperature")}</span><strong>${new Intl.NumberFormat(getLanguage()).format(21.5)} <small>°C</small></strong></div>
             </div>
             <div class="sample-chart" aria-hidden="true">
               ${[23, 30, 25, 42, 37, 61, 51, 73, 66, 88, 76, 65, 91, 82, 100].map((height) =>
@@ -82,7 +83,7 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
           </div>
           <div class="sample-controls">
             <span class="sample-button" data-button=${String(values["buttons.button"] ?? "native")}>
-              ${glyph("mdi:lightbulb-on-outline")} Lumières</span>
+              ${glyph("mdi:lightbulb-on-outline")} ${t("ui.lights")}</span>
             <span class="sample-badge">${glyph("mdi:water-percent")} 46 %</span>
           </div>
         </div>
