@@ -54,7 +54,7 @@ export class NativeGauges{
  ".mha-gauge{display:block;width:100%;height:20px;overflow:visible}";
  if(m.bounds&&f!==undefined){graphic.replaceChildren();graphic.setAttribute("viewBox","0 0 200 20");text(graphic,10,10,String(host.min),10,"start");text(graphic,190,10,String(host.max),10,"end");if(graphic.parentNode!==root)root.append(graphic);}else graphic.remove();
  }else{
- const css="svg.gauge,svg.text{display:none!important}.mha-gauge{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}"+waveCss;
+ const css="svg.gauge,svg.text{display:none!important}.mha-gauge{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}"+(kind==="graduated"?":host{min-height:0;display:flex;align-items:center;justify-content:center}.mha-gauge{max-height:100%}":"")+waveCss;
  if(style.textContent!==css)style.textContent=css;
  renderGauge(graphic,m,immersion);graphic.setAttribute("role","img");graphic.setAttribute("aria-label",[formatted,host.min+" – "+host.max].join(", "));
  if(graphic.parentNode!==root)root.append(graphic);

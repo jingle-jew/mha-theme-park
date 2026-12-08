@@ -52,3 +52,36 @@ test("native gauge context, family renderers, card immersion, motion and restore
  await expect(page.locator(".mha-gauge")).toHaveCount(0);
  await expect(page.locator("#temperature svg.gauge")).toBeVisible();
 });
+
+
+test("graduated gauge uses native-scale width and a readable central value without clipping",async({page})=>{
+ await page.goto(url);
+ await page.waitForFunction(()=>!!(window as any).gaugeLab);
+ const apply=(values:Record<string,unknown>)=>page.evaluate(v=>(window as any).gaugeLab.apply(v),values);
+ const graphic=page.locator("#generic .mha-gauge");
+ await apply({"gauges.style.generic":"graduated","gauges.minMax":true});
+ await expect(graphic).toHaveAttribute("viewBox","0 0 200 175");
+ await expect(graphic.locator("line")).toHaveCount(33);
+ const geometry=await graphic.evaluate((svg:SVGSVGElement)=>{
+   const lines=[...svg.querySelectorAll("line")];
+   const box=svg.viewBox.baseVal;
+   const width=Math.max(...lines.map(l=>l.x2.baseVal.value))-Math.min(...lines.map(l=>l.x2.baseVal.value));
+   const fits=[...svg.querySelectorAll<SVGGraphicsElement>("line,text")].every(el=>{
+     const b=el.getBBox(),pad=el.localName==="line"?Number(el.getAttribute("stroke-width"))/2:0;
+     return b.x-pad>=box.x&&b.y-pad>=box.y&&b.x+b.width+pad<=box.width&&b.y+b.height+pad<=box.height;
+   });
+   return {ratio:width/box.width,fits,font:Number(svg.querySelector("text")?.getAttribute("font-size"))};
+ });
+ expect(geometry.ratio).toBeGreaterThan(.86);
+ expect(geometry.fits).toBe(true);
+ expect(geometry.font).toBeGreaterThanOrEqual(38);
+ const card=page.locator("#generic ha-card");
+ const title=card.locator(".title");
+ const titleBox=await title.boundingBox(),gaugeBox=await graphic.boundingBox();
+ expect(titleBox!.y).toBeGreaterThanOrEqual(gaugeBox!.y+gaugeBox!.height-1);
+ const cardBox=await card.boundingBox();
+ expect(gaugeBox!.y).toBeGreaterThanOrEqual(cardBox!.y);
+ expect(titleBox!.y+titleBox!.height).toBeLessThanOrEqual(cardBox!.y+cardBox!.height);
+ await apply({"gauges.style.generic":"ring"});
+ await expect(graphic).toHaveAttribute("viewBox","0 0 200 125");
+});
