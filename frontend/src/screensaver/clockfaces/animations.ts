@@ -25,6 +25,15 @@ export function clockMotionEnabled(values:Values,reduced:boolean):boolean {
   return values["screensaver.clock"]===true&&values["screensaver.clockAnimated"]!==false&&!reduced;
 }
 
+/** Overscan in both axes accounts for translation relative to the enlarged
+ * layer and the opposite-axis displacement of an 8-degree rotation.
+ * Horizon translates only; the other two use up to 9%/6% and 8 degrees.
+ * Round up to avoid exposing a subpixel seam at the viewport edge. */
+export function surfaceOverscan(face:string,width:number,height:number):[number,number]{
+  if(face==="horizon")return [Math.ceil(width*.10)+2,Math.ceil(height*.10)+2];
+  return [Math.ceil(width*.15+height*.12)+2,Math.ceil(height*.15+width*.12)+2];
+}
+
 /** Prefer forward motion on entry and a short continuous movement on later ticks. */
 export function handTravel(previous:number|undefined,target:number):[number,number] {
   if(previous===undefined)return [0,target];
@@ -45,6 +54,7 @@ export class ClockMotion {
   #paint="";
   #layers:HTMLElement[]=[];
   #backgroundAnimations:Animation[]=[];
+  #surfaceResize?:ResizeObserver;
   #serial=0;
   #enabled=false;
   constructor(private values:Values){
@@ -94,6 +104,15 @@ export class ClockMotion {
       const a=this.#play(layer,frames,{duration:(face==="horizon"?18000:12000)+i*3100,iterations:Infinity,direction:"alternate",easing:"ease-in-out"});
       if(a)this.#backgroundAnimations.push(a);
     });
+    const cover=()=>{
+      const [x,y]=surfaceOverscan(face,el.clientWidth,el.clientHeight);
+      for(const layer of this.#layers)layer.style.inset=`-${y}px -${x}px`;
+    };
+    cover();
+    if(typeof ResizeObserver!=="undefined"){
+      this.#surfaceResize=new ResizeObserver(cover);
+      this.#surfaceResize.observe(el);
+    }
   }
   /** Called after Lit updates. The actual displayed glyphs are the state;
    * identical weather-only renders cannot restart animations. */
@@ -117,12 +136,14 @@ export class ClockMotion {
         const fill=text.getAttribute("fill")??"currentColor",stroke=text.getAttribute("stroke")??fill;
         const outline=fill==="none",width=text.getAttribute("stroke-width")??"1";
         // Animate the font's own outline, not a substituted seven-segment font.
-        // Fade in the original fill while removing the temporary tracing stroke.
+        // Trace and reveal the original fill concurrently, using one continuous
+        // easing curve rather than a late, separate fill phase.
         this.#replace(glyph,[
-          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:400,strokeOpacity:1,fillOpacity:0,offset:0,easing:"linear"},
-          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:0,strokeOpacity:1,fillOpacity:0,offset:.68,easing:ease},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:400,strokeOpacity:1,fillOpacity:0,offset:0},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:260,strokeOpacity:outline?1:.85,fillOpacity:.24,offset:.35},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:100,strokeOpacity:outline?1:.45,fillOpacity:.70,offset:.75},
           {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:0,strokeOpacity:outline?1:0,fillOpacity:1,offset:1},
-        ],{duration:1150,delay:previous===undefined?Number(glyph.dataset.mhaGlyph)*65:0,easing:"linear",fill:"backwards"});
+        ],{duration:1150,delay:previous===undefined?Number(glyph.dataset.mhaGlyph)*65:0,easing:"ease-in-out",fill:"backwards"});
       }
     }
     for(const hand of root.querySelectorAll<SVGGElement>("[data-mha-hand]")){
@@ -176,6 +197,7 @@ export class ClockMotion {
     if(last)void last.finished.then(clean,()=>{});else clean();
   }
   #stop(){
+    this.#surfaceResize?.disconnect();this.#surfaceResize=undefined;
     for(const clean of [...this.#flips.values()])clean();
     for(const a of this.#animations)a.cancel();
     this.#animations.clear();

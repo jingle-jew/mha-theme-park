@@ -165,16 +165,30 @@ test("digital entry traces only digits and subsequent ticks animate only changed
   const pixels=async()=>{
     const box=(await first.boundingBox())!;
     const png=PNG.sync.read(await page.screenshot({clip:{x:Math.floor(box.x),y:Math.floor(box.y),width:Math.ceil(box.width),height:Math.ceil(box.height)}}));
-    let count=0;for(let i=0;i<png.data.length;i+=4)if(png.data[i]!>80)count++;
-    return count;
+    let sum=0;for(let i=0;i<png.data.length;i+=4)sum+=png.data[i]!;
+    return sum;
   };
   await glyphs.evaluateAll(els=>els.forEach(el=>el.getAnimations().forEach(a=>{a.pause();a.currentTime=0;})));
   const initial=await pixels();
+  // During the first third, fill must already progress while the outline
+  // still has a nonzero dash offset.
+  const early=await first.evaluate(el=>{
+    for(const a of el.getAnimations())a.currentTime=350;
+    const s=getComputedStyle(el);
+    return {fill:Number(s.fillOpacity),dash:parseFloat(s.strokeDashoffset)};
+  });
+  expect(early.fill).toBeGreaterThan(0);
+  expect(early.fill).toBeLessThan(.5);
+  expect(early.dash).toBeGreaterThan(0);
+  expect(early.dash).toBeLessThan(400);
+  const earlyPixels=await pixels();
   await first.evaluate(el=>{for(const a of el.getAnimations())a.currentTime=600;});
   const traced=await pixels();
   await glyphs.evaluateAll(els=>els.forEach(el=>el.getAnimations().forEach(a=>a.finish())));
   const filled=await pixels();
   expect(traced).toBeGreaterThan(initial);
+  expect(earlyPixels).toBeGreaterThan(initial);
+  expect(traced).toBeGreaterThan(earlyPixels);
   expect(filled).toBeGreaterThan(traced);
   await page.clock.setFixedTime(new Date(2026,11,8,9,42,0));
   await expect(clock.locator("[data-mha-digits]")).toHaveText("09:42");
@@ -263,4 +277,50 @@ test("artistic surfaces animate separately and stop with the saver or reduced mo
   await page.evaluate(()=>window.clockLab.open("dial"));
   expect(await dialog.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
   await page.keyboard.press("Escape");
+});
+test("animated layers cover the entire background at every sampled phase and after resize",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  const dialog=page.locator("dialog[open]");
+  const surfaces=dialog.locator("[data-mha-animated-surface]");
+  for(const face of ["aurora","horizon","liquid-glass"]){
+    await page.setViewportSize({width:1280,height:720});
+    await page.evaluate(face=>window.clockLab.open(face,{"screensaver.backgroundMode":"original","screensaver.blur":"0px"}),face);
+    await expect(surfaces).toHaveCount(face==="horizon"?4:2);
+    for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:1800,height:360},{width:320,height:1280}]){
+      await page.setViewportSize(viewport);
+      // The resize observer must update overscan without restarting motion.
+      await expect.poll(()=>surfaces.evaluateAll(layers=>layers.every(node=>{
+        const layer=node as HTMLElement,parent=layer.parentElement!;
+        return layer.offsetWidth>parent.clientWidth&&layer.offsetHeight>parent.clientHeight;
+      }))).toBe(true);
+      const coverage=await surfaces.evaluateAll(layers=>layers.flatMap(node=>{
+        const layer=node as HTMLElement,parent=layer.parentElement!;
+        const a=layer.getAnimations()[0]!;
+        a.pause();
+        const duration=Number(a.effect!.getTiming().duration);
+        const result=[];
+        for(const phase of [0,.125,.25,.375,.5,.625,.75,.875,1,1.5,2]){
+          a.currentTime=duration*phase;
+          const s=getComputedStyle(layer);
+          const [ox,oy]=s.transformOrigin.split(" ").map(parseFloat);
+          const inverse=new DOMMatrix(s.transform).inverse();
+          const corners=[[0,0],[parent.clientWidth,0],[0,parent.clientHeight],[parent.clientWidth,parent.clientHeight]];
+          result.push(corners.every(([x,y])=>{
+            const p=inverse.transformPoint(new DOMPoint(x!-layer.offsetLeft-ox!,y!-layer.offsetTop-oy!));
+            return p.x+ox!>=-1&&p.x+ox!<=layer.offsetWidth+1&&p.y+oy!>=-1&&p.y+oy!<=layer.offsetHeight+1;
+          }));
+        }
+        return result;
+      }));
+      expect(coverage.every(Boolean),face+" "+viewport.width+"x"+viewport.height).toBe(true);
+    }
+    if(face==="horizon"){
+      const ink=dialog.locator("[data-mha-horizon-ink]");
+      await expect(ink.locator("[data-mha-digits]")).toHaveAttribute("fill","#fff2df");
+      await expect(ink.locator("[data-mha-clock-weather]")).toHaveAttribute("color","#fff2df");
+      expect(await ink.evaluate(el=>getComputedStyle(el).filter)).toContain("drop-shadow");
+    }
+    await page.keyboard.press("Escape");
+  }
 });

@@ -15,7 +15,7 @@ const colors: Record<Clockface,Palette> = {
   split:["#252a37","#ded8cf","#8996af"],aurora:["#141423","#f1faff","#a6bdf9"],
   dial:["#111216","#f4f4f4","#dc8753"],dot:["#d5dfce","#344f3c","#91ae8b"],
   flip:["#191517","#f1dbbc","#b4a69e"],orbit:["#111820","#a2a7f8","#65ddc6"],
-  eclipse:["#1b171b","#fbe7cc","#d77f65"],horizon:["#e9b27d","#482d35","#754753"],
+  eclipse:["#1b171b","#fbe7cc","#d77f65"],horizon:["#e9b27d","#fff2df","#754753"],
   "liquid-glass":["#263b59","#f5edf6","#dcb2df"],
 };
 const palettes: Record<string,Palette> = {
@@ -160,7 +160,7 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
       case "flip":return svg`${[24,134].map((x,i)=>svg`<g data-mha-flip-panel=${i===0?"hour":"minute"}><rect x=${x} y="29" width="102" height="111" rx="16" fill=${ink} fill-opacity=".10" stroke=${accent} stroke-opacity=".3"/>${txt(x+51,112,73,700,ink,i===0?hour:minute)}<path d=${"M"+x+" 85h102"} stroke=${base} stroke-width="2"/><path d=${"M"+(x+4)+" 79v12m94-12v12"} stroke=${accent} stroke-width="2" stroke-linecap="round"/></g>`)}${periodAt(151)}${meta(165)}`;
       case "orbit":return svg`${ring(67,(now.getHours()%12+now.getMinutes()/60)/12,ink,8)}${ring(54,now.getMinutes()/60,accent,5)}${txt(130,86,35,650,ink,time)}${periodAt(99)}${weatherAt(130,117,accent)}${dateAt(130,173,ink)}`;
       case "eclipse":return svg`<circle cx="130" cy="91" r="77" fill="none" stroke=${"url(#"+id+"-eclipse)"} stroke-width="5"/>${digital(57,300,104)}${periodAt(118)}${dateAt(130,137)}${weatherAt(130,153)}`;
-      case "horizon":return svg`${txt(119,87,69,650,ink,time)}${period?txt(222,88,10,600,ink,period):nothing}${dateAt(103,108,ink)}${weatherAt(108,128,ink)}`;
+      case "horizon":return svg`<g data-mha-horizon-ink style=${art&&clockColorSource(values)==="original"?"filter:drop-shadow(0 0 1.2px #35222c) drop-shadow(0 1px 1.5px #35222c)":nothing}>${txt(119,87,69,650,ink,time)}${period?txt(222,88,10,600,ink,period):nothing}${dateAt(103,108,ink)}${weatherAt(108,128,ink)}</g>`;
       case "liquid-glass":return svg`<rect x="17" y="20" width="226" height="151" rx="28" fill=${"url(#"+id+"-panel)"} stroke=${ink} stroke-opacity=".30"/>${dateAt(130,47,ink)}${digital(76,650,114,"url(#"+id+"-fade)")}${periodAt(128)}${weather?svg`<rect x="83" y="135" width="94" height="25" rx="13" fill=${ink} fill-opacity=".12" stroke=${ink} stroke-opacity=".18"/>${weatherAt(130,152,ink)}`:svg`<rect x="112" y="150" width="36" height="2" rx="1" fill=${ink} opacity=".4"/>`}`;
     }
   };

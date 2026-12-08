@@ -4,13 +4,33 @@ import {definitions,validValue,sanitizeEntries} from "../src/registry";
 import {artistic,clockBackground,clockfaces,clockPalette,clockTime,clockWeather,faceOf,renderClockface,saverBackground} from "../src/screensaver/clockfaces";
 import {backgroundMode,clockColorSource,gradientSource} from "../src/screensaver/clockfaces/model";
 import {saverTheme} from "../src/screensaver/theme";
-import {backgroundLayers,clockMotionEnabled,handTravel} from "../src/screensaver/clockfaces/animations";
+import {backgroundLayers,clockMotionEnabled,handTravel,surfaceOverscan} from "../src/screensaver/clockfaces/animations";
 import {resolveDevice,type PreferenceDocument} from "../src/preferences";
 
 const now=new Date(2026,11,8,9,41);
 const weatherValues={"screensaver.clockWeather":true,"screensaver.clockWeatherEntity":"weather.home"};
 const hass=(state:string,temperature:unknown,unit:unknown):Pick<Hass,"language"|"states">=>({language:"fr-CA",states:{"weather.home":{entity_id:"weather.home",state,attributes:{temperature,temperature_unit:unit}}}});
 describe("screensaver clockfaces",()=>{
+  it("overscans every moving layer even on extreme screen aspect ratios",()=>{
+    for(const face of ["horizon","aurora","liquid-glass"]){
+      for(const [w,h] of [[1920,1080],[390,844],[2560,400],[320,1920],[100,100]] as const){
+        const [x,y]=surfaceOverscan(face,w,h);
+        const a=w/2+x,b=h/2+y;
+        const maxX=face==="horizon"?.06:.09,maxY=face==="horizon"?.03:.06;
+        const angle=face==="horizon"?0:8*Math.PI/180;
+        // Conservative bound: inverse rotation of any corner, including
+        // translation measured against the oversized layer itself.
+        expect(a).toBeGreaterThanOrEqual(w/2+2*a*maxX+Math.sin(angle)*(h/2+2*b*maxY));
+        expect(b).toBeGreaterThanOrEqual(h/2+2*b*maxY+Math.sin(angle)*(w/2+2*a*maxX));
+      }
+    }
+  });
+  it("uses a readable warm foreground for original Horizon without changing custom ink",()=>{
+    const values={"screensaver.clockStyle":"horizon","screensaver.backgroundMode":"original"};
+    expect(clockPalette(values)[1]).toBe("#fff2df");
+    expect(clockPalette({...values,"screensaver.clockColorSource":"custom","screensaver.clockColor":"#123456"})[1]).toBe("#123456");
+    expect(clockBackground(values)).toContain("#754753");
+  });
   it("separates artistic layers without splitting nested colors",()=>{
     for(const face of ["aurora","horizon","liquid-glass"]){
       const paint=clockBackground({"screensaver.clockStyle":face});

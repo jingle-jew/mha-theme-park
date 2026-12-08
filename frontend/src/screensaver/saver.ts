@@ -49,7 +49,6 @@ export class ScreenSaver {
     button.append(background);
     const motion=new ClockMotion(themed);
     this.#motion=motion;
-    motion.mountBackground(background,paint);
     const veil = document.createElement("span");
     veil.setAttribute("aria-hidden", "true");
     veil.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / ${dim}%);pointer-events:none`;
@@ -100,6 +99,7 @@ export class ScreenSaver {
     this.#dialog = dialog;
     try {
       dialog.showModal();
+      motion.mountBackground(background,paint);
       dialog.dispatchEvent(new Event("mha-saver-open"));
       button.focus({ preventScroll: true });
       return true;
