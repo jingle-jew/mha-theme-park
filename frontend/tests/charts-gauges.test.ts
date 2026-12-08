@@ -40,6 +40,27 @@ describe("native visual adapters", () => {
     expect(styleChartSeries([...series,{...series[0]!,id:"sensor.other",color:"blue"}],accent,false)[1]?.color).toBe("blue");
     expect(styleChartSeries(series,{},false)[0]).toEqual(series[0]);
   });
+  it("forces visible point symbols on native history and statistics without affecting tooltips or band geometry",()=>{
+    const history={type:"line",id:"sensor.history",symbol:"circle",symbolSize:1,showSymbol:false,tooltip:{show:true},data};
+    const stats={...history,id:"sensor.temp-mean",symbol:"none"};
+    const band=[{...stats,id:"sensor.temp-min",stack:"band-sensor.temp",color:"#33445500"},stats,{...stats,id:"sensor.temp-max",stack:"band-sensor.temp",color:"#33445500"}];
+    for(const source of [history,stats]){
+      expect(styleChartSeries([source],{"charts.points":true},false)[0]).toMatchObject({showSymbol:true,symbol:"circle",symbolSize:5,showAllSymbol:true,tooltip:source.tooltip,data});
+      expect(styleChartSeries([source],{"charts.points":false},false)[0]).toMatchObject({showSymbol:false,symbol:"none",tooltip:source.tooltip});
+      expect(styleChartSeries([source],{},false)).toEqual([source]);
+    }
+    const enabled=styleChartSeries(band,{"charts.points":true},false);
+    expect(enabled.map(s=>s.symbol)).toEqual(["none","circle","none"]);
+    expect(enabled[0]?.stack).toBe("band-sensor.temp");
+    expect(enabled[2]?.data).toBe(band[2]!.data);
+    expect(nativeChartObservation(options,band,[])["charts.points"]).toBe("Non");
+    expect(chartObservation({series:[{...stats,showSymbol:true}]})["charts.points"]).toBe("Non");
+    expect(chartObservation({series:[{...stats,symbol:"circle",symbolSize:0,showSymbol:true}]})["charts.points"]).toBe("Non");
+    expect(chartObservation({series:enabled})["charts.points"]).toBe("Oui");
+    const bar={type:"bar",data};
+    expect(styleChartSeries([bar],{"charts.points":true},false)).toEqual([bar]);
+    expect(styleChartOptions(options,{"charts.points":true},false)).toEqual(options);
+  });
   it("formats the actual aggregation interval with localized units", () => {
     expect(aggregationLabel(15,"fr")).toBe("Agrégé sur 15 minutes");
     expect(aggregationLabel(60,"fr")).toMatch(/^Agrégé sur 1\sheure$/);

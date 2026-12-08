@@ -5,7 +5,7 @@ import {ThemeTokens} from "../../frontend/src/adapters/tokens.ts";
 import {NativeCharts} from "../../frontend/src/adapters/charts.ts";
 import {observeVisuals,nativeChartObservation} from "../../frontend/src/adapters/visual-inheritance.ts";
 class Chart extends HTMLElement {
- data=[{type:"line",id:"demo",data:[[0,3],[10000,7]],lineStyle:{width:2.5,color:"#456789"},showSymbol:false,smooth:true,areaStyle:{opacity:.2}}];
+ data=[{type:"line",id:"demo",data:[[0,3],[10000,7]],lineStyle:{width:2.5,color:"#456789"},symbol:"circle",symbolSize:1,showSymbol:false,smooth:true,areaStyle:{opacity:.2}}];
  options={xAxis:{type:"time",splitLine:{show:false}},yAxis:{type:"value",splitLine:{show:true}},tooltip:{show:true}};
  _getSeries(){return this.data.map(s=>({...s}));}
  _createOptions(){return {...this.options};}
@@ -23,9 +23,9 @@ const stats=document.createElement("statistics-chart");historyRoot.append(stats)
 const info=document.createElement("ha-chart-base");info.style.cssText="display:block;width:400px;height:200px";stats.attachShadow({mode:"open"}).append(info);
 const raw=Array.from({length:24},(_,i)=>[i*3600000,10+i%4]);
 info.data=[
- {type:"line",id:"sensor.temp-min",stack:"band-sensor.temp",color:"#bb334400",data:raw.map(([t,v])=>[t,v-2])},
- {type:"line",id:"sensor.temp-mean",color:"#bb3344",lineStyle:{width:1.5},areaStyle:{color:"#bb33447f"},data:raw},
- {type:"line",id:"sensor.temp-max",stack:"band-sensor.temp",color:"#bb334400",areaStyle:{color:"#bb33443f"},data:raw.map(([t,v])=>[t,4,v+2])}
+ {type:"line",id:"sensor.temp-min",symbol:"none",stack:"band-sensor.temp",color:"#bb334400",data:raw.map(([t,v])=>[t,v-2])},
+ {type:"line",id:"sensor.temp-mean",symbol:"none",color:"#bb3344",lineStyle:{width:1.5},areaStyle:{color:"#bb33447f"},data:raw},
+ {type:"line",id:"sensor.temp-max",symbol:"none",stack:"band-sensor.temp",color:"#bb334400",areaStyle:{color:"#bb33443f"},data:raw.map(([t,v])=>[t,4,v+2])}
 ];
 info.options={xAxis:{type:"time",min:0,max:86400000},yAxis:{type:"value"},tooltip:{show:true}};
 await info._setupChart();

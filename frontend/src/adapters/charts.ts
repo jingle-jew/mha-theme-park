@@ -116,6 +116,13 @@ function paintSeries(source:Series,output:Series,color:string,band:boolean,fille
     output[state]=next;
   }
 }
+/** HA's hidden min/max band boundaries are auxiliary geometry, not
+ * independent data markers. Match their statistic ID, not arbitrary stacks. */
+export function auxiliaryStatisticBoundary(source:Series,series:Series[]):boolean {
+  if(typeof source.id!=="string"||!/-((min)|(max))$/.test(source.id))return false;
+  const base=source.id.replace(/-(min|max)$/,"");
+  return source.stack==="band-"+base&&series.some(s=>s.type==="line"&&s.id===base+"-mean"&&!s.stack);
+}
 export function styleChartSeries(series: Series[], values: Values, horizontal: boolean, context?: BarContext, singleStatisticBand=false): Series[] {
   const style = get(values, "style");
   const plan = aggregationRequested(values) ? barPlan(series, values, context) : undefined;
@@ -144,7 +151,14 @@ export function styleChartSeries(series: Series[], values: Values, horizontal: b
         s.data = plan.data[index];
         s.sampling = "none";
       }
-      if (has(values, "points")) s.showSymbol = get(values, "points");
+      if (has(values, "points")) {
+        const visible=get(values,"points")===true&&!auxiliaryStatisticBoundary(source,series);
+        // HA statistics explicitly use symbol:none; its line theme and
+        // history series use symbolSize:1. Both defeat showSymbol alone.
+        s.showSymbol=visible;
+        s.symbol=visible?"circle":"none";
+        if(visible){s.symbolSize=5;s.showAllSymbol=true;}
+      }
       if (has(values, "smooth")) {
         s.smooth = get(values, "smooth");
         // ECharts can retain old options during updates. Explicitly disable

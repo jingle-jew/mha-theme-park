@@ -58,3 +58,56 @@ test("more-info stroke and fill update across palettes, including during native 
   expect(band[1].lineStyle.color).toBe("#28785a");
   expect(band[2].areaStyle.color).toBe("#28785a3f");
 });
+
+
+test("point toggle renders native history and aggregated statistics symbols without touching tooltips",async({page})=>{
+  await page.goto(url);
+  const apply=(values:Record<string,unknown>)=>page.evaluate(v=>(window as any).visualLab.apply(v),values);
+  const info=()=>page.evaluate(()=>(window as any).visualLab.info());
+  const current=()=>page.evaluate(()=>(window as any).visualLab.current());
+  const tooltip=(await info()).tooltip;
+  await apply({"charts.points":true,"charts.barInterval":"120","charts.style":"filled"});
+  await expect.poll(async()=>(await info()).series[0].symbol).toBe("circle");
+  expect((await info()).series[0]).toMatchObject({showSymbol:true,symbolSize:5,showAllSymbol:true});
+  expect((await info()).series).toHaveLength(1);
+  expect((await info()).tooltip).toEqual(tooltip);
+  expect((await current()).series[0].symbolSize).toBe(5);
+  await apply({"charts.points":false,"charts.barInterval":"120","charts.style":"filled"});
+  await expect.poll(async()=>(await info()).series[0].symbol).toBe("none");
+  expect((await info()).series[0].showSymbol).toBe(false);
+  expect((await info()).tooltip).toEqual(tooltip);
+  await apply({"charts.points":true,"charts.barInterval":"none"});
+  await expect.poll(async()=>(await info()).series.map((s:any)=>s.symbol)).toEqual(["none","circle","none"]);
+  await apply({});
+  await expect.poll(async()=>(await info()).series.map((s:any)=>s.symbol)).toEqual(["none","none","none"]);
+  expect((await current()).series[0]).toMatchObject({symbolSize:1,showSymbol:false});
+});
+
+test("ECharts renders visible five-pixel point markers and removes them when disabled",async({page})=>{
+  // Optional integration check with the actual ECharts bundle from HA's
+  // frontend checkout; the normal suite requires no ECharts dependency.
+  const bundle=process.env.MHA_ECHARTS_SCRIPT;
+  test.skip(!bundle,"Set MHA_ECHARTS_SCRIPT to HA's ECharts distribution");
+  await page.goto(url);
+  await page.addScriptTag({path:bundle!});
+  const render=async(enabled:boolean)=>page.evaluate(async enabled=>{
+    const lab=(window as any).visualLab;
+    lab.apply({"charts.points":enabled,"charts.barInterval":"120","charts.style":"filled"});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const options=lab.info();
+    const element=document.createElement("div");
+    element.style.cssText="width:400px;height:200px";
+    document.body.append(element);
+    const ec=(window as any).echarts.init(element,{line:{symbol:"circle",symbolSize:1}},{renderer:"svg"});
+    try{
+      ec.setOption({...options,animation:false});
+      const data=ec.getModel().getSeriesByIndex(0).getData();
+      const marker=data.getItemGraphicEl(1);
+      const shape=marker?.getBoundingRect();
+      return {symbol:ec.getOption().series[0].symbol,marker:!!marker,width:shape?.width??0};
+    }finally{ec.dispose();element.remove();}
+  },enabled);
+  expect(await render(true)).toMatchObject({symbol:"circle",marker:true});
+  expect((await render(true)).width).toBeGreaterThanOrEqual(4);
+  expect(await render(false)).toEqual({symbol:"none",marker:false,width:0});
+});

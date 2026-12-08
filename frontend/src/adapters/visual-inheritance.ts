@@ -1,4 +1,4 @@
-import { nativeChartInputs } from "./charts";
+import { nativeChartInputs, auxiliaryStatisticBoundary } from "./charts";
 import type { Values } from "../registry";
 
 type Options = Record<string, unknown>;
@@ -30,7 +30,7 @@ export function chartObservation(options: unknown): Observation {
   add(result,"charts.grid",consensus([...x,...y].map(a=>bool(a.show === false ? false : record(a.splitLine).show))));
   add(result,"charts.tooltip",consensus(records(o.tooltip).map(t=>bool(t.show))));
   add(result,"charts.smooth",consensus(series.map(s=>s.step ? "Non" : bool(typeof s.smooth==="number"?s.smooth>0:s.smooth))));
-  add(result,"charts.points",consensus(series.map(s=>bool(s.showSymbol))));
+  add(result,"charts.points",consensus(series.filter(s=>!auxiliaryStatisticBoundary(s,all)).map(s=>bool(s.symbol==="none"||s.symbolSize===0||s.showSymbol===false?false:s.showSymbol))));
   add(result,"charts.lineWidth",consensus(series.map(s=>number(record(s.lineStyle).width))));
   add(result,"charts.fill",consensus(series.map(s=>s.areaStyle==null?"0":number(typeof record(s.areaStyle).opacity==="number"?Number(record(s.areaStyle).opacity)*100:undefined))));
   const palette=Array.isArray(o.color)?o.color:[o.color];
