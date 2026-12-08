@@ -13,10 +13,11 @@ import { SidebarTitle, DrawerPosition } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
+import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
-const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
+const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
   "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
@@ -39,6 +40,7 @@ export class Effects {
   #sidebarTitle = new SidebarTitle();
   #drawerPosition = new DrawerPosition();
   #profileModes = new ProfileModeButtons();
+  #settingsAlerts = new SettingsAlerts();
   #charts = new NativeCharts(() => this.#defer());
   #gauges = new NativeGauges();
   #saverLibrary?: typeof import("../screensaver/controller");
@@ -105,6 +107,10 @@ export class Effects {
     const flags = styleFlags(env.values);
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
+    try {
+      const alerts=this.#settingsAlerts.apply(env.route.settings?watch.of("ha-config-dashboard"):new Set(),env.values,env.hass?.user?.id??"local",env.hass?.language??"en");
+      this.#presence("Alertes des paramètres",env.values["native.collapsibleAlerts"]===true,alerts>0);
+    } catch {this.#settingsAlerts.clear();this.runtime.report("Alertes des paramètres","erreur");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
     const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
     const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values);
@@ -244,6 +250,7 @@ export class Effects {
     this.#sidebarTitle.apply(new Set(), undefined);
     this.#drawerPosition.apply(new Set(), undefined);
     this.#profileModes.clear();
+    this.#settingsAlerts.clear();
     this.#saver?.dispose();
     this.#saver = undefined;
     for (const feature of this.runtime.diagnostics.keys()) this.runtime.report(feature, "inactif");

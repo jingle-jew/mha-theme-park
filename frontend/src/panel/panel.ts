@@ -56,6 +56,7 @@ const descriptions: Record<string, string> = {
   "native.todo": "Harmonise le panneau des listes de tâches et ses boutons de création.",
   "native.calendar": "Harmonise les filtres colorés, la navigation et les boutons du calendrier.",
   "native.settingsIcons": "Utilise une teinte douce de la couleur d’accent du thème.",
+  "native.collapsibleAlerts": "Replie les corrections et mises à jour dans les paramètres, avec un accès direct à leurs pages.",
   "title.visible": "Affiche le titre natif lorsqu’il existe. Home Assistant le remplace par les onglets sur les dashboards à plusieurs vues.",
   "header.actions": "Rassemble les commandes du dashboard sous un bouton à trois points.",
   "tiles.slider": "OneUI arrondit le curseur de Home Assistant. Material applique le style Material Design 3 aux curseurs à piste simple.",

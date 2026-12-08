@@ -116,6 +116,7 @@
   "native.todo": {"label":"Mise en forme des listes de tâches","group":"Pages natives","type":"boolean","application":"frontend"},
   "native.calendar": {"label":"Mise en forme du Calendrier","group":"Pages natives","type":"boolean","application":"frontend"},
   "native.settingsIcons": {"label":"Cercles des icônes des paramètres","group":"Pages natives","type":"boolean","application":"frontend"},
+  "native.collapsibleAlerts": {"label":"Cartes d’alertes repliables","group":"Pages natives","type":"boolean","application":"frontend"},
   "icons.sidebar": {"label":"Icônes des destinations latérales","group":"Icônes","type":"icons"},
   "icons.settings": {"label":"Icônes des entrées des paramètres","group":"Icônes","type":"icons"},
   "screensaver.delay": {"label":"Délai d’inactivité","group":"Écran de veille","type":"number","min":5,"max":7200,"suffix":"s","device":true,"application":"frontend"},
