@@ -453,17 +453,16 @@ class ThemeParkEditor extends LitElement {
       <section class="module-section">${this.#moduleCard(html`<h2>${t("ui.export")}</h2>
         <span>${t("ui.name")}</span>${nativeInput(this.#ui,{id:"export-name",label:t("ui.name"),value:this.#exportName,changed:value=>{this.#exportName=value.slice(0,120);this.requestUpdate();}})}
         ${choices(availableModules(),this.#exportModules,"export-module")}
-        <div class="actions">${nativeButton(this.#ui,t("ui.select_all"),()=>{this.#exportModules=new Set(availableModules());this.requestUpdate();})}
+        <div class="transfer-inline-actions">${nativeButton(this.#ui,t("ui.select_all"),()=>{this.#exportModules=new Set(availableModules());this.requestUpdate();})}
           ${nativeButton(this.#ui,t("ui.none"),()=>{this.#exportModules.clear();this.requestUpdate();})}</div>
         <p>${Object.keys(selectedEntries).length} ${t("ui.explicit_overrides")}</p>
-        <div class="actions">
-          ${nativeButton(this.#ui,t("ui.export_json_preset"),()=>this.#download(JSON.stringify(preset,null,2),"json","application/json"),!Object.keys(selectedEntries).length,true)}
-          ${nativeButton(this.#ui,t("ui.export_yaml"),()=>this.#download(report.yaml,"yaml","text/yaml"),!report.faithful.length&&!report.approximate.length)}
-        </div>
         ${expansion(this.#ui,t("ui.yaml_compatibility_report"),html`
           <p class="description">${t("ui.only_compatible_explicit_variables_are_exported_the_source_theme_is_not_included_the_result_is_not_guaranteed_to_be_a_standalone_reproduction_check_licenses_before_redistribution")}</p>
           ${([[t("ui.direct_matches"),report.faithful],[t("ui.approximations_and_lost_scopes"),report.approximate],[t("ui.require_mha_not_exported"),report.requiresMha],[t("ui.references_to_check"),report.references]] as const).map(([label,keys])=>html`<h3>${label} (${keys.length})</h3><p class="description">${keys.join(", ")||t("ui.none_aucune")}</p>`)}
         `,this.#yamlExpanded,value=>{this.#yamlExpanded=value;this.requestUpdate();})}
+      `,html`
+          ${nativeButton(this.#ui,t("ui.export_yaml"),()=>this.#download(report.yaml,"yaml","text/yaml"),!report.faithful.length&&!report.approximate.length)}
+          ${nativeButton(this.#ui,t("ui.export_json_preset"),()=>this.#download(JSON.stringify(preset,null,2),"json","application/json"),!Object.keys(selectedEntries).length,true)}
       `)}</section>
       <section class="module-section">${this.#moduleCard(html`<h2>${t("ui.import_an_mha_preset")}</h2>
         <input id="preset-file" type="file" accept=".json,application/json" hidden @change=${async(event:Event)=>{
@@ -473,9 +472,8 @@ class ThemeParkEditor extends LitElement {
           try{const text=await file.text();if(this.isConnected)this.#loadPreset(text);}
           catch{this.#transferError=t("ui.unable_to_read_the_file");this.#importPreset=undefined;this.requestUpdate();}
         }}>
-        ${nativeButton(this.#ui,t("ui.choose_a_json_file"),()=>this.renderRoot.querySelector<HTMLInputElement>("#preset-file")?.click())}
+        <div class="transfer-inline-actions">${nativeButton(this.#ui,t("ui.choose_a_json_file"),()=>this.renderRoot.querySelector<HTMLInputElement>("#preset-file")?.click())}</div>
         ${nativeMultiline(this.#ui,this.hass??runtime.hass,{id:"preset-json",label:t("ui.or_paste_json"),value:this.#importText,changed:value=>{this.#importText=value;this.#importPreset=undefined;this.#transferError="";this.requestUpdate();}})}
-        ${nativeButton(this.#ui,t("ui.validate_preset"),()=>this.#loadPreset(this.#importText))}
         ${this.#importPreset?html`<h3>${this.#importPreset.name}</h3>
           ${this.#importPreset.partialModules?.includes("shapes")?alert(this.#ui,t("ui.legacy_preset_the_card_radius_is_transferred_to_shapes_without_replacing_other_radii"),"info"):nothing}
           ${choices(Object.keys(this.#importPreset.modules) as ModuleId[],this.#importModules,"import-module")}
@@ -484,10 +482,13 @@ class ThemeParkEditor extends LitElement {
           ${affected.length?alert(this.#ui,t("ui.existing_drafts",{modules:affected.map(id=>text(modules[id].label)).join(", ")}),"warning"):nothing}
           <div class="variable-list">${changes.slice(0,150).map(change=>card(this.#ui,html`<div class="special-row"><strong>${change.key}</strong><small>${show(change.before)} → ${show(change.after)}</small></div>`))}</div>
           ${changes.length>150?html`<small>${changes.length-150} ${t("ui.more_changes")}</small>`:nothing}
-          ${nativeButton(this.#ui,t("ui.import_settings"),()=>this.#confirm(t("ui.import_settings"),t("ui.selected_settings_will_be_saved_automatically"),()=>{for(const change of changes)draft.edit(change.key,change.after);this.#transferNotice=t("ui.import_started");this.#importPreset=undefined;this.#scheduleSave(draft);this.requestUpdate();}),!!error||!changes.length||!!affected.length||this.#busy,true)}
+
         `:nothing}
         ${error?alert(this.#ui,error,"error"):nothing}
         ${this.#transferNotice?alert(this.#ui,this.#transferNotice,"success"):nothing}
+      `,html`
+        ${nativeButton(this.#ui,t("ui.validate_preset"),()=>this.#loadPreset(this.#importText))}
+        ${this.#importPreset?html`${nativeButton(this.#ui,t("ui.import_settings"),()=>this.#confirm(t("ui.import_settings"),t("ui.selected_settings_will_be_saved_automatically"),()=>{for(const change of changes)draft.edit(change.key,change.after);this.#transferNotice=t("ui.import_started");this.#importPreset=undefined;this.#scheduleSave(draft);this.requestUpdate();}),!!error||!changes.length||!!affected.length||this.#busy,true)}`:nothing}
       `)}</section></div>`;
   }
 
@@ -979,7 +980,7 @@ class ThemeParkEditor extends LitElement {
   }
 
   #diagnostics() {
-    return html`
+    return this.#moduleCard(html`
       <dl class="diag">
         <dt>Home Assistant</dt><dd>${this.hass?.config?.version ?? t("ui.unknown")}</dd>
         <dt>${t("ui.preferences")}</dt><dd>${runtime.loaded ? t("ui.local_this_device") : t("ui.unavailable")}</dd>
@@ -990,7 +991,10 @@ class ThemeParkEditor extends LitElement {
       </dl>
       <h2>${t("ui.component_compatibility")}</h2>
       <dl class="diag">${Object.entries(this.#ui.snapshot()).map(([name,status])=>html`<dt>${name}</dt><dd>${status==="native"?t("ui.native"):status==="loading"?t("ui.loading"):t("ui.fallback")}</dd>`)}</dl>
-      <div class="actions">
+
+      <p class="description">${t("ui.to_disable_mha_in_a_tab_from_any_page_add")} <code>?mha_safe=1</code> ${t("ui.to_its_url")}</p>
+      <p role="status">${this.#notice}</p>
+    `,html`
         ${nativeButton(this.#ui,runtime.safe?t("ui.re_enable_in_this_tab"):t("ui.suspend_in_this_tab"),()=>runtime.setSafe(!runtime.safe))}
         ${nativeButton(this.#ui,runtime.snapshot.enabled?t("ui.suspend_on_this_device"):t("ui.re_enable_on_this_device"),()=>{
           const enabled=!runtime.snapshot.enabled;
@@ -1001,10 +1005,7 @@ class ThemeParkEditor extends LitElement {
           });
         },!runtime.loaded)}
         ${nativeButton(this.#ui,t("ui.reset_this_device"),()=>this.#confirm(t("ui.reset_this_device"),t("ui.all_local_customizations_will_be_cleared_other_devices_will_not_be_changed"),()=>void this.#resetDevice()),!runtime.loaded||this.#busy)}
-      </div>
-      <p class="description">${t("ui.to_disable_mha_in_a_tab_from_any_page_add")} <code>?mha_safe=1</code> ${t("ui.to_its_url")}</p>
-      <p role="status">${this.#notice}</p>
-    `;
+    `);
   }
 
   #link(tab: Exclude<Tab, "home">, status?: string) {
@@ -1062,7 +1063,7 @@ class ThemeParkEditor extends LitElement {
         ${runtime.safe ? alert(this.#ui,t("ui.customizations_suspended_in_this_tab"),"warning") : nothing}
         ${runtime.loaded && !runtime.snapshot.enabled ? alert(this.#ui,t("ui.the_global_switch_suspends_customizations"),"warning") : nothing}
         ${!runtime.loaded && tab !== "diagnostic" ? html`<p role="status">${runtime.failed ? t("ui.preferences_are_unavailable_reload_the_page_to_try_again") : t("ui.loading_local_preferences")}</p>` :
-          configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="module-section wide">${this.#moduleCard(this.#diagnostics())}</section>`}
+          configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="module-section wide">${this.#diagnostics()}</section>`}
         ${runtime.loaded && tab === "transfer" ? this.#footer(draft, tabName(tab)) : nothing}
       </main>`;
     return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>

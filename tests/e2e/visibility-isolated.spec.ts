@@ -390,3 +390,37 @@ test("gauge family styles and manual exceptions are independently saved and rend
  await control(page,"module-suspension").uncheck();
  await expect(control(page,"gauge-family")).toHaveCount(0);
 });
+
+for(const native of [false,true])test("transfer and diagnostics use right-aligned card actions ("+(native?"native":"fallback")+")",async({page})=>{
+ await page.goto(url+"?page=transfer&lang=en"+(native?"&nativePresets=1":""));
+ const editor=page.locator("mha-theme-park-editor");
+ await expect(editor.getByRole("button",{name:"Validate preset",exact:true})).toBeVisible({timeout:30000});
+ const rows=editor.locator(".native-transfer :is(.transfer-inline-actions,.mha-card-actions)");
+ const checkRows=async()=>{
+  for(const row of await rows.all()){
+   await expect(row).toHaveCSS("justify-content","flex-end");
+   const box=await row.boundingBox();
+   const last=await row.locator(":scope > :is(button,ha-button)").last().boundingBox();
+   const padding=await row.evaluate(e=>parseFloat(getComputedStyle(e).paddingRight));
+   expect(Math.abs(box!.x+box!.width-padding-last!.x-last!.width)).toBeLessThan(2);
+  }
+ };
+ await expect(rows).toHaveCount(4);
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:800});
+  await checkRows();
+ }
+ const exportFooter=editor.locator(".native-transfer .mha-card-actions").first();
+ await expect(exportFooter.locator(":scope > :is(button,ha-button)").first()).toHaveText("Export YAML");
+ await expect(exportFooter.locator(":scope > :is(button,ha-button)").last()).toHaveText("Export JSON preset");
+ await editor.getByRole("button",{name:"None",exact:true}).click();
+ await expect(control(page,"export-module-charts")).not.toBeChecked();
+ await editor.getByRole("button",{name:"Select all",exact:true}).click();
+ await expect(control(page,"export-module-charts")).toBeChecked();
+ await navigate(page,"diagnostic");
+ const footer=editor.locator(".mha-card-actions");
+ await expect(footer).toHaveCount(1);
+ await expect(footer).toHaveCSS("justify-content","flex-end");
+ await expect(footer.locator(":scope > :is(button,ha-button)")).toHaveCount(3);
+ await expect(footer.locator(":scope > :is(button,ha-button)").last()).toHaveText("Reset this device");
+});
