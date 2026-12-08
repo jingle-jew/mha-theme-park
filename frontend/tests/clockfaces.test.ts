@@ -4,12 +4,36 @@ import {definitions,validValue,sanitizeEntries} from "../src/registry";
 import {artistic,clockBackground,clockfaces,clockPalette,clockTime,clockWeather,faceOf,renderClockface,saverBackground} from "../src/screensaver/clockfaces";
 import {backgroundMode,clockColorSource,gradientSource} from "../src/screensaver/clockfaces/model";
 import {saverTheme} from "../src/screensaver/theme";
+import {backgroundLayers,clockMotionEnabled,handTravel} from "../src/screensaver/clockfaces/animations";
 import {resolveDevice,type PreferenceDocument} from "../src/preferences";
 
 const now=new Date(2026,11,8,9,41);
 const weatherValues={"screensaver.clockWeather":true,"screensaver.clockWeatherEntity":"weather.home"};
 const hass=(state:string,temperature:unknown,unit:unknown):Pick<Hass,"language"|"states">=>({language:"fr-CA",states:{"weather.home":{entity_id:"weather.home",state,attributes:{temperature,temperature_unit:unit}}}});
 describe("screensaver clockfaces",()=>{
+  it("separates artistic layers without splitting nested colors",()=>{
+    for(const face of ["aurora","horizon","liquid-glass"]){
+      const paint=clockBackground({"screensaver.clockStyle":face});
+      const layers=backgroundLayers(paint);
+      expect(layers).toHaveLength(face==="horizon"?5:3);
+      expect(layers.at(-1)).toBe(clockPalette({"screensaver.clockStyle":face})[0]);
+      expect(layers.slice(0,-1).every(layer=>layer.startsWith("radial-gradient(")&&layer.endsWith(")"))).toBe(true);
+    }
+  });
+  it("enables motion by default and respects the local setting and reduced motion",()=>{
+    const values={"screensaver.clock":true};
+    expect(clockMotionEnabled(values,false)).toBe(true);
+    expect(clockMotionEnabled(values,true)).toBe(false);
+    expect(clockMotionEnabled({...values,"screensaver.clockAnimated":false},false)).toBe(false);
+    expect(clockMotionEnabled({"screensaver.clock":false},false)).toBe(false);
+    expect(validValue(definitions["screensaver.clockAnimated"]!,false)).toBe(true);
+  });
+  it("starts analog hands at noon and crosses midnight without reversing",()=>{
+    expect(handTravel(undefined,270)).toEqual([0,270]);
+    expect(handTravel(354,0)).toEqual([354,360]);
+    expect(handTravel(359,1)).toEqual([359,361]);
+    expect(handTravel(90,96)).toEqual([90,96]);
+  });
   it("keeps legacy preferences and separates explicit background and color sources",()=>{
     const legacy={"screensaver.clockStyle":"horizon","screensaver.clockArt":false,"screensaver.kind":"image","screensaver.clockColor":"#123456","screensaver.color":"#123456","screensaver.end":"#abcdef"};
     expect(backgroundMode(legacy)).toBe("image");

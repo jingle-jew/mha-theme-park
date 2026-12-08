@@ -3,10 +3,12 @@ import { render } from "lit";
 import { currentHass } from "../ha";
 import { faceOf, renderClockface, saverBackground } from "./clockfaces";
 import { saverTheme } from "./theme";
+import { ClockMotion } from "./clockfaces/animations";
 
 export class ScreenSaver {
   #dialog?: HTMLDialogElement;
   #clock?: number;
+  #motion?: ClockMotion;
 
   get active(): boolean { return this.#dialog?.open === true; }
 
@@ -45,6 +47,9 @@ export class ScreenSaver {
     background.style.backgroundPosition="center";
     if (blur > 0) background.style.filter = `blur(${blur}px)`;
     button.append(background);
+    const motion=new ClockMotion(themed);
+    this.#motion=motion;
+    motion.mountBackground(background,paint);
     const veil = document.createElement("span");
     veil.setAttribute("aria-hidden", "true");
     veil.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / ${dim}%);pointer-events:none`;
@@ -61,14 +66,16 @@ export class ScreenSaver {
         const now = new Date();
         clock.dateTime = now.toISOString();
         render(renderClockface(themed,now,currentHass(),preview?"preview":"active"),clock);
+        motion.update(clock);
         if(values["screensaver.clockOled"]===true){
           const phase=Math.floor(now.getTime()/60000)%9;
           clock.style.transform="translate("+((phase%3)-1)*6+"px,"+(Math.floor(phase/3)-1)*6+"px)";
         }
       };
-      update();
-      this.#clock = window.setInterval(update, faceOf(values)==="dial"?1000:5000);
+      // Render after the modal is visible so entry animations begin on screen.
+      this.#clock = window.setInterval(update, faceOf(values)==="dial"||themed["screensaver.clockAnimated"]!==false?1000:5000);
       veil.append(clock);
+      dialog.addEventListener("mha-saver-open",update,{once:true});
     }
     button.append(veil);
     dialog.append(button);
@@ -93,6 +100,7 @@ export class ScreenSaver {
     this.#dialog = dialog;
     try {
       dialog.showModal();
+      dialog.dispatchEvent(new Event("mha-saver-open"));
       button.focus({ preventScroll: true });
       return true;
     } catch {
@@ -104,6 +112,8 @@ export class ScreenSaver {
   close(): void {
     clearInterval(this.#clock);
     this.#clock = undefined;
+    this.#motion?.dispose();
+    this.#motion=undefined;
     if (this.#dialog?.open) this.#dialog.close();
     this.#dialog?.remove();
     this.#dialog = undefined;

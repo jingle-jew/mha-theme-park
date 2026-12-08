@@ -90,6 +90,9 @@ test("clock and artistic background control saver visibility without deleting pr
   await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
   await control(page,"module-suspension").check();
   await expect(setting(page,"screensaver.clock")).toBeVisible();
+  await expect(control(page,"screensaver.clockAnimated")).toBeChecked();
+  await control(page,"screensaver.clockAnimated").uncheck();
+  await expect.poll(async()=> (await read(page))["screensaver.clockAnimated"]?.value).toBe(false);
   await choose(page,"screensaver.backgroundMode","image");
   await expect(setting(page,"screensaver.image")).toBeVisible();
   await expect(setting(page,"screensaver.color")).toHaveCount(0);
@@ -114,6 +117,7 @@ test("clock and artistic background control saver visibility without deleting pr
   await expect(setting(page,"screensaver.clockWeatherEntity").locator("label")).toHaveCount(1);
   await expect(control(page,"screensaver.clockWeatherEntity")).toHaveAttribute("aria-label","Entité météo");
   await control(page,"screensaver.clock").uncheck();
+  await expect(setting(page,"screensaver.clockAnimated")).toHaveCount(0);
   await expect(setting(page,"screensaver.clockWeatherEntity")).toHaveCount(0);
   await expect(page.locator(".clock-gallery")).toHaveCount(0);
   await expect(page.locator('mha-theme-park-editor section[aria-label="Infos"]')).toHaveCount(0);
@@ -121,6 +125,7 @@ test("clock and artistic background control saver visibility without deleting pr
   await expect(activation.locator('[data-setting="screensaver.delay"]')).toBeVisible();
   await expect(setting(page,"screensaver.color")).toBeVisible();
   await control(page,"screensaver.clock").check();
+  await expect(control(page,"screensaver.clockAnimated")).not.toBeChecked();
   await expect(setting(page,"screensaver.backgroundMode")).toBeVisible();
   await expect(setting(page,"screensaver.clockWeatherEntity")).toBeVisible();
   await choose(page,"screensaver.backgroundMode","image");

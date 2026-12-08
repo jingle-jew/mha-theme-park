@@ -739,7 +739,7 @@ class ThemeParkEditor extends LitElement {
       <section class="module-section saver-settings-section" aria-label="Cadrans">${this.#moduleCard(html`
         <h2>Cadrans</h2>
         <div class="native-settings">${saverFields(["screensaver.clock"])}
-          ${saverValues["screensaver.clock"]!==false?html`${gallery()}${saverFields(["screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition"])}`:nothing}
+          ${saverValues["screensaver.clock"]!==false?html`${gallery()}${saverFields(["screensaver.clockAnimated","screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition"])}`:nothing}
         </div>
       `)}</section>
       ${saverSection("Arrière-plan",["screensaver.backgroundMode","screensaver.gradientSource","screensaver.color","screensaver.end","screensaver.image","screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"])}

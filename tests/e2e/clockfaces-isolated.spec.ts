@@ -149,3 +149,118 @@ test("global background transparency works on original, solid, gradient and imag
     }
   }
 });
+test("digital entry traces only digits and subsequent ticks animate only changed glyphs",async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,8,9,41,0));
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  expect(await page.locator("#gallery").evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.evaluate(()=>window.clockLab.open("classic",{"screensaver.clockDate":false,"screensaver.backgroundMode":"solid","screensaver.color":"#000000","screensaver.dim":0}));
+  const clock=page.locator("dialog[open] [data-mha-clockface]");
+  const glyphs=clock.locator("[data-mha-glyph]");
+  await expect(glyphs).toHaveCount(5);
+  const animated=()=>glyphs.evaluateAll(els=>els.filter(el=>el.getAnimations().length).map(el=>el.getAttribute("data-mha-glyph")));
+  expect(await animated()).toEqual(["0","1","3","4"]);
+  // Sample the actual visible glyphs at the start, tracing, and final fill.
+  const first=glyphs.first();
+  const pixels=async()=>{
+    const box=(await first.boundingBox())!;
+    const png=PNG.sync.read(await page.screenshot({clip:{x:Math.floor(box.x),y:Math.floor(box.y),width:Math.ceil(box.width),height:Math.ceil(box.height)}}));
+    let count=0;for(let i=0;i<png.data.length;i+=4)if(png.data[i]!>80)count++;
+    return count;
+  };
+  await glyphs.evaluateAll(els=>els.forEach(el=>el.getAnimations().forEach(a=>{a.pause();a.currentTime=0;})));
+  const initial=await pixels();
+  await first.evaluate(el=>{for(const a of el.getAnimations())a.currentTime=600;});
+  const traced=await pixels();
+  await glyphs.evaluateAll(els=>els.forEach(el=>el.getAnimations().forEach(a=>a.finish())));
+  const filled=await pixels();
+  expect(traced).toBeGreaterThan(initial);
+  expect(filled).toBeGreaterThan(traced);
+  await page.clock.setFixedTime(new Date(2026,11,8,9,42,0));
+  await expect(clock.locator("[data-mha-digits]")).toHaveText("09:42");
+  expect(await animated()).toEqual(["4"]);
+  await expect.poll(animated).toEqual([]);
+  await page.evaluate(()=>window.clockLab.weather("sunny",14,"°C"));
+  await expect(clock.locator("[data-mha-clock-weather=sunny]")).toContainText("14 °C");
+  expect(await animated()).toEqual([]);
+  await page.keyboard.press("Escape");
+});
+test("Flip folds only the panel whose value changes, including midnight",async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,8,23,58,0));
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  await page.evaluate(()=>window.clockLab.open("flip"));
+  const clock=page.locator("dialog[open] [data-mha-clockface=flip]");
+  await expect.poll(()=>clock.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.clock.setFixedTime(new Date(2026,11,8,23,59,0));
+  const overlay=clock.locator("[data-mha-flip-overlay]");
+  await expect(overlay).toHaveCount(1);
+  await expect(overlay).toHaveAttribute("data-mha-flip-overlay","minute");
+  expect(await overlay.locator("text").allTextContents()).toEqual(["58","59","58","59"]);
+  expect(await overlay.evaluate(el=>el.getAnimations({subtree:true}).length)).toBeGreaterThan(0);
+  await expect(overlay).toHaveCount(0);
+  await page.clock.setFixedTime(new Date(2026,11,9,0,0,0));
+  await expect(overlay).toHaveCount(2);
+  await expect(clock.locator('[data-mha-flip-overlay="hour"]')).toHaveCount(1);
+  await expect(clock.locator('[data-mha-flip-overlay="minute"]')).toHaveCount(1);
+  await expect(overlay).toHaveCount(0);
+  await expect(clock.locator('[data-mha-flip-panel="hour"] [data-mha-digits]')).toHaveText("00");
+  await expect(clock.locator('[data-mha-flip-panel="minute"] [data-mha-digits]')).toHaveText("00");
+  await page.keyboard.press("Escape");
+});
+test("analog hands start at twelve and land at the correct angle",async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,8,9,41,0));
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  for(const face of ["dial","dot"]){
+    await page.evaluate(face=>window.clockLab.open(face),face);
+    const hands=page.locator("dialog[open] [data-mha-hand]");
+    await expect(hands).toHaveCount(face==="dial"?3:2);
+    const angles=await hands.evaluateAll(els=>els.map(el=>{
+      const a=el.getAnimations()[0]!;
+      a.pause();a.currentTime=0;
+      const start=new DOMMatrix(getComputedStyle(el).transform);
+      a.finish();
+      const end=new DOMMatrix(getComputedStyle(el).transform);
+      return {start:[start.a,start.b],end:[end.a,end.b],angle:Number((el as SVGElement).dataset.angle)};
+    }));
+    for(const hand of angles){
+      expect(hand.start[0]).toBeCloseTo(1,3);expect(hand.start[1]).toBeCloseTo(0,3);
+      expect(hand.end[0]).toBeCloseTo(Math.cos(hand.angle*Math.PI/180),3);
+      expect(hand.end[1]).toBeCloseTo(Math.sin(hand.angle*Math.PI/180),3);
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+test("artistic surfaces animate separately and stop with the saver or reduced motion",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  const dialog=page.locator("dialog[open]");
+  const surfaces=dialog.locator("[data-mha-animated-surface]");
+  for(const face of ["aurora","horizon","liquid-glass"]){
+    await page.evaluate(face=>window.clockLab.open(face,{"screensaver.backgroundMode":"original","screensaver.backgroundTransparency":40,"screensaver.blur":"16px"}),face);
+    await expect(surfaces).toHaveCount(face==="horizon"?4:2);
+    await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("opacity","0.6");
+    await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("filter","blur(16px)");
+    expect(await surfaces.evaluateAll(els=>els.every(el=>el.getAnimations().some(a=>a.effect?.getTiming().iterations===Infinity)))).toBe(true);
+    await page.evaluate(()=>window.clockLab.close());
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(()=>document.getAnimations().length)).toBe(0);
+    await page.evaluate(face=>window.clockLab.open(face,{"screensaver.backgroundMode":"solid","screensaver.color":"#123456"}),face);
+    await expect(surfaces).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
+  await page.evaluate(()=>window.clockLab.open("aurora",{"screensaver.clockAnimated":false}));
+  await expect(surfaces).toHaveCount(0);
+  expect(await dialog.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.evaluate(()=>window.clockLab.open("aurora"));
+  await expect(surfaces).toHaveCount(2);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(surfaces).toHaveCount(0);
+  expect(await dialog.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.evaluate(()=>window.clockLab.open("dial"));
+  expect(await dialog.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.keyboard.press("Escape");
+});
