@@ -540,5 +540,8 @@
   "ui.delete_palette": "Delete palette",
   "ui.delete_palette_confirm": "Delete “{name}” from the library? Active colors will not change.",
   "ui.palette_storage_error": "Unable to access the palette library. Check local browser storage.",
-  "ui.palette_already_saved": "This palette is already saved."
+  "ui.palette_already_saved": "This palette is already saved.",
+  "ui.save_palette_title": "Save palette",
+  "ui.palette_name": "Palette name",
+  "ui.open_native_color_picker": "Open native color picker"
 }

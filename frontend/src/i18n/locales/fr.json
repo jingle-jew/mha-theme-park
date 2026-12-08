@@ -540,5 +540,8 @@
   "ui.delete_palette": "Supprimer la palette",
   "ui.delete_palette_confirm": "Supprimer « {name} » de la bibliothèque ? Les couleurs actives ne seront pas modifiées.",
   "ui.palette_storage_error": "Impossible d’accéder à la bibliothèque de palettes. Vérifiez le stockage local du navigateur.",
-  "ui.palette_already_saved": "Cette palette est déjà enregistrée."
+  "ui.palette_already_saved": "Cette palette est déjà enregistrée.",
+  "ui.save_palette_title": "Enregistrer la palette",
+  "ui.palette_name": "Nom de la palette",
+  "ui.open_native_color_picker": "Ouvrir le sélecteur de couleur natif"
 }
