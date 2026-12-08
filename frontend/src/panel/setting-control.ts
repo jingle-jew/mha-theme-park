@@ -111,7 +111,8 @@ function editor(control: Control): TemplateResult {
     return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Oui",changed:next=>control.set(next)});
   }
   if(def.type==="enum") {
-    const defaultLabel=entry?"Par défaut":control.inherited||"Non déterminé";
+    const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="charts.barInterval";
+    const defaultLabel=entry?"Par défaut":explicitParent&&control.inherited?"Hérité : "+control.inherited:control.inherited||"Non déterminé";
     const choices=[{value:"__mha_inherited__",label:defaultLabel},...(def.choices??[])
       .map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?"Soleil (sun.sun)":choiceNames[choice]??choice}))
       .filter(choice=>!!entry||choice.label!==defaultLabel)];

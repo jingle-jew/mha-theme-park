@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contextual settings lab</title>
+<style>
+:root{--primary-text-color:#222;--secondary-text-color:#555;--primary-color:#3679a9;--card-background-color:#fff;--primary-background-color:#f5f5f5;--secondary-background-color:#eee;--divider-color:#ccc;--ha-card-border-width:1px}
+body{margin:0;font:16px system-ui;background:#f5f5f5;color:#222}
+</style>
+<script type="module">
+customElements.define("home-assistant",class extends HTMLElement{});
+const host=document.createElement("home-assistant");
+host.hass={user:{id:"visibility-lab",name:"Lab",is_admin:true},language:"fr-CA",themes:{darkMode:false},panels:{lovelace:{component_name:"lovelace",url_path:"lovelace",title:"Dashboard"}},states:{},connection:{addEventListener(){},removeEventListener(){}}};
+document.body.append(host);
+const key="mha-theme-park:v2:visibility-lab";
+if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({revision:1,enabled:true,entries:{}}));
+const initial=new URLSearchParams(location.search).get("page")||"screensaver";
+history.replaceState(null,"","/mha-theme-park/"+initial);
+await import("../../frontend/src/panel/panel.ts");
+const editor=document.createElement("mha-theme-park-editor");
+editor.hass=host.hass;
+document.body.append(editor);
+window.visibilityLab={
+  navigate(id){history.pushState(null,"","/mha-theme-park/"+id);window.dispatchEvent(new Event("location-changed"));},
+  read(){return JSON.parse(localStorage.getItem(key));},
+  seed(entries){const old=localStorage.getItem(key);const previous=JSON.parse(old);const next=JSON.stringify({...previous,revision:previous.revision+1,entries});localStorage.setItem(key,next);window.dispatchEvent(new StorageEvent("storage",{key,oldValue:old,newValue:next}));}
+};
+</script></html>

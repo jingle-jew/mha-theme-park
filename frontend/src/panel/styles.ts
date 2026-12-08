@@ -65,6 +65,8 @@ export const panelStyles = css`
   .native-scope-button span, .scope-button span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .page-description, main > ha-alert { display: block; margin-bottom: var(--ha-space-4, 16px); }
   .layout { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(290px, 1fr); align-items: start; gap: var(--ha-space-6, 24px); }
+  .layout[data-module-inactive] { grid-template-columns: minmax(0,1fr); max-width: 760px; margin-inline:auto; }
+  .layout[data-module-inactive] .module-footer:not([data-pending]) { display:none; }
   .module-section, .module-card-content { min-width: 0; }
   .module-card-content { padding: var(--ha-space-4, 16px); display: grid; gap: var(--ha-space-3, 12px); }
   .module-state { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; gap:var(--ha-space-3,12px); min-height:40px; }

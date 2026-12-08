@@ -18,6 +18,7 @@ import { generatePalette, palettes } from "./palette";
 import { appearancePreview } from "./preview";
 import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
 import { controlRow, formatted } from "./setting-control";
+import { settingVisible } from "./visibility";
 import { panelStyles } from "./styles";
 import { NativeCompatibility } from "./native/compatibility";
 import { card, alert, expansion, dialog } from "./native/surfaces";
@@ -396,6 +397,13 @@ class ThemeParkEditor extends LitElement {
         draft.edit(stateKey, {value:false,apply:"frontend"});
     }
     draft.edit(key, value === undefined ? undefined : { value, apply });
+    // Invalid text is only a transient edit, not a saved preference. Discard
+    // errors belonging to controls made inaccessible by this parent change.
+    const updated=resolveDeviceRaw(draft.document,this.#previewDashboard||this.#dashboards()[0]?.[0],this.#mode||runtime.mode);
+    for(const error of this.#errors.keys()){
+      const owner=moduleOf(error);
+      if(owner&&(updated[suspensionKey(owner)]===true||!settingVisible(error.split("@")[0]!,{values:updated})))this.#errors.delete(error);
+    }
     if (!this.#conflict) this.#notice = "";
     if(this.#sliderPointer!==undefined)this.#sliderDraft=draft;
     this.#scheduleSave(draft,def.type==="number"||def.type==="length"?(this.#sliderPointer!==undefined?-1:300):def.type==="icons"||def.type==="colors"?450:0);
@@ -661,8 +669,8 @@ class ThemeParkEditor extends LitElement {
       if(value!==undefined&&(def.type==="color"&&displayColor(raw)||validValue(def,value)))visualDefaults[key]=value;
     }
     const visualPreviewValues={...visualDefaults,...effectiveValues};
-    const floatingSidebar = values["sidebar.floating"] === true;
-    const floatingSidebarFields = ["sidebar.radius", "sidebar.floatingBorderWidth", "sidebar.floatingBorder", "sidebar.floatingShadow"];
+    const visibility={values:saverValues,native};
+    const activePage=pageModules(tab).some(id=>storedValues[suspensionKey(id)]!==true);
 
     const field = (key: string, def: Definition) => {
       const entryKey = this.#mode && def.modes ? `${key}@${this.#mode}` : key;
@@ -711,12 +719,7 @@ class ThemeParkEditor extends LitElement {
     const fields = (group: string, exclude?: string) => Object.entries(definitions)
       .filter(([key, def]) => ownsPage(tab, key) && def.group === group && key !== exclude &&
         !["charts.style", "gauges.style","screensaver.clockStyle"].includes(key) &&
-        (!key.startsWith("screensaver.clock") || key==="screensaver.clock" || saverValues["screensaver.clock"]!==false) &&
-        (key!=="screensaver.clockWeatherEntity" || saverValues["screensaver.clockWeather"]===true) &&
-        (key !== "charts.barSpacing" || ["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) || this.#errors.has(key)) &&
-        (!["charts.smooth","charts.points","charts.lineWidth","charts.fill"].includes(key) || !["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) || this.#errors.has(key)) &&
-        (floatingSidebar || values["sidebar.notificationsFloating"] === true || !floatingSidebarFields.includes(key) || this.#errors.has(key)) &&
-        (!floatingSidebar || key !== "sidebar.shadow"))
+        settingVisible(key,visibility))
       .map(([key, def]) => key==="screensaver.clock"&&saverValues["screensaver.clock"]!==false?html`${field(key,def)}${gallery()}`:field(key, def));
     const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
       <h2>${name}</h2>
@@ -737,11 +740,11 @@ class ThemeParkEditor extends LitElement {
             changed:active=>this.#set(state,definitions[state]!,!active,"frontend")
           })}</div>
         </div>
-        <div class="native-settings">${modules[id].groups.map(group=>fields(group))}</div>
-      `,this.#resetGroups(draft,[...modules[id].groups,"État du module"],id==="header"?"Réinitialiser l’en-tête":"Réinitialiser les onglets",id))}</section>`;
+        ${suspended?nothing:html`<div class="native-settings">${modules[id].groups.map(group=>fields(group))}</div>`}
+      `,suspended?nothing:this.#resetGroups(draft,[...modules[id].groups,"État du module"],id==="header"?"Réinitialiser l’en-tête":"Réinitialiser les onglets",id))}</section>`;
     };
     const shortcuts = (path:string,name:string)=>cardAction(this.#ui,name,()=>this.#startPreview(draft,path),!this.#canPreview(path));
-    return html`<div class="layout">
+    return html`<div class="layout" ?data-module-inactive=${!activePage}>
       <div class="settings-column">
         ${combined?nothing:html`<section class="module-section" aria-label="État du module">${this.#moduleCard(html`<div class="module-state">
           <h2>${moduleTitle}</h2>
@@ -749,19 +752,16 @@ class ThemeParkEditor extends LitElement {
             ${nativeToggle(this.#ui,{id:"module-suspension",label:modules[tab].label,value:!moduleSuspended,changed:active=>setSuspension(!active)})}
           </div>
         </div>`)}</section>`}
-        ${tab==="palette"?this.#palette(draft,values,mode):nothing}
-        ${tab==="shapes"?this.#shapes(draft,values):nothing}
-        ${tab==="charts"||tab==="gauges"?html`<section class="module-section" aria-label="Style de représentation">${this.#moduleCard(html`
+        ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
+        ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
+        ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label="Style de représentation">${this.#moduleCard(html`
           <h2>Style de représentation</h2><p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
           <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,label,html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${label}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
         `)}</section>`:nothing}
-        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
-        ${tab==="animations"?html`<section class="module-section" aria-label="Transitions des panneaux">${this.#moduleCard(html`
-          <h2>Transitions des panneaux</h2><p class="description">À venir : animations d’ouverture et de fermeture de la sidebar et du panneau de notifications.</p>
-        `)}</section>`:nothing}
-        ${combined?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],"Réinitialiser ce module");return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
+        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
+        ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],"Réinitialiser ce module");return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
       </div>
-      <aside class="preview" aria-label="Aperçu et enregistrement"><section class="module-section preview-content" aria-label="Aperçu des réglages">${this.#moduleCard(html`
+      <aside class="preview" aria-label="Aperçu et enregistrement">${activePage?html`<section class="module-section preview-content" aria-label="Aperçu des réglages">${this.#moduleCard(html`
         <div class="section-title"><h2>${tab==="screensaver"?"Aperçu de l’écran de veille":"Aperçu"}</h2>${tab!=="screensaver"?html`<small>Exemple · ${mode==="dark"?"Sombre":"Clair"}</small>`:nothing}</div>
         ${tab==="charts"?html`<div class="visual-live"><small>Température du séjour · démonstration</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`:
           tab==="gauges"?html`<div class="visual-live"><small>Humidité du séjour · démonstration</small>${gaugePreview(String(effectiveValues["gauges.style"]??"native"),visualPreviewValues,this.#demoGauge)}
@@ -776,7 +776,7 @@ class ThemeParkEditor extends LitElement {
       `,tab==="screensaver"?cardAction(this.#ui,"Aperçu de la veille",()=>void this.#saverPreview(draft)):html`
         ${shortcuts(preferredBoard,"Essayer sur le dashboard")}
         ${nativePages.filter(([id])=>(this.hass??runtime.hass)?.panels?.[id]).map(([id,name])=>shortcuts(id,`Essayer dans ${name}`))}
-      `)}</section>
+      `)}</section>`:nothing}
         ${this.#footer(draft, tabName(tab))}
       </aside>
     </div>`;
