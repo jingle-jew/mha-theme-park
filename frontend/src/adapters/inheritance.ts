@@ -137,6 +137,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["screensaver.clock"] = "Oui";
       result["screensaver.dim"] = "78";
       result["screensaver.blur"] = "0px";
+      result["screensaver.backgroundTransparency"] = "0";
       return result;
     } finally {
       probe.remove();

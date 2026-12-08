@@ -34,7 +34,21 @@ describe("screensaver clockfaces",()=>{
     expect(saverBackground({...v,"screensaver.color":"#123456"})).toMatchObject({blur:16,backdropBlur:0});
     expect(saverBackground({...v,"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"custom","screensaver.color":"#12345680","screensaver.end":"#abcdef"})).toMatchObject({blur:16,backdropBlur:16});
     expect(saverBackground({...v,"screensaver.backgroundMode":"image","screensaver.image":"/local/photo.jpg"})).toMatchObject({blur:16,backdropBlur:0});
-    expect(saverBackground({...v,"screensaver.backgroundMode":"original"})).toMatchObject({blur:0,backdropBlur:0});
+    expect(saverBackground({...v,"screensaver.backgroundMode":"original"})).toMatchObject({blur:16,backdropBlur:0});
+  });
+  it("applies one global transparency across all background types without modifying colors or clock opacity",()=>{
+    const values={"screensaver.blur":"16px","screensaver.color":"#12345680","screensaver.end":"#abcdef","screensaver.image":"/local/photo.jpg","screensaver.clockOpacity":85};
+    for(const mode of ["original","solid","gradient","image"]){
+      const v={...values,"screensaver.backgroundMode":mode};
+      const original=saverBackground(v);
+      expect(original.opacity).toBe(1);
+      for(const transparency of [25,50,100]){
+        const faded=saverBackground({...v,"screensaver.backgroundTransparency":transparency});
+        expect(faded).toMatchObject({opacity:1-transparency/100,backdropBlur:16,blur:16,background:original.background,dim:original.dim});
+      }
+      expect(v["screensaver.color"]).toBe("#12345680");
+      expect(v["screensaver.clockOpacity"]).toBe(85);
+    }
   });
   it("registers all fifteen distinct renderers and valid artistic backgrounds",()=>{
     expect(clockfaces).toHaveLength(15);

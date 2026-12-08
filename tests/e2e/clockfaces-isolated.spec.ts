@@ -92,3 +92,23 @@ test("translucent solid backdrop blurs the real page without filtering the clock
   expect(await contrast()).toBeLessThan(sharp/2);
   await page.keyboard.press("Escape");
 });
+test("global background transparency works on original, solid, gradient and image",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  for(const mode of ["original","solid","gradient","image"]){
+    for(const transparency of [0,50,100]){
+      await page.evaluate(({mode,transparency})=>window.clockLab.open("classic",{
+        "screensaver.backgroundMode":mode,"screensaver.backgroundTransparency":transparency,
+        "screensaver.color":"#334455","screensaver.end":"#887799","screensaver.image":"/local/photo.jpg",
+        "screensaver.blur":"16px","screensaver.dim":0,"screensaver.clockOpacity":100
+      }),{mode,transparency});
+      const dialog=page.locator("dialog[open]");
+      await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("opacity",String(1-transparency/100));
+      await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("filter","blur(16px)");
+      expect(await dialog.evaluate(el=>getComputedStyle(el,"::backdrop").backdropFilter)).toBe(transparency?"blur(16px)":"none");
+      await expect(dialog.locator("[data-mha-clockface]")).toHaveCSS("opacity","1");
+      await expect(dialog.locator("time")).toHaveCSS("filter","none");
+      await page.keyboard.press("Escape");
+    }
+  }
+});

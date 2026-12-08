@@ -141,5 +141,6 @@
   "screensaver.color": {"label":"Couleur ou début du dégradé de veille","group":"Écran de veille","type":"color","device":true,"application":"frontend"},
   "screensaver.end": {"label":"Fin du dégradé de veille","group":"Écran de veille","type":"color","device":true,"application":"frontend"},
   "screensaver.image": {"label":"URL du fond de veille","group":"Écran de veille","type":"image","device":true,"application":"frontend"},
+  "screensaver.backgroundTransparency": {"label":"Transparence de l’arrière-plan","group":"Écran de veille","type":"number","min":0,"max":100,"suffix":"%","device":true,"application":"frontend"},
   "screensaver.blur": {"label":"Flou de l’arrière-plan","group":"Écran de veille","type":"length","min":0,"max":32,"device":true,"application":"frontend"}
 }

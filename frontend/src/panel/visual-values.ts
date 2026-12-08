@@ -16,7 +16,7 @@ export function visualRange(id: string, def: Definition, raw: unknown) {
   return {
     min: percent ? 0 : min,
     max: percent ? 100 : max,
-    step: percent || key==="screensaver.clockSize" ? 5 : lineWidth ? .5 : 1,
+    step: percent || ["screensaver.clockSize","screensaver.backgroundTransparency","screensaver.dim"].includes(key) ? 5 : lineWidth ? .5 : 1,
     value: lineWidth ? Math.round(presented*2)/2 : Math.round(presented),
     display: Number(presented.toFixed(2)),
     suffix: percent ? "%" : def.type === "length" || def.suffix === "px" ? "" : def.suffix ?? "",

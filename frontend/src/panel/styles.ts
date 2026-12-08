@@ -169,6 +169,9 @@ export const panelStyles = css`
   .clock-catalog { grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); }
   .clock-gallery { padding-block: 12px; }
   .clock-gallery h3 { margin: 0; font-size: 1rem; }
+  .saver-settings-section { display:grid; gap:var(--ha-space-2,8px); min-width:0; }
+  .saver-settings-section + .saver-settings-section { border-top:1px solid var(--divider-color); padding-top:var(--ha-space-4,16px); margin-top:var(--ha-space-2,8px); }
+  .saver-settings-section > h3 { color:var(--secondary-text-color); }
   .clockface-sample { display:block; position:relative; overflow:hidden; isolation:isolate; width:100%; aspect-ratio:26/19; }
   .clockface-context,.clockface-backdrop,.clockface-veil { position:absolute; inset:0; pointer-events:none; }
   .clockface-context { background:repeating-linear-gradient(0deg,transparent 0 12px,var(--divider-color,#aaa) 13px 14px,transparent 15px 27px),linear-gradient(90deg,var(--secondary-background-color,#ddd) 23%,var(--primary-background-color,#eee) 23%); }

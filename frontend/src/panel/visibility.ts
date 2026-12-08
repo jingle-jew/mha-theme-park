@@ -27,7 +27,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     case "screensaver.color":return saverKind==="solid"||saverKind==="gradient"&&gradientSource(v)==="custom";
     case "screensaver.end":return saverKind==="gradient"&&gradientSource(v)==="custom";
     case "screensaver.image":return saverKind==="image";
-    case "screensaver.blur":return saverKind!=="original";
+    case "screensaver.backgroundTransparency":case "screensaver.blur":case "screensaver.dim":return true;
     case "background.color":return v["background.kind"]==="solid"||v["background.kind"]==="gradient";
     case "background.end":case "background.angle":return v["background.kind"]==="gradient";
     case "background.image":return v["background.kind"]==="image";

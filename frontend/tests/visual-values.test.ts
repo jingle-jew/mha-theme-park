@@ -7,7 +7,7 @@ describe("visual numeric controls",()=>{
     for(const [key,def] of Object.entries(definitions)){
       if((def.type!=="length"&&def.type!=="number")||def.min===undefined||def.max===undefined)continue;
       const percent=(def.type==="length"&&/blur$/i.test(key))||/opacity$/i.test(key)||key==="charts.fill";
-      expect(visualRange(key,def,def.min).step,key).toBe(percent||key==="screensaver.clockSize"?5:key==="charts.lineWidth"?.5:1);
+      expect(visualRange(key,def,def.min).step,key).toBe(percent||["screensaver.clockSize","screensaver.backgroundTransparency","screensaver.dim"].includes(key)?5:key==="charts.lineWidth"?.5:1);
       if(percent){
         const range=visualRange(key,def,def.min);
         for(let value=0;value<=100;value+=5){
@@ -30,6 +30,7 @@ describe("visual numeric controls",()=>{
     expect(visualRange("cards.blur",definitions["cards.blur"]!,"0px").store(50)).toBe("16px");
     expect(visualRange("screensaver.blur",definitions["screensaver.blur"]!,"0px").store(50)).toBe("16px");
     expect(visualRange("screensaver.blur",definitions["screensaver.blur"]!,"32px").value).toBe(100);
+    expect(visualRange("screensaver.backgroundTransparency",definitions["screensaver.backgroundTransparency"]!,35).store(70)).toBe(70);
     expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).value).toBe(75);
     expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).store(100)).toBe(0);
     expect(visualRange("charts.fill",definitions["charts.fill"]!,100).store(25)).toBe(75);

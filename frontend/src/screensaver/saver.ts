@@ -18,7 +18,7 @@ export class ScreenSaver {
     dialog.dataset.mhaSaver = preview ? "preview" : "active";
     dialog.setAttribute("aria-label", preview ? "Aperçu de la veille" : "Écran de veille");
     const themed=saverTheme(values,mode,currentHass()?.themes?.darkMode===undefined?mode:currentHass()?.themes?.darkMode?"dark":"light");
-    const {background:paint,blur,backdropBlur,dim}=saverBackground(themed);
+    const {background:paint,opacity,blur,backdropBlur,dim}=saverBackground(themed);
     dialog.style.cssText = "box-sizing:border-box;position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:none;overflow:hidden;background:transparent;color:white;";
     // The modal is in the top layer. Its native backdrop is the layer that
     // actually samples Home Assistant behind it, not the clock or image.
@@ -40,6 +40,7 @@ export class ScreenSaver {
     background.style.cssText = "position:absolute;pointer-events:none;background-size:cover;background-position:center;";
     background.style.inset = `${-Math.ceil(blur * 3)}px`;
     background.style.background=paint;
+    background.style.opacity=String(opacity);
     background.style.backgroundSize="cover";
     background.style.backgroundPosition="center";
     if (blur > 0) background.style.filter = `blur(${blur}px)`;

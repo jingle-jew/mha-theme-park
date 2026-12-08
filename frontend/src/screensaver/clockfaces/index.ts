@@ -64,10 +64,15 @@ export function saverBackground(values:Values) {
   const background=mode==="original"?clockBackground(values):automatic?automaticGradient(values):
     makeBackground(mode,values["screensaver.color"],values["screensaver.end"],values["screensaver.image"])??"transparent";
   const raw=values["screensaver.blur"];
-  const blur=(mode!=="original"||values["screensaver.backgroundMode"]===undefined)&&typeof raw==="string"&&/^\d+(?:\.\d+)?px$/.test(raw)?Math.min(32,Math.max(0,parseFloat(raw))):0;
-  const backdrop=mode==="solid"?translucentColor(values["screensaver.color"]):
-    mode==="gradient"&&(automatic?Object.values(mhaColors(values)).some(translucentColor):translucentColor(values["screensaver.color"])||translucentColor(values["screensaver.end"]));
-  return {mode,background,blur,backdropBlur:backdrop?blur:0,dim:saverDim(values),translucent:backdrop||background==="transparent"};
+  const blur=typeof raw==="string"&&/^\d+(?:\.\d+)?px$/.test(raw)?Math.min(32,Math.max(0,parseFloat(raw))):0;
+  const rawTransparency=values["screensaver.backgroundTransparency"];
+  const transparency=typeof rawTransparency==="number"&&Number.isFinite(rawTransparency)?Math.min(100,Math.max(0,rawTransparency)):0;
+  const opacity=1-transparency/100;
+  const backdrop=transparency>0||background==="transparent"||
+    (mode==="solid"?translucentColor(values["screensaver.color"]):
+    mode==="gradient"?(automatic?Object.values(mhaColors(values)).some(translucentColor):translucentColor(values["screensaver.color"])||translucentColor(values["screensaver.end"])):
+    mode==="original"&&clockPalette(values).some(translucentColor));
+  return {mode,background,opacity,blur,backdropBlur:backdrop?blur:0,dim:saverDim(values),translucent:backdrop};
 }
 export function clockTime(now:Date,values:Values,locale?:string) {
   const format=values["screensaver.clockFormat"];

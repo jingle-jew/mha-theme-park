@@ -38,6 +38,7 @@ const descriptions: Record<string, string> = {
   "screensaver.gradientSource": "La palette MHA active génère automatiquement le dégradé. Personnalisé conserve vos deux couleurs.",
   "screensaver.clockColorSource": "Les couleurs du cadran peuvent suivre le thème MHA ou être personnalisées indépendamment du fond.",
   "screensaver.blur": "Floute le fond et, s’il est translucide, l’interface Home Assistant derrière lui. Le cadran reste net.",
+  "screensaver.backgroundTransparency": "À 100 %, le fond disparaît et laisse voir Home Assistant. Le cadran conserve sa propre transparence.",
   "charts.barInterval": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Sans réglage, les courbes restent natives et les barres utilisent le mode automatique. Aucun désactive l’agrégation.",
   "charts.barMethod": "Moyenne des échantillons par défaut. La somme convient uniquement aux quantités additives par intervalle, pas aux températures, puissances instantanées ni compteurs cumulatifs.",
   "charts.barSpacing": "Espace entre les groupes de barres. Valeur par défaut : 30 %. Les données Recorder ne sont jamais modifiées.",
@@ -721,7 +722,7 @@ class ThemeParkEditor extends LitElement {
         const blur=bg.blur/4,backdrop=bg.backdropBlur/4;
         return presetButton(this.#ui,label,html`<div class="clockface-sample">
           ${bg.translucent?html`<span class="clockface-context" style=${styleMap({filter:"blur("+backdrop+"px)",inset:-Math.ceil(backdrop*3)+"px"})}></span>`:nothing}
-          <span class="clockface-backdrop" style=${styleMap({background:bg.background,filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
+          <span class="clockface-backdrop" style=${styleMap({background:bg.background,opacity:String(bg.opacity),filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
           <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+bg.dim+"%)"})}></span>
           ${renderClockface(sample,new Date(),hass)}
         </div><span class="preset-name">${label}</span>`,faceOf(saverValues)===id,()=>this.#set("screensaver.clockStyle",definitions["screensaver.clockStyle"]!,id));
@@ -732,11 +733,25 @@ class ThemeParkEditor extends LitElement {
         !["charts.style", "gauges.style","screensaver.clockStyle"].includes(key) &&
         settingVisible(key,visibility))
       .map(([key, def]) => key==="screensaver.clock"&&saverValues["screensaver.clock"]!==false?html`${field(key,def)}${gallery()}`:field(key, def));
+    const saverFields=(keys:readonly string[])=>keys.filter(key=>settingVisible(key,visibility)).map(key=>field(key,definitions[key]!));
+    const saverSection=(name:string,keys:readonly string[])=>html`<section class="saver-settings-section" aria-label=${name}><h3>${name}</h3><div class="native-settings">${saverFields(keys)}</div></section>`;
+    const saverSettings=()=>html`
+      ${saverSection("Activation",["screensaver.delay","screensaver.clock"])}
+      ${saverValues["screensaver.clock"]!==false?html`
+        <section class="saver-settings-section" aria-label="Apparence du cadran">
+          <h3>Apparence du cadran</h3>
+          ${gallery()}
+          <div class="native-settings">${saverFields(["screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition","screensaver.clockOled"])}</div>
+        </section>
+        ${saverSection("Informations affichées",["screensaver.clockFormat","screensaver.clockDate","screensaver.clockWeather","screensaver.clockWeatherEntity"])}
+      `:nothing}
+      ${saverSection("Arrière-plan",["screensaver.backgroundMode","screensaver.gradientSource","screensaver.color","screensaver.end","screensaver.image","screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"])}
+    `;
     const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
       <h2>${name}</h2>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}
       ${group === "Graphiques" ? html`<p class="description">L’agrégation regroupe les échantillons numériques compatibles dans des intervalles de temps, indépendamment du style. Les heures indiquent le centre de l’intervalle. Les graphiques statistiques à barres natifs et les séries complexes conservent leurs valeurs d’origine.</p>` : nothing}
-      <div class="native-settings">${fields(group)}</div>
+      <div class="native-settings">${tab==="screensaver"&&group==="Écran de veille"?saverSettings():fields(group)}</div>
 
     `,this.#resetGroups(draft,[group]))}</section>`;
     const combined = tab==="header"||tab==="tabs";

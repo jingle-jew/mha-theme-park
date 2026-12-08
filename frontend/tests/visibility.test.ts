@@ -33,7 +33,11 @@ describe("contextual settings",()=>{
     expect(visible("screensaver.clockWeatherEntity",{"screensaver.clockWeather":true})).toBe(true);
     expect(visible("screensaver.clockWeatherEntity",{"screensaver.clockWeather":true,"screensaver.clock":false})).toBe(false);
     expect(visible("screensaver.blur",{"screensaver.backgroundMode":"solid"})).toBe(true);
-    expect(visible("screensaver.blur",{"screensaver.backgroundMode":"original"})).toBe(false);
+    expect(visible("screensaver.blur",{"screensaver.backgroundMode":"original"})).toBe(true);
+    for(const mode of ["original","solid","gradient","image"]){
+      for(const key of ["backgroundTransparency","blur","dim"])
+        expect(visible("screensaver."+key,{"screensaver.backgroundMode":mode})).toBe(true);
+    }
     expect(visible("screensaver.color",{"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"mha"})).toBe(false);
     expect(visible("screensaver.end",{"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"custom"})).toBe(true);
     expect(visible("screensaver.clockColor",{"screensaver.clockColorSource":"mha"})).toBe(false);
