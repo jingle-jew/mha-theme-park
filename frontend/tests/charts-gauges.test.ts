@@ -4,7 +4,7 @@ import { numericSeries, styleChartOptions, styleChartSeries, supportsHorizontal 
 import { gaugeColor, gaugeFraction } from "../src/adapters/gauges";
 import { aggregationRequested, aggregatePoints, barPlan, intervalMinutes } from "../src/adapters/bar-aggregation";
 import { moreInfoBand, aggregationLabel } from "../src/adapters/more-info-bars";
-import { chartObservation, consensus, mergeObservations } from "../src/adapters/visual-inheritance";
+import { chartObservation, nativeChartObservation, consensus, mergeObservations } from "../src/adapters/visual-inheritance";
 
 const options = { xAxis: { type: "time", min: 0, max: 100 }, yAxis: { type: "value", name: "°C" }, tooltip: { trigger: "axis" } };
 const data = [[0, -5], [10, 20]];
@@ -20,6 +20,16 @@ describe("native visual adapters", () => {
     expect(consensus(["Oui",undefined])).toBeUndefined();
     expect(consensus(["Oui","Non",undefined])).toBe("Variable");
     expect(mergeObservations([{"charts.smooth":"Oui"},{"charts.smooth":"Non"}])).toEqual({"charts.smooth":"Variable"});
+  });
+  it("resolves native series colors and HA defaults before styling",()=>{
+    const options={xAxis:{type:"time",splitLine:{show:false}},yAxis:{type:"value"},tooltip:{trigger:"axis"}};
+    const raw=[{type:"line",itemStyle:{color:"#835455"},lineStyle:{width:2.5},showSymbol:false,smooth:true,areaStyle:{opacity:.2}}];
+    const observed=nativeChartObservation(options,raw,["#123456"]);
+    expect(observed).toMatchObject({"charts.axisX":"Oui","charts.axisY":"Oui","charts.grid":"Variable","charts.tooltip":"Oui","charts.lineWidth":"2.5","charts.smooth":"Oui","charts.points":"Non","charts.fill":"20","charts.color":"#835455"});
+    expect(nativeChartObservation(options,[{type:"line"}],["#123456"])).toMatchObject({"charts.color":"#123456","charts.lineWidth":"1.5","charts.smooth":"Non","charts.points":"Oui","charts.fill":"0"});
+    expect(chartObservation({series:[{type:"bar",itemStyle:{color:"#112233"}}]})).toEqual({"charts.color":"#112233"});
+    expect(chartObservation({series:[{type:"line"},{type:"line"}],color:["#112233","#445566"]})["charts.color"]).toBe("Variable");
+    expect(styleChartSeries(raw,{"charts.grid":false},false)).toEqual(raw);
   });
   it("uses the accent for a single series, with explicit chart color taking precedence", () => {
     const accent = {"palette.accent":"#ff9900"};

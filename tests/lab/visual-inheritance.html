@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><style>:root{--state-icon-color:#44739e;--primary-color:#44739e;--graph-color-1:#123456;--graph-color-2:#654321;--primary-text-color:#222;--divider-color:#ccc;--primary-background-color:#fff;--state-alarm_control_panel-triggered-color:red}ha-chart-base{display:block;width:400px;height:200px}.icon{color:var(--state-icon-color)}.alarm{color:var(--state-alarm_control_panel-triggered-color)}</style>
+<div id="root"><span class="icon">Native entity icon</span><span class="alarm">Alarm</span><ha-chart-base></ha-chart-base></div>
+<script type="module">
+import {ThemeTokens} from "../../frontend/src/adapters/tokens.ts";
+import {NativeCharts} from "../../frontend/src/adapters/charts.ts";
+import {observeVisuals,nativeChartObservation} from "../../frontend/src/adapters/visual-inheritance.ts";
+class Chart extends HTMLElement {
+ data=[{type:"line",id:"demo",data:[[0,3],[10000,7]],lineStyle:{width:2.5,color:"#456789"},showSymbol:false,smooth:true,areaStyle:{opacity:.2}}];
+ options={xAxis:{type:"time",splitLine:{show:false}},yAxis:{type:"value",splitLine:{show:true}},tooltip:{show:true}};
+ _getSeries(){return this.data.map(s=>({...s}));}
+ _createOptions(){return {...this.options};}
+ async _setupChart(){const current={...this._createOptions(),series:this._getSeries()};this.chart={getOption:()=>current};}
+ connectedCallback(){void this._setupChart();}
+}
+customElements.define("ha-chart-base",Chart);
+const root=document.querySelector("#root"),chart=root.querySelector("ha-chart-base");
+const tokens=new ThemeTokens(),adapter=new NativeCharts(()=>{});
+let values={};
+window.visualLab={
+ apply(v){values=v;tokens.apply(v);adapter.apply(new Set([chart]),v);},
+ observed(){return observeVisuals(root,values);},
+ current(){return chart.chart.getOption();},
+ source(){return chart.data;},
+ async multi(){chart.data=[...chart.data,{type:"line",id:"other",color:"#ca8833",data:[[0,4],[10000,8]]}];await chart._setupChart();},
+};
+</script>

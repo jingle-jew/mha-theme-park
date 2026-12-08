@@ -32,6 +32,34 @@ export function themeTokens(values: Values, nativeScrim: string[] = []): string 
     tokens.set("ha-color-fill-primary-loud-hover", `color-mix(in srgb,${primary} 85%,var(--primary-text-color))`);
     tokens.set("ha-color-fill-primary-loud-active", primary);
   }
+  // Native state icons do not inherit primary-color by default. Scope the
+  // bridge to explicitly customized palette roles; leave domain-specific
+  // alarm, battery and light colors alone.
+  const accent = values["palette.accent"];
+  if(typeof primary==="string")tokens.set("state-icon-color",primary);
+  else if(typeof accent==="string")tokens.set("state-icon-color",accent);
+  if(typeof accent==="string")tokens.set("graph-color-1",accent);
+  else if(typeof primary==="string")tokens.set("graph-color-1",primary);
+  for(const [key,role] of [["palette.primary","primary"],["palette.success","success"],["palette.warning","warning"],["palette.error","danger"]] as const){
+    const color=values[key];
+    if(typeof color!=="string")continue;
+    const tint=(percent:number)=>`color-mix(in srgb,${color} ${percent}%,var(--primary-background-color))`;
+    const ink=headerTextOn(color);
+    for(const [strength,percent] of [["quiet",8],["normal",16],["loud",100]] as const){
+      tokens.set(`ha-color-border-${role}-${strength}`,strength==="loud"?color:tint(strength==="quiet"?24:55));
+      for(const [state,delta] of [["resting",0],["hover",8],["active",4]] as const)
+        tokens.set(`ha-color-fill-${role}-${strength}-${state}`,strength==="loud"&&state==="hover"?`color-mix(in srgb,${color} 85%,var(--primary-text-color))`:strength==="loud"?color:tint(percent+delta));
+      if(strength!=="loud")tokens.set(`ha-color-on-${role}-${strength}`,color);
+      else if(ink)tokens.set(`ha-color-on-${role}-loud`,ink);
+    }
+  }
+  if(typeof primary==="string")tokens.set("ha-color-text-link",primary);
+  // Keep legacy and semantic roles aligned without recoloring functional
+  // domain-specific colors (e.g. an armed alarm or a low battery).
+  const disabled=values["palette.disabledText"];
+  if(typeof disabled==="string")tokens.set("state-icon-unavailable-color",disabled);
+  const error=values["palette.error"];
+  if(typeof error==="string")tokens.set("state-icon-error-color",error);
   if (typeof values["palette.onPrimary"] === "string") {
     tokens.set("ha-color-on-primary-loud", values["palette.onPrimary"]);
   }

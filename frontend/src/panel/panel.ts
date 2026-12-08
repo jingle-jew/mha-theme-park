@@ -786,16 +786,22 @@ class ThemeParkEditor extends LitElement {
     const moduleTitle = moduleSuspended ? t("ui.enable_this_module") : t("ui.disable_this_module");
     const setSuspension = (value:boolean|undefined) => this.#set(stateKey,definitions[stateKey]!,value,"frontend");
     const observed=runtime.visualInheritance(preferredBoard,mode);
-    const native = {...observed,...inheritedAppearance(runtime.tokens, values)};
+    const defaults=inheritedAppearance(runtime.tokens,values);
+    const native={...defaults,...observed};
+    // A palette override is the effective inherited color for the
+    // single-series preview. It must not be replaced by an old sample.
+    if(typeof effectiveValues["palette.accent"]==="string"||typeof effectiveValues["palette.primary"]==="string")
+      native["charts.color"]=defaults["charts.color"]!;
+    if(effectiveValues["charts.style"]==="filled")native["charts.fill"]="24";
     // Observations are presentation only. Never feed them into the preference
     // resolver or save them with the draft.
     const visualDefaults: Values = {};
-    for(const [key,raw] of Object.entries(observed)){
+    for(const [key,raw] of Object.entries(native)){
       const def=definitions[key];
-      if(!def||raw==="Variable"||key==="charts.fill"&&effectiveValues["charts.style"]==="filled"||
+      if(!def||!key.startsWith("charts.")&&!key.startsWith("gauges.")||raw==="Variable"||key==="charts.fill"&&effectiveValues["charts.style"]==="filled"||
         key==="gauges.thickness"&&effectiveValues["gauges.style"]!==undefined&&effectiveValues["gauges.style"]!=="native")continue;
       const value=def.type==="boolean"?raw==="Oui"?true:raw==="Non"?false:undefined:
-        def.type==="number"?Number(raw):raw;
+        def.type==="number"?Number(raw):def.type==="color"?displayColor(raw):raw;
       if(value!==undefined&&(def.type==="color"&&displayColor(raw)||validValue(def,value)))visualDefaults[key]=value;
     }
     const visualPreviewValues={...visualDefaults,...effectiveValues};

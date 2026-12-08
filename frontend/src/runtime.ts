@@ -56,7 +56,7 @@ export class Runtime extends EventTarget {
   }
   #scheduleVisualSample(active: Route, mode: Mode, values: Values): void {
     const signature=JSON.stringify([this.frontendEnabled,active.dashboard,location.pathname,mode,this.hass?.themes?.theme,
-      Object.fromEntries(Object.entries(values).filter(([key])=>key.startsWith("charts.")||key.startsWith("gauges.")||key==="palette.accent"))]);
+      Object.fromEntries(Object.entries(values).filter(([key])=>key.startsWith("charts.")||key.startsWith("gauges.")||key.startsWith("palette.")))]);
     if(signature===this.#visualSampleSignature)return;
     this.#visualSampleSignature=signature;
     for(const timer of this.#visualSampleTimers)window.clearTimeout(timer);
@@ -69,7 +69,7 @@ export class Runtime extends EventTarget {
       const root=host();
       if(!root||route(this.hass).dashboard!==board||this.mode!==mode)return;
       const observed=observeVisuals(root,this.values);
-      if(Object.keys(observed).length)this.#visualSamples.set(key,observed);
+      if(Object.keys(observed).length&&!sameValue(this.#visualSamples.get(key),observed)){this.#visualSamples.set(key,observed);this.changed();}
     };
     for(const delay of [500,1500,4000])this.#visualSampleTimers.push(window.setTimeout(sample,delay));
   }
@@ -191,6 +191,7 @@ export class Runtime extends EventTarget {
       this.#previewReturn = undefined;
     }
     this.#paintPreviewButton(activeRoute.path);
+    if(this.#theme&&theme!==this.#theme){this.#visualSamples.clear();this.#visualSampleSignature="";}
     this.#scheduleVisualSample(activeRoute,mode,values);
     if (theme === this.#theme && sameValue(values, this.values) && sameValue(activeRoute, this.#lastRoute)) return;
     this.#theme = theme;

@@ -152,3 +152,15 @@ describe("differential preferences", () => {
     }
   });
 });
+
+
+describe("derived palette tokens",()=>{
+  it("bridges the native icon, chart and semantic roles without recoloring unrelated states",()=>{
+    const css=themeTokens({"palette.primary":"#865957","palette.accent":"#a67b6e","palette.error":"#a12233","palette.warning":"#8a5500","palette.success":"#267344","palette.inactive":"#666666","palette.active":"#915555","palette.info":"#356789"});
+    for(const value of ["--state-icon-color:#865957","--graph-color-1:#a67b6e","--state-icon-error-color:#a12233","--ha-color-fill-danger-loud-resting:#a12233","--ha-color-on-warning-normal:#8a5500","--ha-color-border-success-loud:#267344","--state-active-color:#915555","--state-inactive-color:#666666","--info-color:#356789"])expect(css).toContain(value+"!important");
+    expect(css).not.toContain("--state-alarm_control_panel");
+    expect(css).not.toContain("--graph-color-2");
+    expect(themeTokens({"charts.grid":false})).toBe("");
+    expect(themeTokens({"palette.accent":"#334455"})).toContain("--state-icon-color:#334455!important");
+  });
+});

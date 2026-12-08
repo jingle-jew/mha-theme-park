@@ -1,3 +1,4 @@
+import { nativeChartInputs } from "./charts";
 import type { Values } from "../registry";
 
 type Options = Record<string, unknown>;
@@ -32,9 +33,26 @@ export function chartObservation(options: unknown): Observation {
   add(result,"charts.points",consensus(series.map(s=>bool(s.showSymbol))));
   add(result,"charts.lineWidth",consensus(series.map(s=>number(record(s.lineStyle).width))));
   add(result,"charts.fill",consensus(series.map(s=>s.areaStyle==null?"0":number(typeof record(s.areaStyle).opacity==="number"?Number(record(s.areaStyle).opacity)*100:undefined))));
-  add(result,"charts.color",consensus(series.map(s=>typeof s.color==="string"?s.color:undefined)));
+  const palette=Array.isArray(o.color)?o.color:[o.color];
+  add(result,"charts.color",consensus(all.map((s,i)=>{
+    const color=(s.type==="line"?record(s.lineStyle).color:undefined)??record(s.itemStyle).color??s.color??palette[i%palette.length];
+    return typeof color==="string"&&color.trim()?color.trim():undefined;
+  })));
   return result;
 }
+/** Apply the documented HA ECharts theme defaults to unmodified options.
+ * Defaults are used only where the native input is absent, never to replace
+ * a component-specific setting. */
+export function nativeChartObservation(options:unknown,series:unknown,colors:unknown[]):Observation{
+  const o=record(options);
+  const axis=(a:Options)=>({...a,show:a.show??true,axisLabel:{show:true,...record(a.axisLabel)},
+    splitLine:{show:a.type==="category"?false:true,...record(a.splitLine)}});
+  const prepared=records(series).map(s=>s.type==="line"?{...s,smooth:s.smooth??false,showSymbol:s.showSymbol??true,
+    lineStyle:{width:1.5,...record(s.lineStyle)},...(s.areaStyle?{areaStyle:{opacity:.7,...record(s.areaStyle)}}:{})}:s);
+  return chartObservation({...o,series:prepared,color:o.color??colors,xAxis:records(o.xAxis).map(axis),yAxis:records(o.yAxis).map(axis),
+    tooltip:records(o.tooltip).map(t=>({show:true,...t}))});
+}
+
 export function gaugeObservation(element: HTMLElement): Observation {
   const result: Observation = {};
   const host = element as HTMLElement & {levels?: unknown[]; needle?: boolean};
@@ -63,19 +81,22 @@ export function observeVisuals(root: HTMLElement, overrides: Values): Observatio
     if(node instanceof HTMLElement && node.localName==="mha-theme-park-editor")return;
     if(node instanceof HTMLElement && node.localName==="ha-chart-base"){
       if(!node.getClientRects().length)return;
-      if(overrides["charts.style"]===undefined||overrides["charts.style"]==="native"||overrides["charts.style"]==="filled"){
-        const host=node as HTMLElement & {chart?:{getOption():unknown}};
-        try{
-          if(host.chart){
-            const options=host.chart.getOption(), series=records(record(options).series);
-            if(series.length&&series.every(s=>s.type==="line"||s.type==="bar")){
-              const observed=chartObservation(options);
-              charts.push(observed);
-              if(series.some(s=>s.type==="line"))lineCharts.push(observed);
-            }
+      const host=node as HTMLElement & {chart?:{getOption():unknown};data?:unknown;options?:unknown};
+      try{
+        if(host.chart){
+          const raw=nativeChartInputs.get(host);
+          const current=host.chart.getOption();
+          const original=raw?.series??(raw?host.data:record(current).series);
+          const series=records(original);
+          if(series.length&&series.every(s=>s.type==="line"||s.type==="bar")){
+            const style=getComputedStyle(host);
+            const colors=series.map((_,i)=>style.getPropertyValue(`--graph-color-${i+1}`).trim()||style.getPropertyValue(`--color-${i+1}`).trim());
+            const observed=raw?nativeChartObservation(raw.options??host.options,original,colors):chartObservation(current);
+            charts.push(observed);
+            if(series.some(s=>s.type==="line"))lineCharts.push(observed);
           }
-        }catch{/* incompatible host */}
-      }
+        }
+      }catch{/* incompatible host */}
       return;
     }
     if(node instanceof HTMLElement && node.localName==="ha-gauge"){
@@ -89,13 +110,10 @@ export function observeVisuals(root: HTMLElement, overrides: Values): Observatio
   walk(root);
   const result={...mergeObservations(charts),...mergeObservations(gauges)};
   const lineValues=mergeObservations(lineCharts);
-  for(const key of ["charts.smooth","charts.points","charts.lineWidth","charts.fill","charts.color"]){
+  for(const key of ["charts.smooth","charts.points","charts.lineWidth","charts.fill"]){
     delete result[key];
     if(lineValues[key]!==undefined)result[key]=lineValues[key]!;
   }
-  for(const key of Object.keys(result))if(Object.hasOwn(overrides,key))delete result[key];
-  if(overrides["charts.style"]==="filled")delete result["charts.fill"];
-  // The chart adapter may inject an accent even without an explicit chart color.
-  if(overrides["palette.accent"]!==undefined||Object.keys(overrides).some(k=>k.startsWith("charts.")))delete result["charts.color"];
+  for(const key of Object.keys(result))if(key.startsWith("gauges.")&&Object.hasOwn(overrides,key))delete result[key];
   return result;
 }

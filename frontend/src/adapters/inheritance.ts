@@ -123,6 +123,11 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])
         result[key] = "Natif";
       const bars=values["charts.style"]==="vertical-bars"||values["charts.style"]==="horizontal-bars";
+      // HA's native chart theme defines these stable defaults; the editor
+      // uses observed component-specific options when available.
+      result["charts.lineWidth"]="1.5";
+      result["charts.smooth"]="Non";
+      result["charts.color"]=css("color",chosen(["palette.accent","palette.primary"],"var(--graph-color-1,var(--color-1,var(--primary-color)))"));
       result["charts.barInterval"] = bars||values["charts.barMethod"]!==undefined ? "Automatique" : "Aucun";
       result["charts.barMethod"] = "Moyenne";
       result["charts.barSpacing"] = "30";

@@ -4,6 +4,7 @@ import { isMoreInfoStatistics, moreInfoBand, MoreInfoAggregationLabel } from "./
 
 type Options = Record<string, unknown>;
 type Series = Options;
+export const nativeChartInputs=new WeakMap<HTMLElement,{options?:Options;series?:Series[]}>();
 type ChartHost = HTMLElement & {
   data?: Series | Series[];
   options?: Options;
@@ -22,7 +23,8 @@ const asArray = (value: unknown): Options[] => Array.isArray(value) ? value : va
 const record = (value: unknown): Options => value && typeof value === "object" && !Array.isArray(value) ? value as Options : {};
 const has = (values: Values, key: string) => Object.hasOwn(values, "charts." + key);
 const get = (values: Values, key: string) => values["charts." + key];
-export const chartRequested = (values: Values) => Object.keys(values).some(key => key.startsWith("charts.")) || typeof values["palette.accent"] === "string";
+const chartPaletteKeys=new Set(["palette.primary","palette.accent","palette.text","palette.secondaryText","palette.border","palette.card","palette.info"]);
+export const chartRequested = (values: Values) => Object.keys(values).some(key => key.startsWith("charts.")||chartPaletteKeys.has(key));
 export function numericSeries(data: unknown): boolean {
   const series = asArray(data);
   return !!series.length && series.every(s => s.type === "line" || s.type === "bar");
@@ -121,7 +123,7 @@ export function styleChartSeries(series: Series[], values: Values, horizontal: b
       if (has(values, "lineWidth")) s.lineStyle = { ...record(s.lineStyle), width: get(values, "lineWidth") };
       if (has(values, "fill") && style !== "filled") s.areaStyle = { ...record(s.areaStyle), opacity: Number(get(values, "fill")) / 100 };
     }
-    const color = get(values, "color") ?? (series.length === 1 ? values["palette.accent"] : undefined);
+    const color = get(values, "color") ?? (series.length === 1 ? values["palette.accent"] ?? values["palette.primary"] : undefined);
     if (typeof color === "string") {
       s.color = color;
       s.itemStyle = { ...record(s.itemStyle), color: s.color };
@@ -156,7 +158,7 @@ export class NativeCharts {
   constructor(private changed: () => void) {}
   apply(elements: ReadonlySet<HTMLElement>, values: Values): { count: number; fallback: number } {
     const active = chartRequested(values);
-    const filtered = Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("charts.") || key === "palette.accent"));
+    const filtered = Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("charts.") || chartPaletteKeys.has(key)));
     for (const [element, binding] of this.#bindings) {
       if (!active || !elements.has(element) || !element.isConnected) this.#restore(binding);
     }
@@ -165,12 +167,11 @@ export class NativeCharts {
     for (const element of elements) {
       const host = element as ChartHost;
       const resolved = { ...filtered };
-      if (typeof resolved["charts.color"] !== "string" && typeof resolved["palette.accent"] !== "string") {
-        const computed = getComputedStyle(host);
-        const accent = computed.getPropertyValue("--accent-color").trim() || computed.getPropertyValue("--primary-color").trim();
-        if (accent && CSS.supports("color", accent)) resolved["palette.accent"] = accent;
-      }
-      const signature = JSON.stringify(resolved);
+      // Only explicit palette/chart preferences may affect the series.
+      // Native chart colors remain intact for unrelated overrides.
+      const computed=getComputedStyle(host);
+      const themeSignature=["--graph-color-1","--color-1","--primary-text-color","--secondary-text-color","--divider-color","--ha-card-background","--info-color"].map(key=>computed.getPropertyValue(key));
+      const signature = JSON.stringify([resolved,themeSignature]);
       if (this.#failed.has(host) || !numericSeries(host.data) || typeof host._createOptions !== "function" || typeof host._getSeries !== "function" ||
         typeof host._setupChart !== "function") { fallback++; continue; }
       let binding = this.#bindings.get(host);
@@ -198,6 +199,7 @@ export class NativeCharts {
               (host.getRootNode() as ShadowRoot).host?.localName === "state-history-chart-line")),
           patchedOptions: () => {
             const options = originalOptions.call(host);
+            const original=nativeChartInputs.get(host)??{};original.options=options;nativeChartInputs.set(host,original);
             const horizontal=next.horizontal();
             const info=infoPlan(next.values,horizontal);
             const styled=numericSeries(host.data) ? styleChartOptions(options,next.values,horizontal) : options;
@@ -215,6 +217,7 @@ export class NativeCharts {
           },
           patchedSeries: () => {
             const series = originalSeries.call(host);
+            const original=nativeChartInputs.get(host)??{};original.series=series;nativeChartInputs.set(host,original);
             const horizontal=next.horizontal();
             const pixels=Math.max(0,(horizontal?host.clientHeight:host.clientWidth)-64);
             const info=infoPlan(next.values,horizontal);
@@ -280,6 +283,7 @@ export class NativeCharts {
       if (binding.ownZoom) Object.defineProperty(host, "_hasZoomableXAxis", binding.ownZoom);
       else Reflect.deleteProperty(host, "_hasZoomableXAxis");
     }
+    nativeChartInputs.delete(host);
     this.#bindings.delete(host);
     if (refresh && host.isConnected && host.chart) void Promise.resolve().then(() => host._setupChart()).catch(() => undefined);
   }
