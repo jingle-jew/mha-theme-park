@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { definitions } from "../src/registry";
-import { moduleIds, moduleKeys, moduleOf } from "../src/modules/registry";
+import { moduleIds, moduleKeys, moduleOf, suspensionKey } from "../src/modules/registry";
 import { Draft } from "../src/draft";
-import { resolve, type PreferenceDocument } from "../src/preferences";
+import { resolve, resolveRaw, resetEntries, type PreferenceDocument } from "../src/preferences";
 import type { Entry } from "../src/registry";
 
 describe("module ownership", () => {
@@ -23,6 +23,30 @@ describe("module ownership", () => {
 });
 
 describe("scoped module suspension", () => {
+  it("explicit reset masks inherited preferences without changing the shared document", () => {
+    const shared: PreferenceDocument = {owner:"shared",dashboard:"",revision:1,entries:{"shape.cards":{value:"30px",apply:"frontend"}}};
+    const personal: PreferenceDocument = {owner:"personal",dashboard:"",revision:2,entries:resetEntries({owner:"personal",dashboard:""})};
+    expect(resolve([shared,personal],undefined,"light")).toEqual({});
+    expect(resolveRaw([shared,personal],"lovelace","light")["module.shapes.suspended"]).toBe(true);
+    expect(personal.entries["module.screensaver.suspended"]).toBeUndefined();
+    expect(shared.entries["shape.cards"]?.value).toBe("30px");
+    personal.entries["module.shapes.suspended"]={value:false,apply:"frontend"};
+    expect(resolve([shared,personal],"lovelace","light")["shape.cards"]).toBe("30px");
+  });
+  it("defaults every module to suspended without materializing preferences", () => {
+    const raw = resolveRaw([],undefined,"light");
+    for(const id of moduleIds) expect(raw[suspensionKey(id)]).toBe(true);
+    expect(resolve([],undefined,"light")).toEqual({});
+    const doc: PreferenceDocument = {owner:"personal",dashboard:"",revision:1,entries:{"palette.primary@dark":{value:"#123456",apply:"frontend"}}};
+    expect(resolveRaw([doc],undefined,"light")[suspensionKey("palette")]).toBe(false);
+    expect(resolveRaw([doc],undefined,"dark")[suspensionKey("cards")]).toBe(true);
+    doc.entries[suspensionKey("palette")]={value:true,apply:"frontend"};
+    expect(resolve([doc],undefined,"dark")).toEqual({});
+    doc.entries[suspensionKey("palette")]={value:false,apply:"frontend"};
+    expect(resolve([doc],undefined,"dark")["palette.primary"]).toBe("#123456");
+    doc.entries={};
+    expect(resolveRaw([doc],undefined,"dark")[suspensionKey("palette")]).toBe(true);
+  });
   it("removes only the suspended module and retains explicit overrides in storage", () => {
     const shared: PreferenceDocument = { owner: "shared", dashboard: "", revision: 1, entries: {
       "cards.opacity": { value: 0, apply: "frontend" },

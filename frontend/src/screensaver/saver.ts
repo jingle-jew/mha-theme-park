@@ -13,21 +13,33 @@ export class ScreenSaver {
     dialog.dataset.mhaOwned = "";
     dialog.dataset.mhaSaver = preview ? "preview" : "active";
     dialog.setAttribute("aria-label", preview ? "Aperçu de la veille" : "Écran de veille");
-    const base = makeBackground(values["wall.saverKind"], values["wall.saverColor"], values["wall.saverEnd"], values["wall.saverImage"]);
-    const dim = typeof values["wall.saverDim"] === "number" ? values["wall.saverDim"] : 78;
+    const base = makeBackground(values["screensaver.kind"], values["screensaver.color"], values["screensaver.end"], values["screensaver.image"]);
+    const dim = typeof values["screensaver.dim"] === "number" ? values["screensaver.dim"] : 78;
     dialog.style.cssText = "box-sizing:border-box;position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:none;overflow:hidden;background:transparent;color:white;";
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
     button.setAttribute("aria-label", preview ? "Fermer l’aperçu de veille" : "Réveiller l’écran");
     button.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;";
-    if (base) button.style.background = base;
-    button.style.backgroundSize = "cover";
-    button.style.backgroundPosition = "center";
+    // Filter only the background, never the clock or its dimming overlay.
+    // Extend the painted surface by three standard deviations to avoid
+    // sampling transparent pixels at the viewport edges.
+    const background = document.createElement("span");
+    background.dataset.mhaSaverBackground = "";
+    background.setAttribute("aria-hidden", "true");
+    const rawBlur = values["screensaver.blur"];
+    const blur = typeof rawBlur === "string" && /^\d+(?:\.\d+)?px$/.test(rawBlur)
+      ? Math.min(32, Math.max(0, parseFloat(rawBlur))) : 0;
+    background.style.cssText = "position:absolute;pointer-events:none;background-size:cover;background-position:center;";
+    background.style.inset = `${-Math.ceil(blur * 3)}px`;
+    if (base) background.style.backgroundImage = values["screensaver.kind"] === "solid" ? "none" : base;
+    if (base && values["screensaver.kind"] === "solid") background.style.backgroundColor = base;
+    if (blur > 0) background.style.filter = `blur(${blur}px)`;
+    button.append(background);
     const veil = document.createElement("span");
     veil.setAttribute("aria-hidden", "true");
     veil.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / ${dim}%);pointer-events:none`;
-    if (values["wall.saverClock"] === true) {
+    if (values["screensaver.clock"] === true) {
       const clock = document.createElement("time");
       clock.style.cssText = "font:600 clamp(3rem,12vmin,9rem)/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 7px #000b";
       const update = () => {

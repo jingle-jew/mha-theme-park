@@ -1,6 +1,5 @@
-import type { Hass, Unsubscribe } from "./ha";
-import { stopSubscription } from "./ha";
-import { dashboardPattern, definitions, setting, sanitizeEntries, type Entries, type Mode, type Values } from "./registry";
+import type { Hass } from "./ha";
+import { dashboardPattern, definitions, setting, sanitizeEntries, migrateScreensaverEntries, type Entries, type Mode, type Values } from "./registry";
 import { moduleIds, moduleOf, suspensionKey } from "./modules/registry";
 
 export type Owner = "shared" | "personal" | "device";
@@ -17,6 +16,13 @@ export function getDocument(documents: PreferenceDocument[], key: DocumentKey): 
   return documents.find((document) => sameKey(document, key)) ?? { ...key, revision: 0, entries: {} };
 }
 
+/** Explicit suspension masks inherited visual values after a profile reset.
+ * Screen saver is device-local; never write its state to server documents. */
+export function resetEntries(key: DocumentKey): Entries {
+  return Object.fromEntries(moduleIds.filter(id=>key.owner==="device" || id!=="screensaver")
+    .map(id=>[suspensionKey(id),{value:true,apply:key.dashboard?"dashboards":"frontend"}]));
+}
+
 export function resolveRaw(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
   const priorities: DocumentKey[] = [{ owner: "shared", dashboard: "" }];
   if (dashboard) priorities.push({ owner: "shared", dashboard });
@@ -24,14 +30,25 @@ export function resolveRaw(documents: PreferenceDocument[], dashboard: string | 
   if (dashboard) priorities.push({ owner: "personal", dashboard });
   priorities.push({ owner: "device", dashboard: "" });
 
+  return resolveDocumentsRaw(documents,priorities,dashboard,mode);
+}
+
+function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentKey[],dashboard:string|undefined,mode:Mode):Values {
   const result: Values = {};
+  const legacyConfigured = new Set<string>();
   for (const key of priorities) {
     const entries = getDocument(documents, key).entries;
     const keys = new Set([...Object.keys(definitions), ...Object.keys(entries).map(id => id.split("@")[0]!)]);
     for (const id of keys) {
       const definition = setting(id);
-      if (!definition) continue;
+      if (!definition || (definition.device && key.owner!=="device")) continue;
       const applicable = (entry: Entries[string] | undefined) => entry && (entry.apply === "frontend" || dashboard !== undefined || (!key.dashboard && (id.startsWith("frame.") || definition.interfaceWide)));
+      // Existing documents with visual overrides but no explicit state
+      // predate opt-in. Keep those modules active across both color modes.
+      const module = moduleOf(id);
+      if (module && !id.startsWith("module.") &&
+          (applicable(entries[id]) || applicable(entries[`${id}@light`]) || applicable(entries[`${id}@dark`])))
+        legacyConfigured.add(module);
       const specific = definition.modes ? entries[`${id}@${mode}`] : undefined;
       const general = entries[id];
       const entry = applicable(specific) ? specific : applicable(general) ? general : undefined;
@@ -44,11 +61,38 @@ export function resolveRaw(documents: PreferenceDocument[], dashboard: string | 
       }
     }
   }
+  // Older preferences and presets used the task setting for both panels.
+  // An explicit calendar choice (including false) always takes precedence.
+  if (result["native.calendar"] === undefined && result["native.todo"] !== undefined)
+    result["native.calendar"] = result["native.todo"];
+  for (const module of moduleIds) {
+    const key = suspensionKey(module);
+    if (result[key] === undefined) result[key] = !legacyConfigured.has(module);
+  }
+  if (result[suspensionKey("animations")] === false) {
+    result["animations.sidebarItems"] ??= true;
+    result["animations.settingsItems"] ??= true;
+    result["animations.duration"] ??= 160;
+  }
+  if(result[suspensionKey("screensaver")]===false){
+    result["screensaver.delay"] ??= 120;
+    result["screensaver.clock"] ??= true;
+    result["screensaver.dim"] ??= 78;
+  }
   return result;
 }
 
 export function resolve(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
-  const raw = resolveRaw(documents, dashboard, mode);
+  return activeValues(resolveRaw(documents,dashboard,mode));
+}
+
+export function resolveDeviceRaw(document:PreferenceDocument|undefined,dashboard:string|undefined,mode:Mode):Values {
+  return resolveDocumentsRaw(document?[document]:[],[deviceScope],dashboard,mode);
+}
+export function resolveDevice(document:PreferenceDocument|undefined,dashboard:string|undefined,mode:Mode):Values {
+  return activeValues(resolveDeviceRaw(document,dashboard,mode));
+}
+function activeValues(raw:Values):Values {
   const suspended = new Set(moduleIds.filter(id => raw[suspensionKey(id)] === true));
   return Object.fromEntries(Object.entries(raw).filter(([key]) => {
     const id = moduleOf(key);
@@ -70,68 +114,73 @@ function readSnapshot(data: Snapshot): Snapshot {
   };
 }
 
-export class PreferenceClient {
-  #stop?: Unsubscribe;
-
-  constructor(private hass: Hass) {}
-
-  async load(): Promise<Snapshot> {
-    return readSnapshot(await this.hass.callWS<Snapshot>({ type: "mha_theme_park/get" }));
-  }
-
-  async subscribe(callback: (snapshot: Snapshot) => void): Promise<void> {
-    this.#stop = await this.hass.connection.subscribeMessage<Snapshot>((value) => {
-      try {
-        callback(readSnapshot(value));
-      } catch {
-        callback(emptySnapshot);
-      }
-    }, { type: "mha_theme_park/subscribe" }, { resubscribe: false });
-  }
-
-  async save(document: PreferenceDocument): Promise<Snapshot> {
-    return readSnapshot(await this.hass.callWS<Snapshot>({ ...document, type: "mha_theme_park/put" }));
-  }
-
-  async resetAll(owner: "shared" | "personal", documents: PreferenceDocument[]): Promise<Snapshot> {
-    const revisions = Object.fromEntries(documents.filter((document) => document.owner === owner)
-      .map((document) => [document.dashboard, document.revision]));
-    return readSnapshot(await this.hass.callWS<Snapshot>({ type: "mha_theme_park/reset_all", owner, revisions }));
-  }
-
-  async enable(revision: number, enabled: boolean): Promise<Snapshot> {
-    return readSnapshot(await this.hass.callWS<Snapshot>({ type: "mha_theme_park/enable", revision, enabled }));
-  }
-
-  dispose(): void {
-    stopSubscription(this.#stop);
-    this.#stop = undefined;
-  }
+/** The legacy server document is read once, solely for migration. */
+export async function loadLegacy(hass: Hass): Promise<Snapshot> {
+  const snapshot=readSnapshot(await hass.callWS<Snapshot>({type:"mha_theme_park/get"}));
+  if(snapshot.available===false)throw Error("Legacy preferences unavailable");
+  return snapshot;
 }
 
-export const deviceKey = (user: string): string => `mha-theme-park:v1:${user}`;
-const deviceScope: DocumentKey = { owner: "device", dashboard: "" };
+export const deviceKey = (user: string): string => `mha-theme-park:v2:${user}`;
+export const legacyDeviceKey = (user: string): string => `mha-theme-park:v1:${user}`;
+export const deviceScope: DocumentKey = {owner:"device",dashboard:""};
+export interface DeviceDocument extends PreferenceDocument {enabled:boolean}
+const emptyDevice = (): DeviceDocument => ({...deviceScope,revision:0,entries:{},enabled:true});
 
-export function readDevice(user: string): PreferenceDocument {
-  try {
-    const raw = JSON.parse(localStorage.getItem(deviceKey(user)) ?? "null");
-    if (raw && Number.isSafeInteger(raw.revision) && raw.revision >= 0) {
-      return { ...deviceScope, revision: raw.revision, entries: sanitizeEntries(raw.entries, true, false) };
+/** Only explicitly configured entries are migrated. Collapse the old hierarchy
+ * at the chosen dashboard, preserving light/dark precedence and map merging.
+ * Keep the original storage untouched for rollback. */
+export function migrateLegacy(documents: PreferenceDocument[], dashboard?: string): Entries {
+  const priorities: DocumentKey[] = [{owner:"shared",dashboard:""}];
+  if(dashboard)priorities.push({owner:"shared",dashboard});
+  priorities.push({owner:"personal",dashboard:""});
+  if(dashboard)priorities.push({owner:"personal",dashboard});
+  priorities.push(deviceScope);
+  const result: Entries = {};
+  for(const scope of priorities){
+    const entries=getDocument(documents,scope).entries;
+    for(const [key,entry] of Object.entries(entries)){
+      const def=setting(key);
+      if(!def||def.device&&scope.owner!=="device")continue;
+      if(!key.includes("@")&&def.modes){delete result[key+"@light"];delete result[key+"@dark"];}
+      const old=result[key];
+      const value=(def.type==="icons"||def.type==="colors")&&old&&typeof old.value==="object"&&typeof entry.value==="object"?{...old.value,...entry.value}:entry.value;
+      result[key]={value,apply:def.application??"frontend"};
     }
-  } catch {
-    // Browser storage can be unavailable or cleared independently.
+    // Within the same scope explicit mode-specific entries always win.
+    for(const [key,entry] of Object.entries(entries))if(key.includes("@")&&setting(key))result[key]={value:entry.value,apply:setting(key)!.application??"frontend"};
   }
-  return { ...deviceScope, revision: 0, entries: {} };
+  return sanitizeEntries(result,true,false);
 }
 
-export async function saveDevice(user: string, document: PreferenceDocument): Promise<PreferenceDocument> {
-  const key = deviceKey(user);
-  const commit = () => {
-    if (readDevice(user).revision !== document.revision) throw { code: "conflict" };
-    const entries = sanitizeEntries(document.entries, true, false);
-    const next = { ...deviceScope, revision: document.revision + 1, entries };
-    localStorage.setItem(key, JSON.stringify({ revision: next.revision, entries }));
-    return next;
-  };
-  return navigator.locks ? navigator.locks.request(key, commit) : commit();
+export function readDevice(user:string):DeviceDocument|undefined {
+  const stored=localStorage.getItem(deviceKey(user));
+  if(stored===null)return;
+  const raw=JSON.parse(stored);
+  if(!raw||!Number.isSafeInteger(raw.revision)||raw.revision<0||typeof raw.enabled!=="boolean")throw Error("Invalid local preferences");
+  return {...deviceScope,revision:raw.revision,entries:sanitizeEntries(raw.entries,true,false),enabled:raw.enabled};
+}
+function persist(user:string,document:DeviceDocument):DeviceDocument {
+  localStorage.setItem(deviceKey(user),JSON.stringify({revision:document.revision,entries:document.entries,enabled:document.enabled}));
+  return document;
+}
+async function locked<T>(user:string,fn:()=>T):Promise<T>{
+  return navigator.locks?navigator.locks.request(deviceKey(user),fn):fn();
+}
+export async function initializeDevice(user:string,legacy:Snapshot,dashboard?:string):Promise<DeviceDocument>{
+  return locked(user,()=>{
+    const existing=readDevice(user);if(existing)return existing;
+    let local=emptyDevice();
+    const old=localStorage.getItem(legacyDeviceKey(user));
+    if(old!==null){const parsed=JSON.parse(old);local={...local,entries:migrateScreensaverEntries(parsed?.entries)};}
+    return persist(user,{...local,revision:1,enabled:legacy.enabled,entries:migrateLegacy([...legacy.documents,local],dashboard)});
+  });
+}
+export async function saveDevice(user:string,document:PreferenceDocument,enabled?:boolean):Promise<DeviceDocument>{
+  return locked(user,()=>{
+    const current=readDevice(user);
+    if(!current||current.revision!==document.revision)throw {code:"conflict"};
+    if(!sameKey(document,deviceScope))throw Error("Only local preferences are writable");
+    return persist(user,{...deviceScope,revision:current.revision+1,entries:sanitizeEntries(Object.fromEntries(Object.entries(document.entries).map(([key,e])=>[key,{...e,apply:setting(key)?.application??"frontend"}])),true,false),enabled:enabled??current.enabled});
+  });
 }

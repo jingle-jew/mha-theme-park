@@ -2,13 +2,25 @@ import { describe, expect, it } from "vitest";
 import { definitions } from "../src/registry";
 import { numericSeries, styleChartOptions, styleChartSeries, supportsHorizontal } from "../src/adapters/charts";
 import { gaugeColor, gaugeFraction } from "../src/adapters/gauges";
-import { aggregatePoints, barPlan, intervalMinutes } from "../src/adapters/bar-aggregation";
+import { aggregationRequested, aggregatePoints, barPlan, intervalMinutes } from "../src/adapters/bar-aggregation";
 import { moreInfoBand, aggregationLabel } from "../src/adapters/more-info-bars";
+import { chartObservation, consensus, mergeObservations } from "../src/adapters/visual-inheritance";
 
 const options = { xAxis: { type: "time", min: 0, max: 100 }, yAxis: { type: "value", name: "°C" }, tooltip: { trigger: "axis" } };
 const data = [[0, -5], [10, 20]];
 const series = [{ type: "line", id: "sensor.test", data, step: "end", lineStyle: { width: 1.5 } }];
 describe("native visual adapters", () => {
+  it("reads native chart options without replacing missing values with false",()=>{
+    const chart={xAxis:[{show:true,axisLabel:{show:true},splitLine:{show:true}}],yAxis:[{show:true,axisLabel:{show:true},splitLine:{show:false}}],
+      series:[{type:"line",step:"end",smooth:true,showSymbol:false,lineStyle:{width:1.5},color:"#123456"}],tooltip:[{show:true}]};
+    expect(chartObservation(chart)).toEqual({"charts.axisX":"Oui","charts.axisY":"Oui","charts.grid":"Variable","charts.tooltip":"Oui",
+      "charts.smooth":"Non","charts.points":"Non","charts.lineWidth":"1.5","charts.fill":"0","charts.color":"#123456"});
+    expect(chartObservation({series:[{type:"line"}]})).toEqual({"charts.fill":"0"});
+    expect(chartObservation({series:[{type:"custom"}],xAxis:chart.xAxis})).toEqual({});
+    expect(consensus(["Oui",undefined])).toBeUndefined();
+    expect(consensus(["Oui","Non",undefined])).toBe("Variable");
+    expect(mergeObservations([{"charts.smooth":"Oui"},{"charts.smooth":"Non"}])).toEqual({"charts.smooth":"Variable"});
+  });
   it("uses the accent for a single series, with explicit chart color taking precedence", () => {
     const accent = {"palette.accent":"#ff9900"};
     const [styled] = styleChartSeries(series, accent, false);
@@ -72,6 +84,26 @@ describe("native visual adapters", () => {
     expect(reduce("last-value")[0]![1]).toBe(-2);
     expect(reduce("sum-values")[0]![1]).toBe(2);
   });
+  it("aggregates compatible curves only when requested and keeps all original samples on reset", () => {
+    const data=Array.from({length:288},(_,i)=>[i*300000,10+i%4]);
+    const source=[{type:"line",data,step:"end",sampling:"lttb"}];
+    const context={axis:{type:"time",min:0,max:86400000},pixels:480};
+    for(const style of ["native","filled"]){
+      const base={"charts.style":style};
+      expect(aggregationRequested(base)).toBe(false);
+      expect(styleChartSeries(source,base,false,context)[0]!.data).toBe(data);
+      const aggregate=styleChartSeries(source,{...base,"charts.barInterval":"240","charts.barMethod":"maximum"},false,context)[0]!;
+      expect(aggregate.type).toBe("line");
+      expect(aggregate.data).toHaveLength(6);
+      expect((aggregate.data as number[][])[0]).toEqual([7200000,13]);
+      expect(aggregate.sampling).toBe("none");
+      expect(styleChartSeries(source,{...base,"charts.barInterval":"none","charts.barMethod":"maximum"},false,context)[0]!.data).toBe(data);
+      expect(styleChartSeries(source,{...base,"charts.barMethod":"minimum"},false,context)[0]!.data).toHaveLength(24);
+    }
+    expect(styleChartSeries(source,{"charts.style":"vertical-bars","charts.barInterval":"none"},false,context)[0]!.data).toBe(data);
+    expect(styleChartSeries([{...source[0]!,stack:"complex"}],{"charts.barInterval":"240"},false,context)[0]!.data).toBe(data);
+    expect(source[0]!.data).toHaveLength(288);
+  });
   it("contains exactly four variants per module", () => {
     expect(definitions["charts.style"]!.choices).toEqual(["native","filled","vertical-bars","horizontal-bars"]);
     expect(definitions["gauges.style"]!.choices).toEqual(["native","graduated","vertical-slider","horizontal-slider"]);
@@ -89,7 +121,9 @@ describe("native visual adapters", () => {
     expect(styleChartSeries(series, { "charts.style":"vertical-bars" }, false)[0]).toMatchObject({ type:"bar", data });
     expect(series[0]!.type).toBe("line");
     expect(series[0]!.step).toBe("end");
-    expect(styleChartSeries(series, { "charts.style":"native", "charts.smooth":true }, false)[0]).not.toHaveProperty("step");
+    expect(styleChartSeries(series, { "charts.style":"native", "charts.smooth":true }, false)[0]).toMatchObject({smooth:true,step:false});
+    expect(styleChartSeries(series, { "charts.style":"native", "charts.smooth":false }, false)[0]).toMatchObject({smooth:false,step:false});
+    expect(styleChartSeries(series, { "charts.style":"native" }, false)[0]!.step).toBe("end");
   });
   it("transposes simple numeric graphs only", () => {
     expect(supportsHorizontal(options, series)).toBe(true);

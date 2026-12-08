@@ -1,0 +1,55 @@
+import {expect,test} from "@playwright/test";
+import {login,connect} from "../lab/provision.mjs";
+import {swatch,visualSlider,setVisualSlider} from "./visual-controls";
+test("active palette swatches reflect theme, preserve alpha, cancel and autosave",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const old=await read();
+  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  try{
+    const entry=(value:any)=>({value,apply:"frontend"});
+    await put({"palette.primary":entry("#654321"),"palette.accent":entry("#235689"),"palette.card":entry("#aabbcc"),"cards.color":entry("#12345680")});
+    await page.goto("/mha-theme-park/cards");
+    const field=swatch(page,"cards.color"),editor=page.locator("mha-theme-park-editor"),modal=editor.locator("ha-dialog");
+    await expect(field).toBeVisible();
+    await expect.poll(()=>editor.evaluate(e=>getComputedStyle(e).getPropertyValue("--primary-color").trim())).toBe("#654321");
+    const initial=await read();
+    await field.click();
+    const primary=modal.locator('button[data-palette-roles~="palette.primary"]'),accent=modal.locator('button[data-palette-roles~="palette.accent"]');
+    await expect(primary.locator("span")).toHaveCSS("background-color","rgb(101, 67, 33)");
+    await expect(accent.locator("span")).toHaveCSS("background-color","rgb(35, 86, 137)");
+    await expect(modal.locator('button[data-palette-roles~="palette.card"] span')).toHaveCSS("background-color","rgb(170, 187, 204)");
+    await expect(modal.locator('label[for="advanced-color-alpha"] output')).toHaveText("50 %");
+    await primary.click();
+    await expect(primary).toHaveAttribute("aria-pressed","true");
+    await expect(modal.locator("mha-color-sliders")).toHaveJSProperty("rgb",[101,67,33]);
+    await expect(modal.locator('label[for="advanced-color-alpha"] output')).toHaveText("50 %");
+    expect((await read()).entries).toEqual(initial.entries);
+    await modal.getByRole("button",{name:"Annuler",exact:true}).click();
+    await expect(modal).not.toBeVisible();
+    expect((await read()).entries).toEqual(initial.entries);
+    await field.click();await accent.click();
+    await modal.getByRole("button",{name:"Appliquer",exact:true}).click();
+    await expect.poll(async()=> (await read()).entries["cards.color"]?.value).toBe("#23568980");
+    await expect(modal).not.toBeVisible();
+    // A change of effective theme colors must be reflected without a reload.
+    await put({...((await read()).entries),"palette.primary":entry("#bbaa99"),"palette.accent":entry("#112233")});
+    await expect.poll(()=>editor.evaluate(e=>getComputedStyle(e).getPropertyValue("--primary-color").trim())).toBe("#bbaa99");
+    await field.click();
+    await expect(primary.locator("span")).toHaveCSS("background-color","rgb(187, 170, 153)");
+    await expect(accent.locator("span")).toHaveCSS("background-color","rgb(17, 34, 51)");
+    await setVisualSlider(visualSlider(page,"advanced-color-alpha"),75);
+    await primary.focus();await page.keyboard.press("Enter");
+    await expect(modal.locator('label[for="advanced-color-alpha"] output')).toHaveText("75 %");
+    await modal.getByRole("button",{name:"Appliquer",exact:true}).click();
+    await expect.poll(async()=> (await read()).entries["cards.color"]?.value).toBe("#bbaa99bf");
+    await page.goto("/mha-theme-park/palette");
+    await editor.getByText("Créer à partir d’une couleur",{exact:true}).click();
+    await editor.locator("#palette-seed").click();
+    await expect(modal.locator(".color-palette")).toBeVisible();
+    await expect(modal.locator("#advanced-color-alpha")).toHaveCount(0);
+    await primary.click();await modal.getByRole("button",{name:"Appliquer",exact:true}).click();
+    await expect(editor.locator("#palette-seed span")).toHaveCSS("background-color","rgb(187, 170, 153)");
+  }finally{await put(old?.entries??{});ws.close();}
+});

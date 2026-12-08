@@ -1,0 +1,70 @@
+import {expect,test,type Page} from "@playwright/test";
+import {login} from "../lab/provision.mjs";
+
+const overflow=(page:Page)=>page.evaluate(()=>document.documentElement.scrollHeight-document.documentElement.clientHeight);
+const rootScroll=(page:Page)=>page.evaluate(()=>window.scrollY);
+const insets=async(page:Page,top:number,bottom:number)=>page.evaluate(({top,bottom})=>{
+  document.documentElement.style.setProperty("--app-safe-area-inset-top",top+"px");
+  document.documentElement.style.setProperty("--app-safe-area-inset-bottom",bottom+"px");
+},{top,bottom});
+async function prefs(page:Page,values:Record<string,string|boolean>){
+  await page.evaluate(async({values,asset})=>{
+    const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset),r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
+    r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
+    r.loaded=true;r.refresh();r.changed();
+  },{values,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+}
+test.use({viewport:{width:390,height:840},isMobile:true,hasTouch:true,userAgent:"Mozilla/5.0 (Linux; Android 17; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"});
+test("mobile MHA reserves safe areas exactly once and only scrolls content",async({page})=>{
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+  // Simulate the Companion App's initial insets before HA creates the panel.
+  // HA replaces the root inline theme styles during startup, so inject a
+  // temporary stylesheet rather than setting the inline variables too early.
+  await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>{
+    const style=document.createElement("style");
+    style.id="test-initial-safe-area";
+    style.textContent="html { --app-safe-area-inset-top:34px!important; --app-safe-area-inset-bottom:24px!important; }";
+    document.head.append(style);
+  }));
+  for(const route of ["/mha-theme-park","/mha-theme-park/palette"]){
+    await page.goto(route);
+    const editor=page.locator("mha-theme-park-editor"),bar=editor.locator(".top-app-bar"),row=bar.locator(".row"),content=editor.locator(".top-app-bar-fixed-adjust");
+    await expect(content).toBeVisible();
+    const registration=await page.evaluate(()=>(document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom);
+    expect(registration.handle_safe_area).toBe(true);
+    expect(registration.module_url).toMatch(/-[a-f0-9]{16}\/mha-theme-park\.js$/);
+    await expect(page.locator("ha-panel-custom").filter({has:page.locator("mha-theme-park-panel")})).toHaveCSS("padding-top","0px");
+    await expect.poll(()=>overflow(page)).toBe(0);
+    await expect.poll(()=>row.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(34);
+    await page.evaluate(()=>document.getElementById("test-initial-safe-area")?.remove());
+    await prefs(page,{"frame.enabled":true,"frame.margin":"14px","sidebar.floating":true});
+    for(const [top,bottom] of [[0,0],[34,0],[34,24],[48,34]]){
+      await insets(page,top!,bottom!);
+      await expect.poll(()=>overflow(page)).toBe(0);
+      await expect.poll(()=>bar.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(0);
+      await expect.poll(()=>row.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(top);
+      await expect.poll(()=>content.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(top!+56);
+      await expect.poll(()=>content.evaluate(e=>Math.round(e.getBoundingClientRect().bottom))).toBe(840);
+      await expect.poll(()=>content.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeGreaterThan(50);
+      await content.evaluate(e=>e.scrollTop=e.scrollHeight);
+      await expect.poll(()=>content.evaluate(e=>e.scrollTop)).toBeGreaterThan(50);
+      await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+      await expect.poll(()=>rootScroll(page)).toBe(0);
+      await expect.poll(()=>row.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(top);
+      await content.evaluate(e=>e.scrollTop=0);
+      await expect.poll(()=>content.evaluate(e=>e.scrollTop)).toBe(0);
+      await expect.poll(()=>row.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(top);
+    }
+  }
+  await page.setViewportSize({width:390,height:740});
+  await expect.poll(()=>overflow(page)).toBe(0);
+  await expect.poll(()=>page.locator("mha-theme-park-editor .top-app-bar-fixed-adjust").evaluate(e=>Math.round(e.getBoundingClientRect().bottom))).toBe(740);
+  // Native page navigation must not retain a MHA-specific safe-area override.
+  await page.goto("/config/dashboard");
+  const native=page.locator("ha-top-app-bar-fixed .top-app-bar").first();
+  await expect(native).toBeVisible();
+  await page.evaluate(()=>document.getElementById("test-initial-safe-area")?.remove());
+  await insets(page,34,24);
+  await expect(native).toHaveCSS("padding-top","34px");
+  await expect(page.locator("mha-theme-park-panel")).toHaveCount(0);
+});

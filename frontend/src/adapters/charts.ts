@@ -1,5 +1,5 @@
 import type { Values } from "../registry";
-import { barMode, barPlan, barSpacing, type BarContext } from "./bar-aggregation";
+import { aggregationRequested, barPlan, barSpacing, type BarContext } from "./bar-aggregation";
 import { isMoreInfoStatistics, moreInfoBand, MoreInfoAggregationLabel } from "./more-info-bars";
 
 type Options = Record<string, unknown>;
@@ -85,7 +85,7 @@ export function styleChartOptions(options: Options, values: Values, horizontal: 
 
 export function styleChartSeries(series: Series[], values: Values, horizontal: boolean, context?: BarContext): Series[] {
   const style = get(values, "style");
-  const plan = style === "vertical-bars" || horizontal ? barPlan(series, values, context) : undefined;
+  const plan = aggregationRequested(values) ? barPlan(series, values, context) : undefined;
   return series.map((source,index) => {
     if (source.type !== "line" && source.type !== "bar") return source;
     const s = { ...source };
@@ -107,10 +107,16 @@ export function styleChartSeries(series: Series[], values: Values, horizontal: b
       if (horizontal) s.encode = { x: 1, y: 0 };
     }
     if (s.type === "line") {
+      if (plan) {
+        s.data = plan.data[index];
+        s.sampling = "none";
+      }
       if (has(values, "points")) s.showSymbol = get(values, "points");
       if (has(values, "smooth")) {
         s.smooth = get(values, "smooth");
-        if (s.smooth === true) delete s.step;
+        // ECharts can retain old options during updates. Explicitly disable
+        // step interpolation in both modes so the toggle selects curved or straight lines.
+        s.step = false;
       }
       if (has(values, "lineWidth")) s.lineStyle = { ...record(s.lineStyle), width: get(values, "lineWidth") };
       if (has(values, "fill") && style !== "filled") s.areaStyle = { ...record(s.areaStyle), opacity: Number(get(values, "fill")) / 100 };
@@ -173,7 +179,7 @@ export class NativeCharts {
         const moreInfo = isMoreInfoStatistics(host);
         const aggregationLabel = moreInfo ? new MoreInfoAggregationLabel(host) : undefined;
         const infoPlan = (values: Values, horizontal: boolean) => {
-          if (!moreInfo || !barMode(values)) return;
+          if (!moreInfo || !aggregationRequested(values)) return;
           const axis = asArray(host.options?.xAxis)[0];
           return moreInfoBand(asArray(host.data), values, {axis,pixels:Math.max(0,(horizontal?host.clientHeight:host.clientWidth)-64)});
         };
@@ -215,7 +221,7 @@ export class NativeCharts {
             aggregationLabel?.update(info?.plan.minutes);
             if(info) {
               const styled=styleChartSeries([info.series],next.values,horizontal);
-              return styled.map(s=>({...s,data:info.plan.data[0],barWidth:info.plan.width,barGap:"0%"}));
+              return styled.map(s=>({...s,data:info.plan.data[0],...(s.type==="bar"?{barWidth:info.plan.width,barGap:"0%"}:{sampling:"none"})}));
             }
             return numericSeries(host.data) ? styleChartSeries(series, next.values, horizontal,
               {axis:asArray(host.options?.xAxis)[0],pixels}) : series;
@@ -231,7 +237,7 @@ export class NativeCharts {
             const size=this.#size(host);
             if(size===next.size)return;
             next.size=size;
-            if(barMode(next.values)) this.#refresh(next);
+            if(aggregationRequested(next.values)) this.#refresh(next);
           });
           next.observer.observe(host);
           this.#refresh(next);

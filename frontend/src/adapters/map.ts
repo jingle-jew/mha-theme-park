@@ -1,3 +1,4 @@
+import { cardShadow } from "./shadows";
 import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
 
@@ -21,7 +22,7 @@ export function mapRules(root: ShadowRoot, values: Values): string {
   const buttons = values["shape.buttons"];
   const border = values["cards.border"];
   const width = values["cards.borderWidth"];
-  const shadow = values["cards.shadow"];
+  const shadow = cardShadow(values);
   const base = typeof surface === "string" ? surface : "var(--ha-card-background,var(--card-background-color))";
   const paint = typeof opacity === "number" ? `color-mix(in srgb,${base} ${opacity}%,transparent)` :
     typeof surface === "string" ? surface : undefined;
@@ -31,8 +32,7 @@ export function mapRules(root: ShadowRoot, values: Values): string {
     typeof radius === "string" ? `border-radius:${radius}!important;` : "",
     typeof border === "string" ? `border-color:${border}!important;border-style:solid;` : "",
     typeof width === "string" ? `border-width:${width}!important;border-style:solid;` : "",
-    shadow === "none" ? "box-shadow:none!important;" : shadow === "soft" ? "box-shadow:0 2px 8px #0003!important;" :
-      shadow === "lifted" ? "box-shadow:0 8px 24px #0004!important;" : "",
+    shadow === undefined ? "" : `box-shadow:${shadow}!important;`,
   ].join("");
   if (host.localName === "hui-map-card" && floating && isNativeMapDashboard(host)) {
     // HA's panel map already accounts for bleed and overlays when fitting

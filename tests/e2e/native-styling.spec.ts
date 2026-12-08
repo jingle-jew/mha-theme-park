@@ -54,7 +54,7 @@ test("native compositions remain within a mobile viewport",async({page})=>{
     await expect.poll(()=>editor(page).locator("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
   }
   await page.goto("/mha-theme-park/palette");
-  await editor(page).getByRole("button",{name:"Couleur avancée · Couleur primaire"}).click();
-  await expect(editor(page).locator("#advanced-color-hex")).toBeVisible();
+  await editor(page).getByRole("button",{name:"Couleur primaire"}).click();
+  await expect(editor(page).locator("mha-color-sliders")).toBeVisible();
   await editor(page).locator("ha-dialog").getByRole("button",{name:"Annuler",exact:true}).click();
 });

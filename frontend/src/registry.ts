@@ -20,9 +20,8 @@ export type Definition = {
 export const definitions: Readonly<Record<string, Definition>> = source as typeof source & Record<string, Definition>;
 export const sections = {
   apparence: ["Palette", "Formes", "Cartes", "Arrière-plan"],
-  interface: ["Cadre flottant", "Dialogues", "Pages natives", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Icônes"],
+  interface: ["Cadre flottant", "Dialogues", "Pages natives", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Icônes", "Écran de veille"],
   portee: [],
-  mur: ["Mode mural", "Jour et nuit", "Fond mural", "Écran de veille"],
 } as const;
 
 export type PreferenceMap = Record<string, string>;
@@ -101,6 +100,32 @@ export function sanitizeEntries(input: unknown, device: boolean, dashboard: bool
     if (validValue(def, entry.value) && (def.type !== "css" || ++cssCount <= 200)) entries[key] = { value: entry.value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
   }
   return entries;
+}
+
+/** Upgrade only retained local preferences. Old wall presentation controls
+ * never take effect again. New entries win; an old inactive saver stays off. */
+export function migrateScreensaverEntries(input: unknown): Entries {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const old = input as Record<string,{value?:unknown} | undefined>;
+  const result = sanitizeEntries(input,true,false);
+  const names:Record<string,string> = {
+    "wall.saverDelay":"screensaver.delay","wall.saverClock":"screensaver.clock",
+    "wall.saverDim":"screensaver.dim","wall.saverKind":"screensaver.kind",
+    "wall.saverColor":"screensaver.color","wall.saverEnd":"screensaver.end",
+    "wall.saverImage":"screensaver.image",
+  };
+  const legacy = Object.keys(old).some(key=>key.startsWith("wall.saver"));
+  if (!legacy) return result;
+  // A modern document is authoritative, even if an older client left keys.
+  if (Object.keys(result).some(key=>key.startsWith("screensaver.")||key==="module.screensaver.suspended")) return result;
+  for (const [from,to] of Object.entries(names)) {
+    const value=old[from]?.value;
+    if(validValue(definitions[to]!,value))result[to]={value,apply:"frontend"};
+  }
+  result["module.screensaver.suspended"]={value:old["module.wall.suspended"]?.value===true||
+    old["wall.enabled"]?.value!==true||old["wall.saver"]?.value!==true,apply:"frontend"};
+  if(!result["screensaver.clock"])result["screensaver.clock"]={value:false,apply:"frontend"};
+  return result;
 }
 
 export function svgOrCssImage(value: unknown): string | undefined {

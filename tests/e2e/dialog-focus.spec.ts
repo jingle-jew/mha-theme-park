@@ -8,7 +8,7 @@ const asset = "/mha_theme_park/0.1.0-beta.14/mha-theme-park.js";
 // Override the client snapshot only: no changes to persistent HA preferences.
 async function preferences(page: Page, entries: Entries = {}, enabled = true) {
   await page.evaluate(async ({ asset, entries, enabled }) => {
-    const module = await import(asset);
+    const module = await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset);
     const runtime = Object.values(module).find((v: any) => v && typeof v === "object" && "frontendEnabled" in v) as any;
     if (!runtime) throw Error("MHA runtime unavailable");
     runtime.snapshot = { schema: 1, enabled, controlRevision: 0, documents: [{owner:"personal", dashboard:"", revision:0, entries}] };
@@ -123,4 +123,98 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   await closeDrawer.click();
   await expect(row).not.toHaveAttribute(marker,"");
   await expect(row.locator("style[data-mha=pointer-focus]")).toHaveCount(0);
+});
+
+test("MHA editor native fields and dropdowns inherit the applied interface style", async ({page}) => {
+  const auth=await login();
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  const entries: Entries={
+    "shape.fields":{value:"27px",apply:"frontend"},
+    "fields.style":{value:"filled",apply:"frontend"},
+    "cards.color":{value:"#334455",apply:"frontend"},
+    "palette.primary":{value:"#aabbcc",apply:"frontend"},
+  };
+  await page.goto("/mha-theme-park/scope");
+  const select=page.locator("mha-theme-park-editor #scope-owner");
+  await expect(select).toBeVisible();
+  const field=select.locator("ha-picker-field :is(.field,ha-combo-box-item)").first();
+  await expect(field).toBeVisible();
+  const originalRadius=await field.evaluate(e=>getComputedStyle(e).borderRadius);
+  await preferences(page,entries);
+  await expect(field).toHaveCSS("border-radius","27px");
+  await select.click();
+  const menu=select.locator("ha-dropdown #menu");
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("border-radius","27px");
+  await expect(menu).toHaveCSS("background-color","rgb(51, 68, 85)");
+  await page.keyboard.press("Escape");
+  await preferences(page,{},false);
+  await expect(field).toHaveCSS("border-radius",originalRadius);
+  await page.goto("/mha-theme-park/transfer");
+  const input=page.locator("mha-theme-park-editor #export-name");
+  await expect(input).toBeVisible();
+  const radius=()=>input.evaluate(e=>{
+    const inner=e.shadowRoot?.querySelector(".input")?.shadowRoot?.querySelector('[part~="base"]');
+    return getComputedStyle(inner??e).borderRadius;
+  });
+  await preferences(page,entries);
+  await expect.poll(radius).toBe("27px");
+  await preferences(page,{},false);
+  await expect.poll(radius).not.toBe("27px");
+});
+
+test("pointer focus on Lovelace cards preserves the normal styled border and shadow",async({page})=>{
+  const auth=await login();
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  await page.goto("/lab-main/main");
+  const dashboard=page.locator("hui-root");
+  await expect(dashboard).toBeVisible();
+  await dashboard.evaluate(async(root:any)=>{
+    const neutral=document.createElement("button");
+    neutral.id="focus-test-neutral";
+    neutral.textContent="Neutral focus target";
+    neutral.style.cssText="position:fixed;bottom:10px;right:260px;z-index:4;";
+    root.shadowRoot.append(neutral);
+    for(const [type,top] of [["button",80],["tile",245],["gauge",410]] as const){
+      await customElements.whenDefined("hui-"+type+"-card");
+      const card=document.createElement("hui-"+type+"-card") as any;
+      card.hass=root.hass;
+      card.setConfig({type,entity:"sensor.lab_temperature",name:"Focus "+type,tap_action:{action:"more-info"}});
+      card.id="focus-card-"+type;
+      card.style.cssText="position:fixed;top:"+top+"px;right:50px;width:220px;z-index:2;";
+      root.shadowRoot.append(card);
+    }
+  });
+  await preferences(page,{"cards.border":{value:"#224466",apply:"frontend"},"cards.shadow":{value:"soft",apply:"frontend"}});
+  const close=page.locator("ha-more-info-dialog ha-icon-button[slot=headerNavigationIcon]").first();
+  for(const type of ["button","tile","gauge"]){
+    const card=page.locator("#focus-card-"+type+" ha-card");
+    const action=type==="tile"?card.locator("ha-tile-container .background"):card;
+    await page.locator("#focus-test-neutral").click();
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS("border-color","rgb(34, 68, 102)");
+    const normal=await card.evaluate(e=>getComputedStyle(e).boxShadow);
+    await action.click();
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(card).toHaveAttribute(marker,"");
+    await expect(card).toHaveCSS("border-color","rgb(34, 68, 102)");
+    await expect(card).toHaveCSS("box-shadow",normal);
+    await page.keyboard.press("Tab");
+    await expect(card).not.toHaveAttribute(marker,"");
+  }
+  await page.locator("#focus-test-neutral").click();
+  await preferences(page);
+  const tile=page.locator("#focus-card-tile ha-card");
+  // Native card borders animate when the preference is removed. Wait for
+  // the actual baseline rather than sampling the previous themed color.
+  await expect(tile).toHaveCSS("border-color","rgba(0, 0, 0, 0.12)");
+  const bg=tile.locator("ha-tile-container .background");
+  const normalBorder=await tile.evaluate(e=>getComputedStyle(e).borderColor);
+  await bg.click();
+  await close.click();
+  await expect(tile).toHaveCSS("border-color",normalBorder);
+  await expect.poll(()=>tile.evaluate(e=>getComputedStyle(e).getPropertyValue("--shadow-focus").trim())).toMatch(/^(|0 0 0 0 transparent)$/);
+  await preferences(page,{},false);
+  await expect(tile).not.toHaveAttribute(marker,"");
 });

@@ -11,7 +11,8 @@ export const modules = {
   charts: { label: "Graphiques", icon: "mdi:chart-line", description: "Représentations des séries natives", groups: ["Graphiques"] },
   gauges: { label: "Jauges", icon: "mdi:gauge", description: "Indicateurs de valeur natifs", groups: ["Jauges"] },
   global: { label: "Global", icon: "mdi:layers-outline", description: "Cadre et pages natives", groups: ["Cadre flottant", "Pages natives", "Icônes"] },
-  wall: { label: "Mode mural", icon: "mdi:monitor-dashboard", description: "Affichage dédié à cet appareil", groups: ["Mode mural", "Jour et nuit", "Fond mural", "Écran de veille"] },
+  screensaver: { label: "Écran de veille", icon: "mdi:monitor-shimmer", description: "Horloge, fond et délai d’inactivité sur cet appareil", groups: ["Écran de veille"] },
+  animations: { label: "Animations", icon: "mdi:motion-outline", description: "Animations des éléments et transitions", groups: ["Animations des éléments"] },
   advanced: { label: "Avancé", icon: "mdi:code-braces", description: "Variables CSS du thème", groups: ["Avancé"] },
 } as const;
 
@@ -37,8 +38,8 @@ export function moduleOf(key: string): ModuleId | undefined {
     case "buttons": case "fields": case "dialog": return "shapes";
     case "background": return "background";
     case "frame": case "native": return "global";
-    case "wall": return "wall";
-    case "charts": case "gauges": case "advanced": return prefix;
+    case "screensaver": return "screensaver";
+    case "charts": case "gauges": case "animations": case "advanced": return prefix;
   }
 }
 

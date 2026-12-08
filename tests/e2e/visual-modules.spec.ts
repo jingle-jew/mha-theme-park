@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { connect, login, type LabSocket } from "../lab/provision.mjs";
 import type { Entries } from "../../frontend/src/registry";
-import type { Snapshot } from "../../frontend/src/preferences";
+import {localLab} from "./local-preferences";
 
 test("More-info statistics aggregate the selected statistic without changing the dashboard chart", async ({ page }) => {
   const tokens=await login(),ws:LabSocket=await connect(tokens);
-  const scope={owner:"personal",dashboard:""};
-  const read=async()=> (await ws.call<Snapshot>({type:"mha_theme_park/get"})).documents.find(d=>d.owner===scope.owner&&d.dashboard===scope.dashboard);
+  const {read,write}=await localLab(page,tokens,ws);
   const old=await read();
-  const write=async(entries:Entries)=>ws.call({type:"mha_theme_park/put",...scope,revision:(await read())?.revision??0,entries});
   const settings=(style:string,method:string):Entries=>Object.fromEntries(Object.entries({"charts.style":style,"charts.barInterval":"240","charts.barMethod":method,"charts.barSpacing":40}).map(([key,value])=>[key,{value,apply:"frontend"}]));
   try {
     await write(settings("vertical-bars","mean-values"));
@@ -26,9 +24,10 @@ test("More-info statistics aggregate the selected statistic without changing the
     await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["bar"]);
     await expect(label).toHaveText(/4\s(heures|hours)/);
     await expect(nativeLabel).toBeHidden();
-    for(const [style,method,expected] of [["vertical-bars","mean-values",11.5],["vertical-bars","minimum",8],["vertical-bars","maximum",16],["horizontal-bars","mean-values",11.5]] as const){
+    for(const [style,method,expected] of [["vertical-bars","mean-values",11.5],["vertical-bars","minimum",8],["vertical-bars","maximum",16],["horizontal-bars","mean-values",11.5],["native","minimum",8],["filled","maximum",16]] as const){
       await write(settings(style,method));
       await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.[0]?.name)).toBe(({ "mean-values":"Moyenne",minimum:"Minimum",maximum:"Maximum"})[method]);
+      await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.[0]?.type)).toBe(style==="native"||style==="filled"?"line":"bar");
       await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.xAxis?.[0]?.type)).toBe(style==="horizontal-bars"?"value":"time");
       const result=await chart.evaluate((e:any)=>{
         const source=e.data,options=e.options;
@@ -50,6 +49,9 @@ test("More-info statistics aggregate the selected statistic without changing the
     await write({...settings("vertical-bars","mean-values"),"charts.barInterval":{value:"auto",apply:"frontend"}});
     await expect(label).toBeVisible();
     await expect(nativeLabel).toBeHidden();
+    await write({...settings("filled","maximum"),"charts.barInterval":{value:"none",apply:"frontend"}});
+    await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["line","line","line"]);
+    await expect(label).toHaveCount(0);
     await write({"charts.style":{value:"native",apply:"frontend"}});
     await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["line","line","line"]);
     await expect(label).toHaveCount(0);
@@ -65,10 +67,8 @@ test("More-info statistics aggregate the selected statistic without changing the
 test("native visual variants, live values and suspension", async ({ page }) => {
   const tokens = await login();
   const ws: LabSocket = await connect(tokens);
-  const scope = { owner: "personal", dashboard: "" };
-  const read = async () => (await ws.call<Snapshot>({ type: "mha_theme_park/get" })).documents.find(d => d.owner === scope.owner && d.dashboard === scope.dashboard);
-  const old = await read();
-  const write = async (entries: Entries) => ws.call({ type: "mha_theme_park/put", ...scope, revision: (await read())?.revision ?? 0, entries });
+  const {read,write}=await localLab(page,tokens,ws);
+  const old=await read();
   const settings = (values: Record<string, string | boolean>): Entries => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, apply: "frontend" }]));
   try {
     await page.addInitScript(auth => { if (!localStorage.getItem("hassTokens")) localStorage.setItem("hassTokens", JSON.stringify(auth)); }, tokens);
@@ -117,4 +117,102 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await write(old?.entries ?? {});
     ws.close();
   }
+});
+
+test("curve aggregation and smoothing update native chart and editor independently",async({page})=>{
+  const tokens=await login(),ws:LabSocket=await connect(tokens);
+  const {read,write:writeEntries}=await localLab(page,tokens,ws);
+  const old=await read();
+  const write=async(values:Record<string,string|boolean>)=>writeEntries(Object.fromEntries(Object.entries(values).map(([key,value])=>[key,{value,apply:"frontend"}])));
+  try{
+    await write({"charts.style":"filled","charts.smooth":false});
+    await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),tokens);
+    await page.goto("/lab-main/main");
+    const chart=page.locator("state-history-chart-line ha-chart-base").first();
+    await expect(chart).toBeVisible();
+    const rendered=()=>chart.evaluate((el:any)=>{const s=el.chart?.getOption()?.series?.[0];return {type:s?.type,smooth:s?.smooth,step:s?.step};});
+    for(const style of ["native","filled"]){
+      for(const smooth of [true,false,true]){
+        await write({"charts.style":style,"charts.smooth":smooth});
+        await expect.poll(rendered).toEqual({type:"line",smooth,step:false});
+      }
+      await write({"charts.style":style,"charts.barInterval":"240","charts.barMethod":"maximum","charts.smooth":true});
+      await expect.poll(rendered).toEqual({type:"line",smooth:true,step:false});
+      const result=await chart.evaluate((e:any)=>{
+        const source=e.data,options=e.options;
+        try{
+          const start=Date.now()-86400000;
+          const data=Array.from({length:288},(_,i)=>[start+i*300000,10+i%4]);
+          e.options={...options,xAxis:[{type:"time",min:new Date(start),max:new Date(start+86400000)}]};
+          e.data=[{...source[0],data,type:"line"}];
+          const series=e._getSeries();
+          return {count:series[0].data.length,first:series[0].data[0][1],raw:e.data[0].data.length};
+        }finally{e.data=source;e.options=options;}
+      });
+      expect(result).toEqual({count:6,first:13,raw:288});
+    }
+    await page.goto("/mha-theme-park/charts");
+    const editor=page.locator("mha-theme-park-editor"),field=(key:string)=>editor.locator(`[data-setting="${key}"]`);
+    for(const style of ["native","filled","vertical-bars","horizontal-bars"]){
+      await write({"charts.style":style,"charts.barInterval":"240","charts.barMethod":"maximum","charts.smooth":true});
+      const bars=style.endsWith("bars");
+      await expect(field("charts.barInterval")).toBeVisible();
+      await expect(field("charts.barMethod")).toBeVisible();
+      for(const key of ["smooth","points","lineWidth","fill"])await expect(field("charts."+key)).toHaveCount(bars?0:1);
+      await expect(field("charts.barSpacing")).toHaveCount(bars?1:0);
+      await expect(editor.locator(".visual-live")).toContainText(bars?"6 barres":"6 points");
+    }
+    await write({"charts.style":"filled","charts.smooth":true});
+    const trace=editor.locator('.visual-live svg path[fill="none"]');
+    await expect(trace).toHaveAttribute("d",/ C /);
+    await field("charts.smooth").locator("ha-switch").click();
+    await expect(trace).toHaveAttribute("d",/L/);
+    await expect(trace).not.toHaveAttribute("d",/ C /);
+  }finally{await writeEntries(old?.entries??{});ws.close();}
+});
+
+test("native observations and unknown settings never materialize overrides on module activation",async({page})=>{
+  const tokens=await login(),ws:LabSocket=await connect(tokens);
+  const {read,write}=await localLab(page,tokens,ws);
+  const old=await read();
+  const editor=page.locator("mha-theme-park-editor"),field=(key:string)=>editor.locator(`[data-setting="${key}"]`);
+  const navigate=async(path:string)=>page.evaluate(path=>{history.pushState(null,"",path);window.dispatchEvent(new CustomEvent("location-changed",{detail:{replace:false}}));},path);
+  const chooseBoard=async()=>{
+    const select=editor.locator("#preview-dashboard");
+    if(await select.evaluate((el:any)=>el.value)==="lab-main")return;
+    await select.click();
+    const items=select.locator("ha-dropdown-item");
+    const index=await items.evaluateAll(items=>items.findIndex((el:any)=>el.value==="lab-main"));
+    expect(index).toBeGreaterThanOrEqual(0);
+    await items.nth(index).click();
+  };
+  try{
+    await write({});
+    await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),tokens);
+    await page.goto("/mha-theme-park/charts");
+    await expect(field("charts.grid")).toHaveAttribute("data-inheritance","unknown");
+    await expect(field("charts.grid").locator("ha-select")).toBeVisible();
+    await expect(editor.locator(".visual-catalog [data-selected=true]")).toContainText("Natif");
+    await editor.locator("#module-suspension").click();
+    await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
+    await navigate("/lab-main/main");
+    const chart=page.locator("state-history-chart-line ha-chart-base").first();
+    await expect(chart).toBeVisible();
+    await expect.poll(()=>chart.evaluate((el:any)=>el.chart?.getOption()?.series?.[0]?.lineStyle?.width)).toBe(1.5);
+    await page.waitForTimeout(4500);
+    await navigate("/mha-theme-park/charts");
+    await expect(editor).toBeVisible();
+    await chooseBoard();
+    await expect(field("charts.axisX")).toHaveAttribute("data-inheritance","inherited");
+    await expect.poll(()=>field("charts.axisX").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
+    await expect(field("charts.lineWidth").locator("output")).toHaveText("1.5");
+    await expect(field("charts.fill").locator("output")).toHaveText("100 %");
+    await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
+    await navigate("/mha-theme-park/gauges");
+    await chooseBoard();
+    await expect(field("gauges.thickness").locator("output")).toHaveText("12");
+    await expect.poll(()=>field("gauges.thresholdColors").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
+    await editor.locator("#module-suspension").click();
+    await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"},"module.gauges.suspended":{value:false,apply:"frontend"}});
+  }finally{await write(old?.entries??{});ws.close();}
 });

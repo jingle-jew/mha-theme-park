@@ -1,5 +1,5 @@
 import { sameValue } from "../draft";
-import { setting, validValue, type Entries, type Entry } from "../registry";
+import { setting, validValue, migrateScreensaverEntries, type Entries, type Entry } from "../registry";
 import { moduleIds, moduleOf, type ModuleId } from "./registry";
 import type { DocumentKey } from "../preferences";
 import { cssNameForKey } from "../advanced/validation";
@@ -36,10 +36,20 @@ export function parsePreset(text: string): Preset {
   let count = 0, custom = 0;
   let migratedCardRadius = false;
   for (const [id, section] of Object.entries(data.modules)) {
+    if(id==="wall"){
+      if(!object(section)||!object(section.preferences))throw Error("Module invalide : wall");
+      if(!Object.hasOwn(data.modules,"screensaver")){
+        const preferences=Object.fromEntries(Object.entries(migrateScreensaverEntries(section.preferences)).filter(([key])=>moduleOf(key)==="screensaver"));
+        if(Object.keys(preferences).length)modules.screensaver={preferences};
+      }
+      continue;
+    }
     if (!moduleIds.includes(id as ModuleId) || !object(section) || !object(section.preferences)) throw Error("Module inconnu : " + id);
     const module = id as ModuleId;
     modules[module] ??= { preferences: {} };
     for (const [key, raw] of Object.entries(section.preferences)) {
+      // Retired local screen-saver preference: ignore it in older exports.
+      if (id === "screensaver" && key === "screensaver.wakeSensor") continue;
       const def = setting(key);
       const legacyRadius = id === "cards" && key === "shape.cards";
       if (++count > 800 || !def || (!legacyRadius && moduleOf(key) !== id) || !object(raw) ||
@@ -69,7 +79,7 @@ export function planImport(preset: Preset, selected: readonly ModuleId[], curren
       if ((def.device && target.owner !== "device") || (target.dashboard && def.application === "frontend")) {
         throw Error("Préférence incompatible avec la destination : " + key);
       }
-      incoming[key] = { ...entry, apply: target.dashboard ? "dashboards" : def.interfaceWide ? "frontend" : entry.apply };
+      incoming[key] = { ...entry, apply: target.owner === "device" ? def.application ?? "frontend" : target.dashboard ? "dashboards" : def.interfaceWide ? "frontend" : entry.apply };
     }
   }
   const keys = new Set(Object.keys(incoming));

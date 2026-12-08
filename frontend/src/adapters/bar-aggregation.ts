@@ -5,6 +5,8 @@ type Point = [number, number | null];
 const minute = 60_000;
 const intervals = [1, 5, 15, 30, 60, 120, 240, 360, 720, 1440, 2880, 10080, 43200, 129600, 525600];
 export const barMode = (values: Values) => values["charts.style"] === "vertical-bars" || values["charts.style"] === "horizontal-bars";
+export const aggregationRequested = (values: Values) => values["charts.barInterval"] !== "none" &&
+  (barMode(values) || values["charts.barInterval"] !== undefined || values["charts.barMethod"] !== undefined);
 export const barSpacing = (values: Values) => Math.max(0, Math.min(80, Number(values["charts.barSpacing"] ?? 30)));
 
 export function intervalMinutes(span: number, pixels: number, requested: unknown): number {
@@ -49,7 +51,7 @@ export interface BarPlan { data: Point[][]; width: number; minutes: number }
 /** Never rewrite native statistics bars, categorical charts, custom dimensions
  * or missing/irregular multi-series groups. Source arrays remain untouched. */
 export function barPlan(series: Series[], values: Values, context?: BarContext): BarPlan | undefined {
-  if (!context || context.axis?.type !== "time" || !series.length ||
+  if (values["charts.barInterval"] === "none" || !context || context.axis?.type !== "time" || !series.length ||
       series.some(s=>s.type!=="line" || s.stack || s.datasetIndex || s.encode || s.markLine || s.markArea || !Array.isArray(s.data))) return;
   const groups: Point[][] = [];
   let earliest=Infinity, latest=-Infinity;

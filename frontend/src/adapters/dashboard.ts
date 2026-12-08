@@ -141,14 +141,9 @@ export class DashboardControls {
     }
     const group = toolbar.querySelector("ha-tab-group");
     const tabs = [...(group?.querySelectorAll<HTMLElement>("ha-tab-group-tab:not(.hide-tab)") ?? [])];
-    const title = toolbar.querySelector<HTMLElement>(".main-title");
     const actions = toolbar.querySelector<HTMLElement>(".action-items");
-    const isSubview = subview(root);
-    const name = path === "home" ? hass.localize?.("panel.home") || "Accueil" :
-      root.panel?.title || hass.panels?.[path]?.title ||
-      (path === "lovelace" ? hass.localize?.("panel.lovelace") || "Overview" : undefined);
-    const targets = [toolbar, ...tabs, ...(title ? [title] : []), ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
-    const key = JSON.stringify([name, isSubview, values["title.visible"], values["tabs.style"], values["tabs.content"],
+    const targets = [toolbar, ...tabs, ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
+    const key = JSON.stringify([values["tabs.style"], values["tabs.content"],
       values["header.actions"], root.lovelace?.config?.views?.map(({ title, path, subview, icon }) => [title, path, subview, icon]),
       tabs.map((tab) => [tab.dataset.path, tab.getAttribute("aria-selected")]), actions?.textContent]);
     const previous = this.#signatures.get(root);
@@ -164,18 +159,6 @@ export class DashboardControls {
       for (const node of original) delete node.dataset.mhaHide;
       for (const node of added) node.remove();
     });
-    if (!isSubview && values["title.visible"] !== undefined) {
-      if (title) original.add(title);
-      if (values["title.visible"] === true && name) {
-        const node = own("span");
-        node.dataset.mhaDashboardTitle = "";
-        node.textContent = name;
-        node.title = name;
-        toolbar.insertBefore(node, title ?? group ?? actions);
-        added.push(node);
-      }
-    }
-
     const contentMode = values["tabs.content"];
     const routes: { label: string; href: string; active: boolean }[] = [];
     for (const tab of tabs) {

@@ -1,17 +1,24 @@
 import { describe,it,expect } from "vitest";
-import { groups,pageFromPath,pagePath,pageLink,plainNavigation,tools } from "../src/panel/navigation";
+import { groups,pageFromPath,pagePath,pageLink,plainNavigation,tools,pageModules,ownsPage,pageInfo } from "../src/panel/navigation";
 import { moduleIds } from "../src/modules/registry";
 describe("native navigation",()=>{
-  it("includes every module and tool exactly once",()=>{
+  it("includes every visible page and tool exactly once",()=>{
     const pages=groups.flatMap(group=>group.pages);
-    expect([...pages].sort()).toEqual([...moduleIds,...Object.keys(tools)].sort());
+    expect([...pages].sort()).toEqual([...moduleIds.filter(id=>id!=="tabs"),...Object.keys(tools)].sort());
     expect(new Set(pages).size).toBe(pages.length);
     for(const id of pages) expect(pageFromPath(pagePath(id))).toBe(id);
   });
   it("handles deep links, aliases and unknown routes",()=>{
+    expect(pageFromPath("/mha-theme-park/tabs")).toBe("header");
+    expect(pagePath("tabs")).toBe(pagePath("header"));
+    expect(pageInfo("header").label).toBe("En-tête et onglets");
+    expect(pageModules("header")).toEqual(["header","tabs"]);
+    expect(ownsPage("header","title.visible")).toBe(true);
+    expect(ownsPage("header","header.divider")).toBe(true);
+    expect(ownsPage("header","cards.blur")).toBe(false);
     expect(pageFromPath("/mha-theme-park/charts/")).toBe("charts");
-    expect(pageFromPath("/mha-theme-park/scope")).toBe("portee");
-    expect(pageFromPath("/mha-theme-park/portee")).toBe("portee");
+    expect(pageFromPath("/mha-theme-park/scope")).toBe("home");
+    expect(pageFromPath("/mha-theme-park/portee")).toBe("home");
     expect(pageFromPath("/mha-theme-park/diagnostics")).toBe("diagnostic");
     for(const path of ["/mha-theme-park","/mha-theme-park/unknown","/mha-theme-park/cards/unknown","/config/cards"]) expect(pageFromPath(path)).toBe("home");
     expect(pageLink("charts","?mha_safe=1")).toBe("/mha-theme-park/charts?mha_safe=1");

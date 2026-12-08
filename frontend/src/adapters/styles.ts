@@ -1,19 +1,16 @@
 import { makeBackground, type Values } from "../registry";
 import { frameRules } from "./frame";
-import { nativePageRules } from "./native-pages";
+import { surfaceShadow, cardPaint, sidebarSurfaceShadow } from "./shadows";
+import { animationRules } from "./animations";
+import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
-import { floatingSidebarRules } from "./sidebar";
-import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
+import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
+import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
+import { profileModeRules } from "./profile-mode";
 
 type Rule = [selector: string, declarations: string];
-const shadows: Record<string, string> = {
-  none: "none",
-  soft: "0 2px 8px color-mix(in srgb, black 17%, transparent)",
-  lifted: "0 8px 24px color-mix(in srgb, black 24%, transparent)",
-};
-
 function get(values: Values, key: string): string | undefined {
   const value = values[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
@@ -32,7 +29,7 @@ function surface(values: Values, prefix: string, native: string, paint?: string)
   return {
     "background-color": opacity === undefined ? color : `color-mix(in srgb,${color ?? native} ${opacity}%,transparent)`,
     "backdrop-filter": blur === undefined ? undefined : `blur(${blur})`,
-    "box-shadow": shadow === undefined ? undefined : shadows[shadow],
+    "box-shadow": surfaceShadow(shadow,color ?? native,values[`${prefix}.opacity`]),
   };
 }
 
@@ -107,8 +104,12 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
     ["ha-tab-group-tab[data-mha-tab]::part(base)", "font-size:0!important"],
     ["ha-tab-group-tab[data-mha-tab] > ha-icon:not([data-mha-owned])", "display:none!important"],
     ["[data-mha-tab-text]", "font-size:var(--ha-font-size-m,14px);white-space:nowrap"],
-    ["[data-mha-dashboard-title]", "font:inherit;line-height:var(--ha-line-height-normal);margin-inline-start:var(--ha-space-6,12px);flex:0 1 auto;min-width:0;max-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"],
-    [".toolbar:has([data-mha-dashboard-title]) :is(.action-items,[data-mha-action-menu])", "margin-inline-start:auto;flex:none"],
+    // Keep the native title's flex space: display:none would remove the
+    // element responsible for pushing the action buttons to the trailing edge.
+    [".toolbar:where(:not(.edit-mode *)):not(:has(ha-icon-button-arrow-prev)) > .main-title",
+      values["title.visible"] === false ? "visibility:hidden!important" : ""],
+    [".toolbar:where(:not(.edit-mode *)) > :is(.action-items,[data-mha-action-menu])",
+      values["title.visible"] !== undefined || values["header.actions"] === true || tabs === "hidden" ? "margin-inline-start:auto;flex:none" : ""],
     ["[data-mha-hide]", "display:none!important"],
     ["[data-mha-menu]", "position:relative;color:inherit;flex:none"],
     ["[data-mha-menu] summary", "cursor:pointer;padding:8px;white-space:nowrap"],
@@ -135,50 +136,60 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
   ];
 }
 
-const cardSelectors = "ha-card";
-const cardsNative = "var(--ha-card-background,var(--card-background-color,var(--primary-background-color)))";
+const cardSelectors = "ha-card:not(.text-only)";
+const cardsNative = cardPaint;
 
 export function styleFlags(values: Values): Record<string, boolean> {
-  const keys = Object.keys(values);
+  const keys = Object.keys(values).filter(key=>!key.startsWith("animations.")&&!key.startsWith("screensaver."));
   const has = (...prefixes: string[]) => keys.some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
   const sidebarSurface = ["color", "opacity", "blur", "border", "dividers", "shadow"].some((key) => Object.hasOwn(values, `sidebar.${key}`));
   return {
     profileColors: has("palette.primary", "palette.accent"),
+    profileMode: keys.length > 0,
+    animations: values["animations.sidebarItems"]===true || values["animations.settingsItems"]===true,
     cards: has("cards.", "shape.tiles"),
     map: has("cards.", "palette.card", "shape.cards", "shape.buttons", "dialog.", "sidebar.floating"),
     heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
     tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
     sidebar: sidebarSurface || has("shape.buttons"),
     floatingSidebar: values["sidebar.floating"] === true,
+    sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
+    floatingNotifications: values["sidebar.notificationsFloating"] === true,
     sidebarTitle: typeof values["sidebar.title"] === "string",
     header: hasHeaderAppearance(values),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "shape.fields"),
-    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.settingsIcons"] === true || has("palette.primary", "palette.accent"),
+    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || has("palette.primary", "palette.accent"),
     controls: has("buttons.", "shape.chips"),
+    buttonSpacing: !!controlPresets[get(values, "buttons.button") ?? ""] ||
+      has("shape.buttons", "buttons.inactive", "buttons.active", "buttons.hover"),
     fields: has("fields.", "shape.fields"),
     icons: has("icons."),
   };
+}
+
+function buttonSpacingRules(root: ShadowRoot): string {
+  if (acrossShadow(root.host, "ha-button-toggle-group,wa-button-group,ha-control-button-group,ha-icon-button-group,ha-segmented-bar,[role=group]")) return "";
+  // Ordinary action rows only. A zero-specificity fallback does not replace
+  // a native or custom spacing declaration, nor change the container layout.
+  const rows = ".actions,.action-buttons,.buttons,.button-row,.button-container,[role=toolbar]";
+  const icons = ":is(ha-icon-button,ha-icon-button-arrow-prev,ha-icon-button-arrow-next,ha-menu-button)";
+  return `
+    :where(${rows}):where(:has(> ${icons} ~ ${icons})) { column-gap:4px; }
+    :where(${rows}):where(:has(> ha-button ~ ha-button)) { column-gap:8px; }
+  `;
 }
 
 export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string, boolean>): string {
   const name = root.host.localName;
   if (name === "ha-control-slider") return flags.tileSliders ? tileSliderRules(root, values["tiles.slider"]) : "";
   const rules: Rule[] = [];
-  if (name === "ha-theme-settings" && Object.keys(values).length && acrossShadow(root.host, "ha-pick-theme-row")) {
-    rules.push(
-      ["ha-radio-option", "border:1px solid var(--divider-color);border-radius:var(--ha-button-border-radius,14px);background:var(--ha-card-background,var(--card-background-color));margin:4px;min-width:64px"],
-      ["ha-radio-option::part(control)", "display:none!important"],
-      ["ha-radio-option::part(label)", "padding:12px 16px!important;justify-content:center"],
-      ['ha-radio-option[aria-checked="true"]', "color:var(--primary-color);border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 15%,var(--ha-card-background,var(--card-background-color)))"],
-    );
-  }
   if (flags.profileColors && name === "ha-theme-settings" && acrossShadow(root.host, "ha-pick-theme-row")) {
     rules.push(["ha-list-item-base:has(.color-pickers), .reset-row", "display:none!important"]);
   }
-  if (flags.cards && root.querySelector(cardSelectors)) {
+  if (flags.cards && name !== "hui-heading-card" && root.querySelector(cardSelectors)) {
     rules.push([cardSelectors, css({
       ...surface(values, "cards", cardsNative),
       "--ha-card-border-color": get(values, "cards.border"),
@@ -186,8 +197,8 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     })]);
     if (name === "hui-tile-card") rules.push([":host", css({ "--ha-card-border-radius": get(values, "shape.tiles") })]);
   }
-  if (name === "hui-heading-card" && flags.heading) {
-    rules.push(["ha-card", "background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;box-shadow:none!important;--ha-card-background:transparent!important;--ha-card-border-width:0px!important;--ha-card-box-shadow:none!important"]);
+  if ((name === "hui-heading-card" || name === "hui-markdown-card") && flags.heading) {
+    rules.push([name === "hui-heading-card" ? "ha-card" : "ha-card.text-only", "background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;box-shadow:none!important;--ha-card-background:transparent!important;--ha-card-border-width:0px!important;--ha-card-box-shadow:none!important"]);
   }
   if (name === "ha-sidebar" && flags.sidebar) {
     const divider = values["sidebar.dividers"];
@@ -204,9 +215,6 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         css({ "border-radius": get(values, "shape.buttons") })],
     );
   }
-  if (name === "ha-sidebar" && (flags.sidebar || flags.floatingSidebar)) {
-    rules.push(["ha-list-item-button > :is(ha-icon,ha-svg-icon,.item-text)", "transition:transform .16s ease"]);
-  }
   if (name === "ha-sidebar" && flags.sidebarTitle && root.querySelector(".menu > .title")) {
     rules.push([".menu > .title", "overflow:hidden;text-overflow:ellipsis"]);
   }
@@ -219,6 +227,11 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   if (flags.icons && ["ha-sidebar", "ha-config-navigation-list"].includes(name)) rules.push(["[data-mha-original-icon]", "display:none!important"]);
   if (flags.controls) {
     if (root.querySelector("ha-button")) rules.push(...controlRules("buttons.button", "ha-button", values, "::part(base)"));
+    const fab = nativeFabSelector(root);
+    if (fab) rules.push([
+      `${fab}:not([disabled]):not([aria-disabled="true"]):is(:not([active]):not([aria-pressed="true"]):not([selected]),[active],[aria-pressed="true"],[selected]):hover::part(base)`,
+      paintWithContrast(get(values, "buttons.hover")),
+    ]);
     const chips = ":is(ha-assist-chip,ha-filter-chip,ha-input-chip,ha-chip)";
     if (root.querySelector(chips)) {
       rules.push([chips, css({ "--ha-button-border-radius": get(values, "shape.chips") })]);
@@ -243,14 +256,24 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   if ((flags.menus || flags.fields) && name === "ha-picker-combo-box") {
     rules.push([':host([mode="popover"]) ha-input-search', "padding-inline:0!important"]);
   }
-  if (flags.fields && name === "ha-picker-field") {
+  if (flags.fields && name === "mha-theme-park-editor") {
     const field = get(values, "fields.style");
-    rules.push([":host(:not(:focus-within):not([invalid])) .field:not(.disabled)", css({
+    const fallback = ':is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea)';
+    rules.push([fallback, css({ "border-radius": get(values, "shape.fields") })]);
+    rules.push([`${fallback}:not(:focus):not(:disabled):not([aria-invalid=true])`, css({
       "background-color": field === "outline" ? "transparent" : field === "filled" ?
         "color-mix(in srgb,var(--primary-color) 19%,var(--ha-color-form-background))" : field === "soft" ? soft : undefined,
       "box-shadow": field === "outline" ? "inset 0 0 0 1px var(--divider-color)" : undefined,
     })]);
-    rules.push([".field", css({ "border-radius": get(values, "shape.fields") })]);
+  }
+  if (flags.fields && name === "ha-picker-field") {
+    const field = get(values, "fields.style");
+    rules.push([":host(:not(:focus-within):not([invalid]):not([unknown])) :is(.field,ha-combo-box-item):not(.disabled):not([disabled])", css({
+      "background-color": field === "outline" ? "transparent" : field === "filled" ?
+        "color-mix(in srgb,var(--primary-color) 19%,var(--ha-color-form-background))" : field === "soft" ? soft : undefined,
+      "box-shadow": field === "outline" ? "inset 0 0 0 1px var(--divider-color)" : undefined,
+    })]);
+    rules.push([":is(.field,ha-combo-box-item)", css({ "border-radius": get(values, "shape.fields") })]);
   }
   if (flags.fields && ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box"].includes(name)) {
     const field = get(values, "fields.style");
@@ -270,11 +293,16 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   const header = mainDashboard && (flags.header || flags.floatingSidebar) ? headerRules(values, !!flags.floatingSidebar, {
     surface: ".header:where(:not(.edit-mode .header))", divider: ".toolbar:where(:not(.edit-mode .toolbar))", dashboard: true,
   }) : (flags.header || flags.floatingSidebar) ? nativeHeaderRules(root, values, !!flags.floatingSidebar) : "";
-  return targeted + (flags.map ? mapRules(root, values) : "") + (name === "ha-sidebar" && (flags.sidebar || flags.floatingSidebar) ? `@media (hover:hover) and (prefers-reduced-motion:no-preference){ha-list-item-button:not([disabled]):hover > :is(ha-icon,ha-svg-icon,.item-text){transform:translateX(3px)}ha-list-item-button:dir(rtl):hover > :is(ha-icon,ha-svg-icon,.item-text){transform:translateX(-3px)}}` : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
+  const profileModes = flags.profileMode && name === "ha-theme-settings" && acrossShadow(root.host,"ha-pick-theme-row")
+    ? profileModeRules + (flags.controls && (controlPresets[get(values,"buttons.button") ?? ""] || values["buttons.inactive"] !== undefined) && values["buttons.active"] === undefined
+        ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
+  return targeted + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
     (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
     (flags.native ? nativePageRules(root, values) : "") +
+    (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
-    (flags.floatingSidebar ? floatingSidebarRules(root, values, shadows[get(values, "sidebar.floatingShadow") ?? ""]) : "") +
+    (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
+    (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "");
 }

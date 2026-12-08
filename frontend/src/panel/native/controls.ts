@@ -24,7 +24,7 @@ export interface InputField extends Field<string> {
   commitOnChange?: boolean;
 }
 export type Choice = { value: string; label: string };
-type SliderField = Field<number> & { min: number; max: number; step?: number };
+type SliderField = Field<number> & { min: number; max: number; step?: number; tooltip?: boolean };
 
 export function input(ui: NativeCompatibility, field: InputField): TemplateResult {
   const change = valueHandler(field.value, stringValue, fieldValue, field.changed, field.disabled);
@@ -69,7 +69,7 @@ export function slider(ui: NativeCompatibility, field: SliderField): TemplateRes
   };
   const change = valueHandler(field.value, decode, native ? fieldValue : event => (event.currentTarget as HTMLInputElement).valueAsNumber, field.changed, field.disabled);
   return native ? html`<ha-slider id=${field.id} .value=${live(field.value)} .min=${field.min} .max=${field.max}
-    .step=${field.step ?? 1} .disabled=${!!field.disabled} .accessibleLabel=${field.label} .withTooltip=${true} @input=${change}></ha-slider>` :
+    .step=${field.step ?? 1} .disabled=${!!field.disabled} .accessibleLabel=${field.label} .withTooltip=${field.tooltip ?? true} @input=${change}></ha-slider>` :
     html`<label for=${field.id}>${field.label}</label><input id=${field.id} type="range" .value=${live(String(field.value))}
       min=${field.min} max=${field.max} step=${field.step ?? 1} ?disabled=${field.disabled} @input=${change}>`;
 }
@@ -118,6 +118,13 @@ export function icon(ui: NativeCompatibility, hass: Hass | undefined, field: Fie
 export function button(ui: NativeCompatibility, label: string, clicked: () => void, disabled = false, primary = false): TemplateResult {
   const click = () => { if (!disabled) clicked(); };
   return ui.available("ha-button") ? html`<ha-button .disabled=${disabled} .variant=${primary?"brand":"neutral"} .appearance=${primary?"accent":"outlined"} @click=${click}>${label}</ha-button>` :
+    html`<button type="button" ?disabled=${disabled} @click=${click}>${label}</button>`;
+}
+
+/** Quiet filled brand actions, matching HA settings-card footers. */
+export function cardAction(ui: NativeCompatibility, label:string, clicked:()=>void, disabled=false):TemplateResult {
+  const click=()=>{if(!disabled)clicked();};
+  return ui.available("ha-button") ? html`<ha-button .disabled=${disabled} variant="brand" appearance="filled" @click=${click}>${label}</ha-button>` :
     html`<button type="button" ?disabled=${disabled} @click=${click}>${label}</button>`;
 }
 

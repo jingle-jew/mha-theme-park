@@ -1,22 +1,14 @@
 # Architecture implémentée
 
-Le module Python inscrit un Config Flow unique, des commandes WebSocket authentifiées et un panneau HA `panel_custom`. L’aide `frontend.add_extra_js_url` charge le module ES après connexion. Les URL de ressources incluent la version issue du manifeste. Au retrait de l’entrée, le serveur suspend la couche dans les clients abonnés puis retire le panneau et l’URL.
+Le module Python inscrit un Config Flow unique, des commandes WebSocket authentifiées et un panneau HA `panel_custom`. L’aide `frontend.add_extra_js_url` charge le module ES après connexion. Les URL de ressources incluent la version issue du manifeste. Au retrait de l’entrée, le serveur retire le panneau et l’URL ; les clients déjà chargés doivent être actualisés.
 
-## Préférences et portée
+## Préférences exclusivement locales
 
-Le registre `registry.json` fournit les types, les limites, les groupes, les portées et les modes utilisables aux deux langages. Une entrée présente contient une valeur et son application. L’absence d’entrée signifie hériter. Un profil est identifié par son propriétaire et, le cas échéant, la route du dashboard. Le Store privé ne renvoie que les profils partagés et ceux du compte courant.
+Le registre définit les valeurs validées et leurs surfaces intrinsèques. Le runtime utilise un seul document actif par origine, navigateur et compte HA (clé locale v2). Les modes clair et sombre restent distincts. Les modules sans réglage explicite démarrent suspendus. L’interrupteur général, les révisions, la sauvegarde automatique et les réinitialisations sont locaux. Les onglets de la même origine reçoivent les événements de stockage ; Web Locks protège les écritures concurrentes quand disponible.
 
-Pour chaque réglage, le résolveur applique cet ordre, de la priorité la plus faible à la plus forte.
+Au premier chargement seulement, la commande authentifiée historique `mha_theme_park/get` permet de lire les anciens documents visibles au compte courant. La migration aplatit les surcharges explicites du dashboard par défaut et du navigateur, en conservant les valeurs génériques et par mode, les valeurs nulles au sens zéro, les cartes d’icônes et les suspensions. Les autres dashboards, l’ancien document local v1 et le Store serveur restent intacts pour récupération. Les commandes de modification serveur ne sont plus enregistrées. Les nouveaux chargements ne lisent pas le Store une fois le document v2 présent. Une réinitialisation conserve un document v2 vide afin de ne pas réimporter les anciennes valeurs. Si le stockage local est indisponible, l’éditeur signale une erreur plutôt que d’écraser les données.
 
-1. Partagé général
-2. Partagé pour ce dashboard
-3. Personnel général
-4. Personnel pour ce dashboard
-5. Cet appareil
-
-Dans chaque profil, une valeur applicable au mode courant l’emporte sur la valeur générique. Les correspondances d’icônes et de couleurs de séries se superposent par identifiant. Les révisions croissantes restent en mémoire et sur disque après une remise à zéro pour détecter les écritures anciennes. Le verrou sérialise la vérification et l’enregistrement. La publication aux abonnés suit l’écriture du Store. La migration du format Store 1.1 enveloppe les anciennes valeurs sous leur portée historique dashboards. Le protocole client expose son propre numéro de schéma.
-
-Le navigateur conserve le profil appareil dans `localStorage`, par origine et par compte. La suspension d’un onglet utilise `sessionStorage`. Les changements dans les autres onglets actualisent le profil local. La sauvegarde locale compare sa révision juste avant l’écriture. Les navigateurs avec Web Locks sérialisent aussi ces écritures entre onglets. Les navigateurs dépourvus de stockage local écrivable laissent les préférences serveur disponibles. Le brouillon et l’aperçu sont en mémoire. L’essai s’applique à la destination choisie jusqu’à la sortie de cette destination.
+Les images téléversées restent hébergées par Home Assistant via son API native, seules leurs références sont locales. Le brouillon et l’aperçu restent en mémoire. Le mode de récupération d’un onglet reste dans sessionStorage.
 
 ## Application frontend
 
@@ -30,4 +22,4 @@ Les graphiques et jauges utilisent les composants et données de Home Assistant.
 
 Les deux réglages de présentation visent les panneaux natifs `ha-panel-logbook` et `ha-panel-history` et quelques composants descendants reconnus. Home Assistant conserve la navigation, les filtres, les requêtes, les attributions et les permissions. Les autres usages d’un graphique ou d’une chronologie reprennent leur rendu habituel.
 
-Le mode mural a son propre contrôleur. Il utilise les routes Lovelace, une veille modale, des écouteurs bornés à sa durée d’activation et une souscription HA ciblée à un capteur binaire ou à `sun.sun`. Il restitue les éléments et libère les ressources à la sortie. Le mode de couleur agit sur un ensemble limité de rôles de surface locaux. Le choix de thème du compte reste celui d’Home Assistant.
+L’écran de veille possède un contrôleur autonome : toutes les routes HA, dialogue modal, écouteurs et minuterie d’inactivité. Il libère toutes les ressources à sa désactivation et ne modifie ni la disposition ni le thème.

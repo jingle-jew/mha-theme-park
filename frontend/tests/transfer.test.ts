@@ -20,6 +20,11 @@ describe("preset transfer", () => {
     expect(makePreset("new",{"shape.cards":{value:"30px",apply:"frontend"}},["shapes"]).modules.shapes?.preferences).toEqual({"shape.cards":radius});
     expect(() => parsePreset(JSON.stringify({...legacy,modules:{...legacy.modules,shapes:{preferences:{"shape.cards":radius}}}}))).toThrow();
   });
+  it("ignores the retired wake sensor in older screen saver presets",()=>{
+    const preferences={"screensaver.delay":{value:30,apply:"frontend"},"screensaver.wakeSensor":{value:"binary_sensor.motion",apply:"frontend"}};
+    const preset=parsePreset(JSON.stringify({format:"mha-theme-park-preset",schemaVersion:1,name:"old",modules:{screensaver:{preferences}}}));
+    expect(preset.modules.screensaver?.preferences).toEqual({"screensaver.delay":preferences["screensaver.delay"]});
+  });
   it("roundtrips selected modules and explicit false and zero", () => {
     const preset = makePreset("test", entries, ["cards", "sidebar"]);
     expect(parsePreset(JSON.stringify(preset))).toEqual(preset);

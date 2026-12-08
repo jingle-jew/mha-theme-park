@@ -22,6 +22,14 @@ describe("differential preferences", () => {
     expect(themeTokens(values)).toBe(":root{--ha-card-background:transparent!important;--ha-card-border-radius:0px!important;--ha-dialog-surface-background:transparent!important}");
   });
 
+  it("inherits legacy calendar styling until explicitly overridden", () => {
+    const legacy = document("shared", "", {"native.todo": entry(true, "frontend")});
+    expect(resolve([legacy], undefined, "light")).toMatchObject({"native.todo":true,"native.calendar":true});
+    const calendar = document("personal", "", {"native.calendar": entry(false, "frontend")});
+    expect(resolve([legacy,calendar], undefined, "light")).toMatchObject({"native.todo":true,"native.calendar":false});
+    expect(resolve([document("personal","",{"native.calendar":entry(true,"frontend"),"native.todo":entry(false,"frontend")})],undefined,"light")).toMatchObject({"native.todo":false,"native.calendar":true});
+  });
+
   it("resolves all five precedence levels for each key and selects the mode within each profile", () => {
     const docs = [
       document("shared", "", { "palette.primary": entry("#a00"), "palette.primary@dark": entry("#b00"), "palette.accent": entry("#000", "frontend") }),
@@ -99,7 +107,7 @@ describe("differential preferences", () => {
     const raw = JSON.parse('{"__proto__":{"value":"bad","apply":"frontend"}}');
     const entries = sanitizeEntries({
       ...raw,
-      "palette.primary": entry("#01020300"), "cards.opacity": entry(0), "wall.enabled": entry(true),
+      "palette.primary": entry("#01020300"), "cards.opacity": entry(0), "screensaver.clock": entry(true),
       "header.color": entry("red;display:none"), "shape.cards@dark": entry("8px"), "buttons.hover": entry("transparent", "frontend"),
       "native.activity": entry(true, "frontend"), "native.history": entry(true),
     }, false, true);

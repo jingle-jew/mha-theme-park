@@ -46,6 +46,20 @@ export class Draft {
     this.rebase(persisted);
   }
 
+  /** A newer edit (including reverting a submitted value) wins over the
+   * in-flight write. Rebuild the delta against the acknowledged snapshot. */
+  acknowledgeAll(submitted: PreferenceDocument, persisted: PreferenceDocument): void {
+    if (!sameKey(this.base,submitted) || !sameKey(submitted,persisted) ||
+        this.base.revision!==submitted.revision ||
+        ![submitted.revision,submitted.revision+1].includes(persisted.revision) ||
+        !sameValue(submitted.entries,persisted.entries)) throw Error("Unexpected saved revision");
+    const desired=this.document.entries;
+    this.base=persisted;
+    this.#changes.clear();
+    for(const key of new Set([...Object.keys(desired),...Object.keys(persisted.entries)]))
+      this.edit(key,desired[key]);
+  }
+
   edit(key: string, entry: Entry | undefined): void {
     if (sameValue(this.base.entries[key], entry)) this.#changes.delete(key);
     else this.#changes.set(key, entry);

@@ -1,5 +1,6 @@
 import { definitions, type Values } from "../registry";
 import { filterArgument, nativeDialogFilter } from "./dialog-filter";
+import { frameRadius } from "./frame";
 import { sidebarBorder, sidebarRadius, sidebarShadow } from "./sidebar";
 import { floatingHeaderBackground, usesFloatingHeaderBackground } from "./header";
 import type { ThemeTokens } from "./tokens";
@@ -50,7 +51,6 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
         }
       }
       result["palette.card"] ||= css("background-color", "var(--card-background-color,white)");
-      result["charts.color"] = chosen(["palette.accent"], css("color", "var(--accent-color,var(--primary-color))"));
       const radii: Record<string, string> = {
         "shape.cards": "var(--ha-card-border-radius,var(--ha-border-radius-lg))",
         "shape.tiles": chosen(["shape.cards"], "var(--ha-card-border-radius,var(--ha-border-radius-lg))"),
@@ -79,10 +79,11 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["sidebar.floatingBorder"] = css("color", sidebarBorder);
       result["sidebar.floatingBorderWidth"] = "1px";
       result["sidebar.title"] = "Home Assistant";
+      result["sidebar.position"] = getComputedStyle(document.documentElement).direction === "rtl" ? "Droite" : "Gauche";
       probe.style.borderBottom = "var(--app-header-border-bottom,none)";
       result["header.border"] = getComputedStyle(probe).borderBottomColor;
       result["header.divider"] = getComputedStyle(probe).borderBottomWidth === "0px" ? "Non" : "Oui";
-      if (usesFloatingHeaderBackground(values)) result["header.sameAsPage"] = "Oui";
+      result["header.sameAsPage"] = usesFloatingHeaderBackground(values) ? "Oui" : "Non";
       probe.style.removeProperty("border-bottom");
       const filters: Record<string, string> = {
         "cards.blur": "var(--ha-card-backdrop-filter,none)",
@@ -113,17 +114,29 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["background.dim"] = "0";
       result["sidebar.dividers"] = "Oui";
       result["frame.margin"] = "14px";
-      result["frame.radius"] = "24px";
+      result["frame.radius"] = css("border-top-left-radius", frameRadius(values,true));
       result["frame.border"] = css("color", "color-mix(in srgb,var(--divider-color) 72%,transparent)");
-      for (const [key, definition] of Object.entries(definitions)) {
-        if (result[key]) continue;
-        if (definition.type === "boolean") result[key] = "Non";
-        if (definition.type === "enum") result[key] = "Natif";
+      // These are MHA-owned effects, not guesses about arbitrary HA widgets.
+      for (const key of ["sidebar.floating","sidebar.notificationsFloating","header.actions","frame.enabled",
+        "native.activity","native.history","native.todo","native.calendar","native.settingsIcons","gauges.minMax"])
+        result[key] = "Non";
+      for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])
+        result[key] = "Natif";
+      const bars=values["charts.style"]==="vertical-bars"||values["charts.style"]==="horizontal-bars";
+      result["charts.barInterval"] = bars||values["charts.barMethod"]!==undefined ? "Automatique" : "Aucun";
+      result["charts.barMethod"] = "Moyenne";
+      result["charts.barSpacing"] = "30";
+      if(values["charts.style"]==="filled")result["charts.fill"]="24";
+      if(values["gauges.style"]==="graduated"){
+        result["gauges.ticks"]="Oui";
+        result["gauges.thickness"]="12px";
+      }else if(values["gauges.style"]==="vertical-slider"||values["gauges.style"]==="horizontal-slider"){
+        result["gauges.thickness"]="14px";
       }
-      result["wall.mode"] = "Home Assistant";
-      result["wall.saverDelay"] = "120";
-      result["wall.dimLevel"] = "30";
-      result["wall.saverDim"] = "78";
+      result["screensaver.delay"] = "120";
+      result["screensaver.clock"] = "Oui";
+      result["screensaver.dim"] = "78";
+      result["screensaver.blur"] = "0px";
       return result;
     } finally {
       probe.remove();

@@ -1,6 +1,8 @@
 /** Visual input modality only. HA keeps ownership of actual focus, dialog
  * restoration and keyboard navigation. Discover only the affected controls
  * on the event path, not every shadow tree in the application. */
+import { acrossShadow } from "./shadow";
+
 const marker = "data-mha-pointer-focus";
 const rules: Record<string, string> = {
   "ha-badge": `
@@ -17,6 +19,28 @@ const rules: Record<string, string> = {
   animation: none !important;
 }
 `,
+};
+
+// Card focus is drawn by the enclosing card template, not necessarily in
+// ha-card's own shadow root. Keep the normal themed border and shadow.
+const cardRules = `
+ha-card[${marker}]:is(:focus-visible,:has(ha-tile-container[focused])) {
+  border-color: var(--ha-card-border-color,var(--divider-color,#e0e0e0)) !important;
+  --shadow-focus: 0 0 0 0 transparent !important;
+  outline-color: transparent !important;
+}
+ha-card[${marker}]:focus-visible {
+  outline-color: transparent !important;
+}
+ha-card[${marker}]:focus-visible:not(:active) ha-state-icon {
+  transform: none;
+}
+`;
+const cardChildRules: Record<string, string> = {
+  "ha-tile-container": '.background:focus-visible {outline-color:transparent!important;}',
+  "ha-tile-icon": '.container:focus-visible {outline-color:transparent!important;}',
+  "hui-area-card": '.picture[role="button"]:focus-visible {outline-color:transparent!important;}',
+  "hui-generic-entity-row": '.row:focus-visible:not(:hover) {background-color:transparent!important;}',
 };
 
 export class DialogFocus {
@@ -56,15 +80,25 @@ export class DialogFocus {
       if (!host.isConnected) this.#remove(host, style);
     }
     for (const target of event.composedPath()) {
-      if (!(target instanceof HTMLElement) || !target.shadowRoot) continue;
-      const css = rules[target.localName];
-      if (!css || this.#styles.has(target)) continue;
+      if (!(target instanceof HTMLElement) || this.#styles.has(target)) continue;
+      let root: Document | ShadowRoot | null = target.shadowRoot;
+      let css = rules[target.localName];
+      if (!css && acrossShadow(target, "hui-root")) {
+        if (target.localName === "ha-card") {
+          const outer = target.getRootNode();
+          if (outer instanceof ShadowRoot) {
+            root = outer;
+            css = cardRules;
+          }
+        } else css = cardChildRules[target.localName];
+      }
+      if (!css || !root) continue;
       const style = document.createElement("style");
       style.dataset.mhaOwned = "";
       style.dataset.mha = "pointer-focus";
       style.textContent = css;
       target.setAttribute(marker, "");
-      target.shadowRoot.append(style);
+      root.append(style);
       this.#styles.set(target, style);
     }
   }

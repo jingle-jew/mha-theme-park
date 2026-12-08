@@ -1,3 +1,4 @@
+import {swatch,chooseColor,expectSwatch} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 const item=(page:Page,id:string)=>page.locator(`[data-mha-page="${id}"]`);
@@ -38,21 +39,21 @@ test("module draft survives native navigation without saving",async({page})=>{
   try {
     const before=await ws.call({type:"mha_theme_park/get"});
     await page.goto("/mha-theme-park/palette");
-    const input=page.getByLabel("Couleur primaire",{exact:true});
+    const input=swatch(page,"palette.primary").locator("span");
     await expect(input).toBeVisible();
-    const original=await input.inputValue();
-    const value=original==="#44aabb"?"#884422":"#44aabb";
-    await input.fill(value);
+    const original=await input.evaluate(e=>getComputedStyle(e).backgroundColor);
+    const value=original==="rgb(68, 170, 187)"?"#884422":"#44aabb";
+    await chooseColor(page,"palette.primary",value);
     await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
     await back(page).click();
     await expect.poll(()=>item(page,"palette").evaluate((el:any)=>el.supportingText)).toContain("Brouillon");
     await item(page,"charts").click();
     await page.goBack();
     await item(page,"palette").click();
-    await expect(input).toHaveValue(value);
+    await expectSwatch(page,"palette.primary",value);
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
     await page.getByRole("button",{name:"Annuler",exact:true}).click();
-    await expect(input).toHaveValue(original);
+    await expect(input).toHaveCSS("background-color",original);
   } finally {ws.close();}
 });
 test("mobile navigation and recovery query are retained",async({page})=>{

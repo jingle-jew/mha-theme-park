@@ -31,9 +31,9 @@ export function expansion(ui: NativeCompatibility, title: string, content: Conte
 
 /** Native dialogs are controlled by the owning view. Fallback stays inline so
  * it never pretends to be a modal without focus trapping or inert siblings. */
-export function dialog(ui: NativeCompatibility, title: string, content: Content, open: boolean, close: ()=>void): TemplateResult {
+export function dialog(ui: NativeCompatibility, title: string, content: Content, open: boolean, close: ()=>void, actions?: Content): TemplateResult {
   if(ui.available("ha-dialog")) return html`<ha-dialog .headerTitle=${title} .open=${live(open)}
-    @closed=${()=>{if(open) close();}}>${content}</ha-dialog>`;
+    @closed=${()=>{if(open) close();}}>${content}${actions?html`<div slot="footer" class="mha-dialog-actions">${actions}</div>`:nothing}</ha-dialog>`;
   return open ? html`<section role="region" aria-label=${title}><h2>${title}</h2>${content}
-    <button type="button" @click=${close}>Fermer</button></section>` : html``;
+    <div class="mha-dialog-actions">${actions??html`<button type="button" @click=${close}>Fermer</button>`}</div></section>` : html``;
 }

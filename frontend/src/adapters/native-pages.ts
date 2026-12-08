@@ -103,19 +103,36 @@ const accent = "var(--accent-color,var(--primary-color))";
 const paneItems = (values: Values) => {
   const pill = typeof values["shape.buttons"] === "string" ? values["shape.buttons"] : "var(--ha-border-radius-pill,9999px)";
   return `
-  :is(ha-list,ha-list-base)[slot="pane"] { padding:8px; box-sizing:border-box; }
-  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button) {
+  :is(ha-list,ha-list-base,ha-list-selectable)[slot="pane"] { padding:8px; box-sizing:border-box; }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option) {
     border-radius:${pill}; margin-block:3px; min-height:40px;
     color:var(--primary-text-color);
   }
-  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button):is(.selected,[selected],[checked],[aria-current=true],[aria-checked=true],[aria-selected=true]) {
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option):is(.selected,[selected],[checked],[aria-current=true],[aria-checked=true],[aria-selected=true]) {
     background:color-mix(in srgb,var(--primary-color) 15%,transparent);
     color:var(--primary-color); --icon-primary-color:var(--primary-color);
   }
-  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button):hover:not([disabled]) {
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option):hover:not([disabled]) {
     background:color-mix(in srgb,var(--primary-color) 10%,transparent);
   }
-  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button)::part(base) { border-radius:${pill}; }
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option)::part(base) { border-radius:${pill}; }
+  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item) {
+    color:var(--secondary-text-color);
+    background:transparent;
+  }
+  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item):hover:not([disabled]) {
+    background:color-mix(in srgb,var(--mha-calendar-color,var(--primary-color)) 10%,transparent);
+  }
+  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item):is([selected],[checked],[aria-selected=true],[aria-checked=true]) {
+    background:color-mix(in srgb,var(--mha-calendar-color,var(--primary-color)) 15%,transparent);
+    color:var(--mha-calendar-color,var(--primary-color));
+    font-weight:var(--ha-font-weight-medium,500);
+  }
+  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item)::part(checkbox),
+  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item)::part(checkmark) {
+    display:none!important;
+  }
+
   :is(ha-list-item,ha-button)[slot="pane-footer"] {
     box-sizing:border-box; margin:8px; min-height:48px; border-radius:${pill};
     --ha-button-height:48px; --ha-button-border-radius:${pill};
@@ -140,13 +157,87 @@ const navigationIcons = `
   ha-list-item-button > [slot="start"] :is(ha-svg-icon,ha-icon),
   ha-list-item-button > :is(ha-svg-icon,ha-icon)[slot="start"] { color:${accent}!important; }
 `;
-const navigationMotion = `
-  @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-    ha-list-item-button > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transition:transform .16s ease; }
-    ha-list-item-button:hover > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transform:translateX(3px); }
-    ha-list-item-button:dir(rtl):hover > :is([slot="start"],[slot="headline"],[slot="supporting-text"]) { transform:translateX(-3px); }
-  }
-`;
+function calendarColors(root: ShadowRoot): string {
+  return [...root.querySelectorAll<HTMLElement>('[slot="pane"] :is(ha-list-item-option,ha-dropdown-item)')].map((row,index) => {
+    const color = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
+    // Native calendar colors are CSS colors. Reject arbitrary declaration syntax.
+    if (!color || /[;{}]/.test(color) || !CSS.supports("color",color)) return "";
+    return `[slot="pane"] > :is(ha-list-item-option,ha-dropdown-item):nth-of-type(${index+1}) { --mha-calendar-color:${color}; }`;
+  }).join("\n");
+}
+
+/** A separate backing surface preserves every native/custom button paint,
+ * including alpha, outline, hover and focus, without changing normal buttons.
+ * The card surface blur is the existing shared surface treatment; no new
+ * preference is necessary. */
+export function nativeFabSelector(root: ShadowRoot): string {
+  const host = root.host;
+  if (host.localName === "ha-panel-calendar") return 'ha-button[slot="pane-footer"]';
+  if (host.localName === "ha-panel-todo") return ':is(ha-button[slot="pane-footer"],ha-button.fab)';
+  if (host.localName === "ha-full-calendar" && acrossShadow(host, "ha-panel-calendar")) return 'ha-button[slot="fab"]';
+  return "";
+}
+
+export function nativeFabRules(root: ShadowRoot, values: Values): string {
+  const host = root.host;
+  const calendar = host.localName === "ha-panel-calendar" ||
+    (host.localName === "ha-full-calendar" && !!acrossShadow(host, "ha-panel-calendar"));
+  const todo = host.localName === "ha-panel-todo";
+  if (!calendar && !todo) return "";
+  const styled = values[calendar ? "native.calendar" : "native.todo"] === true ||
+    (typeof values["buttons.button"] === "string" && values["buttons.button"] !== "native") ||
+    ["buttons.inactive", "buttons.active", "buttons.hover", "palette.primary"].some(key => typeof values[key] === "string");
+  if (!styled) return "";
+  const selector = nativeFabSelector(root);
+  const blur = typeof values["cards.blur"] === "string" ? values["cards.blur"] : "0px";
+  if (parseFloat(blur) > 0) return `
+    ${selector}::part(base) {
+      backdrop-filter:blur(${blur})!important;
+      -webkit-backdrop-filter:blur(${blur})!important;
+    }
+  `;
+  // Canvas is opaque even when the user has made the page/card color
+  // transparent. The native base still draws its own foreground tint.
+  return `
+    ${selector} {
+      background-color:Canvas!important;
+      background-image:linear-gradient(var(--primary-background-color,transparent),var(--primary-background-color,transparent))!important;
+      border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,9999px))!important;
+      background-clip:padding-box;
+    }
+  `;
+}
+
+// Home Assistant serves these monochrome source glyphs as brand PNGs.
+// Only the known generic integrations are eligible; keep third-party logos
+// and actual media thumbnails in their original colors.
+const mediaGlyphDomains = new Set(["ai_task", "camera", "image", "image_upload", "media_source", "tts"]);
+function mediaGlyphRules(root: ShadowRoot): string {
+  const image = root.querySelector<HTMLElement>(".image.brand");
+  if (!image) return "";
+  const source = image.style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+  if (!source) return "";
+  let url: URL;
+  try { url = new URL(source, location.origin); } catch { return ""; }
+  const domain = url.origin === location.origin
+    ? /^\/api\/brands\/integration\/([^/]+)\/(?:dark_)?icon\.png$/.exec(url.pathname)?.[1]
+    : url.origin === "https://brands.home-assistant.io"
+      ? /^\/(?:_\/)?([^/]+)\/(?:dark_)?icon\.png$/.exec(url.pathname)?.[1] : undefined;
+  if (!domain || !mediaGlyphDomains.has(domain)) return "";
+  const style = image.getAttribute("style");
+  if (!style) return "";
+  const mask = `url(${JSON.stringify(url.href)})`;
+  // Match the exact native image so a reused thumbnail can never recolor
+  // a different source while its next set of styles is being resolved.
+  return `
+    .image.brand[style=${CSS.escape(style)}] {
+      background-image:none!important;
+      background-color:${accent}!important;
+      -webkit-mask:${mask} center / 40% no-repeat;
+      mask:${mask} center / 40% no-repeat;
+    }
+  `;
+}
 
 export function nativePageRules(root: ShadowRoot, values: Values): string {
   const { host } = root;
@@ -155,15 +246,15 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
   switch (host.localName) {
     case "ha-config-navigation-list":
     case "ha-config-info":
-      return icons ? navigationIcons + navigationMotion : "";
+      return icons ? navigationIcons : "";
     case "ha-media-player-browse":
       return (icons || palette) && acrossShadow(host, "ha-panel-media-browser") ? `
         .children ha-card :is(.icon,.folder) { color:${accent}!important; }
       ` : "";
     case "ha-media-browser-thumbnail":
       return (icons || palette) && acrossShadow(host, "ha-panel-media-browser") ? `
-        .image.brand { background-color:color-mix(in srgb,${accent} 10%,transparent); border-radius:var(--ha-card-border-radius,12px); }
         :is(ha-icon,ha-svg-icon) { color:${accent}!important; }
+        ${mediaGlyphRules(root)}
       ` : "";
     case "ha-config-repairs":
     case "ha-config-section-updates":
@@ -175,11 +266,32 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
     case "ha-panel-todo":
       return values["native.todo"] === true ? paneItems(values) : "";
     case "ha-panel-calendar":
-      return values["native.todo"] === true ? paneItems(values) + `
+      return values["native.calendar"] === true ? paneItems(values) + calendarColors(root) + `
         ha-full-calendar { --calendar-border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg)); --calendar-border-width:1px; }
       ` : "";
+    case "ha-full-calendar":
+      return values["native.calendar"] === true && acrossShadow(host, "ha-panel-calendar") ? `
+        .navigation { gap: 4px; }
+        .navigation > .prev { order: 0; }
+        .navigation > .today { order: 1; margin: 0; }
+        .navigation > .next { order: 2; }
+        /* The narrow layout has two native rows. Flatten only their visual
+           wrappers, retaining all original button handlers and elements. */
+        .header:has(> .controls.buttons) {
+          display:grid; grid-template-columns: minmax(0,1fr) auto auto auto minmax(0,1fr);
+          align-items:center; gap:6px 4px;
+        }
+        .header > .controls { display:contents; }
+        .header > .controls:not(.buttons) > div { display:contents; }
+        .header > .controls > h1 { grid-column:1/-1; grid-row:1; margin:0; }
+        .header > .controls:not(.buttons) .prev { grid-column:2; grid-row:2; }
+        .header > .controls.buttons > .today { grid-column:3; grid-row:2; justify-self:center; margin:0; }
+        .header > .controls:not(.buttons) .next { grid-column:4; grid-row:2; }
+        .header > .controls.buttons > div { grid-column:1/-1; grid-row:3; justify-self:end; }
+      ` : "";
     case "ha-two-pane-top-app-bar-fixed":
-      return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo,ha-panel-calendar") ? `
+      return ((values["native.todo"] === true && acrossShadow(host, "ha-panel-todo")) ||
+        (values["native.calendar"] === true && acrossShadow(host, "ha-panel-calendar"))) ? `
         #title, .pane { border-inline-end:0!important; border-right:0!important; }
         .pane .footer { border:0!important; }
       ` : "";

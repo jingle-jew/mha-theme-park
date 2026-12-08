@@ -1,8 +1,9 @@
 import { sameValue } from "./draft";
-import { currentHass, navigate, route, type Hass, type Route } from "./ha";
-import { getDocument, emptySnapshot, PreferenceClient, type PreferenceDocument, type DocumentKey, readDevice, replaceDocument, resolve, saveDevice, type Snapshot, deviceKey } from "./preferences";
+import { currentHass, host, navigate, route, isDashboard, type Hass, type Route } from "./ha";
+import { getDocument, emptySnapshot, loadLegacy, initializeDevice, type DeviceDocument, type PreferenceDocument, type DocumentKey, readDevice, resolveDevice, saveDevice, type Snapshot, deviceKey, deviceScope } from "./preferences";
 import { type Mode, type Values } from "./registry";
 import { ThemeTokens } from "./adapters/tokens";
+import { observeVisuals, type Observation } from "./adapters/visual-inheritance";
 
 const recoveryKey = "mha-theme-park:safe";
 const media = matchMedia("(prefers-color-scheme: dark)");
@@ -31,10 +32,9 @@ export class Runtime extends EventTarget {
   diagnostics = new Map<string, Diagnostic>();
   values: Values = {};
   readonly tokens = new ThemeTokens();
-  #client?: PreferenceClient;
   #hass?: Hass;
   #preview?: PreferenceDocument;
-  #device?: PreferenceDocument;
+  #device?: DeviceDocument;
   #previewRoute?: string;
   #previewReturn?: string;
   #previewButton?: HTMLButtonElement;
@@ -43,6 +43,35 @@ export class Runtime extends EventTarget {
   #theme = "";
   #detach?: () => void;
   #connectionEpoch = 0;
+  #visualSamples = new Map<string, Observation>();
+  #visualSampleTimers: number[] = [];
+  #visualSampleSignature = "";
+
+  #visualKey(dashboard: string, mode: Mode): string {
+    return JSON.stringify([this.hass?.user?.id, this.hass?.themes?.theme, dashboard, mode]);
+  }
+  visualInheritance(dashboard: string, mode: Mode): Observation {
+    return this.#visualSamples.get(this.#visualKey(dashboard,mode)) ?? {};
+  }
+  #scheduleVisualSample(active: Route, mode: Mode, values: Values): void {
+    const signature=JSON.stringify([this.frontendEnabled,active.dashboard,location.pathname,mode,this.hass?.themes?.theme,
+      Object.fromEntries(Object.entries(values).filter(([key])=>key.startsWith("charts.")||key.startsWith("gauges.")||key==="palette.accent"))]);
+    if(signature===this.#visualSampleSignature)return;
+    this.#visualSampleSignature=signature;
+    for(const timer of this.#visualSampleTimers)window.clearTimeout(timer);
+    this.#visualSampleTimers=[];
+    if(!this.frontendEnabled||!active.dashboard)return;
+    const board=active.dashboard, key=this.#visualKey(board,mode);
+    // Bounded, read-only observations on actual dashboards; never mount
+    // hidden charts or keep an observer running outside the editor.
+    const sample=()=>{
+      const root=host();
+      if(!root||route(this.hass).dashboard!==board||this.mode!==mode)return;
+      const observed=observeVisuals(root,this.values);
+      if(Object.keys(observed).length)this.#visualSamples.set(key,observed);
+    };
+    for(const delay of [500,1500,4000])this.#visualSampleTimers.push(window.setTimeout(sample,delay));
+  }
 
   constructor() {
     super();
@@ -52,9 +81,7 @@ export class Runtime extends EventTarget {
     window.addEventListener("storage", (event) => {
       const user = this.#hass?.user?.id;
       if (user && (event.key === deviceKey(user) || event.key === null)) {
-        this.#device = readDevice(user);
-        this.schedule();
-        this.changed();
+        try {const local=readDevice(user);if(local)this.#receiveLocal(local);else {this.#device=undefined;this.#receive(emptySnapshot,false);}} catch {this.failed=true;this.#receive(emptySnapshot,false);}
       }
     });
     void this.#bootstrap();
@@ -66,7 +93,7 @@ export class Runtime extends EventTarget {
     return !!hass && this.loaded && this.snapshot.enabled && !this.safe && !hass.config?.safe_mode && !hass.config?.recovery_mode;
   }
   get mode(): Mode { return (this.hass?.themes?.darkMode ?? media.matches) ? "dark" : "light"; }
-  get documents(): PreferenceDocument[] { return this.#device ? [...this.snapshot.documents, this.#device] : this.snapshot.documents; }
+  get documents(): PreferenceDocument[] { return this.#device ? [this.#device] : []; }
 
   async #bootstrap(): Promise<void> {
     await customElements.whenDefined("home-assistant");
@@ -86,55 +113,39 @@ export class Runtime extends EventTarget {
     this.#hass = hass;
     if (changed) {
       this.#detach?.();
+      this.#visualSamples.clear();
+      this.#visualSampleSignature="";
       this.#preview = undefined;
-      this.#device = readDevice(hass.user.id);
-      const connected = () => void this.#connect(hass);
-      const disconnected = () => {
-        this.#connectionEpoch++;
-        this.#client?.dispose();
-        this.#client = undefined;
-        this.#receive(emptySnapshot, false);
-      };
-      hass.connection.addEventListener("ready", connected);
-      hass.connection.addEventListener("disconnected", disconnected);
-      this.#detach = () => {
-        hass.connection.removeEventListener("ready", connected);
-        hass.connection.removeEventListener("disconnected", disconnected);
-      };
-      connected();
-    } else if (!this.#client && hass.connection.connected && route(hass).panel) {
+      this.#device=undefined;
+      const connected=()=>{if(!this.loaded)void this.#connect(hass);};
+      hass.connection.addEventListener("ready",connected);
+      this.#detach=()=>hass.connection.removeEventListener("ready",connected);
       void this.#connect(hass);
     }
     this.schedule();
   }
 
-  async #connect(hass: Hass): Promise<void> {
-    const epoch = ++this.#connectionEpoch;
-    this.#client?.dispose();
-    const client = new PreferenceClient(hass);
-    this.#client = client;
-    this.failed = false;
-    this.#receive(emptySnapshot, false);
-    try {
-      await client.subscribe((snapshot) => {
-        if (epoch !== this.#connectionEpoch) return;
-        if (snapshot.available === false) {
-          this.#connectionEpoch++;
-          client.dispose();
-          this.#client = undefined;
-          this.#receive(emptySnapshot, false);
-          return;
-        }
-        this.#receive(snapshot, true);
-      });
-    } catch {
-      if (epoch === this.#connectionEpoch) {
-        this.failed = true;
-        this.changed();
+  async #connect(hass:Hass):Promise<void>{
+    const epoch=++this.#connectionEpoch,user=hass.user!.id;
+    this.failed=false;
+    try{
+      let local=readDevice(user);
+      if(!local){
+        this.#receive(emptySnapshot,false);
+        const legacy=await loadLegacy(hass);
+        if(epoch!==this.#connectionEpoch)return;
+        const panels=hass.panels??{};
+        const preferred=hass.userData?.default_panel||hass.systemData?.default_panel||"lovelace";
+        const dashboard=isDashboard(panels[preferred])?preferred:Object.entries(panels).find(([,p])=>isDashboard(p))?.[0];
+        local=await initializeDevice(user,legacy,dashboard);
       }
-    } finally {
-      if (epoch !== this.#connectionEpoch) client.dispose();
-    }
+      if(epoch===this.#connectionEpoch)this.#receiveLocal(local);
+    }catch{if(epoch===this.#connectionEpoch){this.failed=true;this.#receive(emptySnapshot,false);}}
+  }
+
+  #receiveLocal(local:DeviceDocument):void{
+    this.#device=local;this.failed=false;
+    this.#receive({...emptySnapshot,enabled:local.enabled,controlRevision:local.revision},true);
   }
 
   #receive(data: Snapshot, loaded: boolean): void {
@@ -168,8 +179,8 @@ export class Runtime extends EventTarget {
     const theme = `${mode}:${hass?.themes?.theme ?? ""}:${document.documentElement.getAttribute("style") ?? ""}`;
     let values: Values = {};
     if (this.frontendEnabled) {
-      const docs = this.#preview && activeRoute.path === this.#previewRoute ? replaceDocument(this.documents, this.#preview) : this.documents;
-      values = resolve(docs, activeRoute.dashboard, mode);
+      const document = this.#preview && activeRoute.path === this.#previewRoute ? this.#preview : this.#device;
+      values = resolveDevice(document, activeRoute.dashboard, mode);
     }
     if (this.#preview && this.#lastRoute?.path === this.#previewRoute && activeRoute.path !== this.#previewRoute) {
       this.#preview = undefined;
@@ -177,6 +188,7 @@ export class Runtime extends EventTarget {
       this.#previewReturn = undefined;
     }
     this.#paintPreviewButton(activeRoute.path);
+    this.#scheduleVisualSample(activeRoute,mode,values);
     if (theme === this.#theme && sameValue(values, this.values) && sameValue(activeRoute, this.#lastRoute)) return;
     this.#theme = theme;
     this.#lastRoute = activeRoute;
@@ -218,46 +230,27 @@ export class Runtime extends EventTarget {
     this.#previewButton = button;
   }
 
-  async save(document: PreferenceDocument): Promise<void> {
-    if (document.owner === "device" && this.#hass?.user) {
-      const user = this.#hass.user.id;
-      const persisted = await saveDevice(user, document);
-      if (user === this.#hass?.user?.id) {
-        this.#device = persisted;
-        this.#receive(this.snapshot, this.loaded);
-      }
-    } else if (this.#client) {
-      const client = this.#client;
-      const data = await client.save(document);
-      if (client === this.#client) this.#receive(data, true);
-    } else {
-      throw Error("MHA Theme Park is offline");
-    }
+  async save(document: PreferenceDocument):Promise<void>{
+    const user=this.#hass?.user?.id;
+    if(!user||!this.loaded)throw Error("Local preferences unavailable");
+    const persisted=await saveDevice(user,document);
+    if(user===this.#hass?.user?.id)this.#receiveLocal(persisted);
   }
-
-  async conflictRefresh(key: DocumentKey): Promise<PreferenceDocument> {
-    if (key.owner === "device" && this.#hass?.user) this.#device = readDevice(this.#hass.user.id);
-    else if (this.#client) this.#receive(await this.#client.load(), true);
-    return getDocument(this.documents, key);
+  async conflictRefresh(_key:DocumentKey):Promise<PreferenceDocument>{
+    const user=this.#hass?.user?.id;
+    const local=user&&readDevice(user);
+    if(!local)throw Error("Local preferences unavailable");
+    this.#receiveLocal(local);return local;
   }
-
-  async resetAll(owner: "shared" | "personal" | "device"): Promise<void> {
-    if (owner === "device") {
-      const existing = getDocument(this.documents, { owner, dashboard: "" });
-      await this.save({ ...existing, entries: {} });
-      return;
-    }
-    if (!this.#client) throw Error("MHA Theme Park is offline");
-    const client = this.#client;
-    const data = await client.resetAll(owner, this.documents);
-    if (client === this.#client) this.#receive(data, true);
+  async resetAll():Promise<void>{
+    const current=getDocument(this.documents,deviceScope);
+    await this.save({...current,entries:{}});
   }
-
-  async setGlobal(enabled: boolean): Promise<void> {
-    if (!this.#client) throw Error("MHA Theme Park is offline");
-    const client = this.#client;
-    const data = await client.enable(this.snapshot.controlRevision, enabled);
-    if (client === this.#client) this.#receive(data, true);
+  async setGlobal(enabled:boolean):Promise<void>{
+    const user=this.#hass?.user?.id;
+    if(!user||!this.#device)throw Error("Local preferences unavailable");
+    const persisted=await saveDevice(user,this.#device,enabled);
+    if(user===this.#hass?.user?.id)this.#receiveLocal(persisted);
   }
 
   setSafe(safe: boolean): void {

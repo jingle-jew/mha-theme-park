@@ -1,10 +1,34 @@
 import type { Values } from "../registry";
+import { sidebarFloatingGap, sidebarRadius } from "./sidebar";
+
+/** Keep automatic outer and inner arcs concentric. An explicit radius
+ * remains independent, and the gap is inside the frame, not its margin. */
+export function frameRadius(values: Values, automatic = false): string {
+  if (!automatic && typeof values["frame.radius"] === "string") return values["frame.radius"];
+  if (values["sidebar.floating"] === true)
+    return `calc(${values["sidebar.radius"] ?? sidebarRadius} + ${sidebarFloatingGap})`;
+  return String(values["shape.cards"] ?? "24px");
+}
+
+
+function frameSidebarCorners(values: Values): string {
+  const side=values["sidebar.position"];
+  if(side==="right") return "border-top-right-radius:var(--mha-frame-radius);border-bottom-right-radius:var(--mha-frame-radius);";
+  if(side==="left") return "border-top-left-radius:var(--mha-frame-radius);border-bottom-left-radius:var(--mha-frame-radius);";
+  return "border-start-start-radius:var(--mha-frame-radius);border-end-start-radius:var(--mha-frame-radius);";
+}
 
 export function frameRules(name: string, values: Values): string {
   switch (name) {
     case "home-assistant-main":
       return `
         :host {
+          /* Prevent the drawer's top margin from collapsing through the
+             inline HA hosts into the viewport-sized body. Keep overflow
+             visible so native Lovelace window scrolling still works. */
+          display: flow-root;
+          height: 100dvh;
+          box-sizing: border-box;
           --mha-frame-gap: min(${values["frame.margin"] ?? "14px"}, 4vw, 4vh);
           --mha-frame-top: max(var(--mha-frame-gap), var(--safe-area-inset-top, 0px));
           --mha-frame-bottom: max(var(--mha-frame-gap), var(--safe-area-inset-bottom, 0px));
@@ -12,7 +36,7 @@ export function frameRules(name: string, values: Values): string {
           --mha-frame-right: max(var(--mha-frame-gap), var(--safe-area-inset-right, 0px));
           --mha-frame-x: calc(var(--mha-frame-left) + var(--mha-frame-right));
           --mha-frame-y: calc(var(--mha-frame-top) + var(--mha-frame-bottom));
-          --mha-frame-radius: ${values["frame.radius"] ?? "24px"};
+          --mha-frame-radius: ${frameRadius(values)};
           --mha-frame-rim: ${values["frame.border"] ?? "color-mix(in srgb,var(--divider-color) 72%,transparent)"};
           --mha-frame-outside: color-mix(in srgb, var(--primary-background-color) 89%, var(--primary-text-color));
         }
@@ -22,8 +46,8 @@ export function frameRules(name: string, values: Values): string {
         }
         :host(:not([modal])) ha-sidebar {
           height: 100% !important;
-          border-start-start-radius: var(--mha-frame-radius);
-          border-end-start-radius: var(--mha-frame-radius);
+          ${values["sidebar.floating"] === true ? "" : frameSidebarCorners(values)}
+
           --safe-area-inset-top: 0px;
           --safe-area-inset-bottom: 0px;
         }
@@ -45,8 +69,8 @@ export function frameRules(name: string, values: Values): string {
         .sidebar-shell {
           top: var(--mha-frame-top) !important;
           height: calc(100% - var(--mha-frame-y)) !important;
-          border-start-start-radius: var(--mha-frame-radius);
-          border-end-start-radius: var(--mha-frame-radius);
+          ${values["sidebar.floating"] === true ? "" : frameSidebarCorners(values)}
+
         }`;
     case "ha-top-app-bar-fixed":
     case "ha-two-pane-top-app-bar-fixed":

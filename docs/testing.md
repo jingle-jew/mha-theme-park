@@ -68,7 +68,7 @@ Les essais de la bêta couvrent les points suivants.
 - Ouverture et fermeture au clavier du menu d’en-tête, puis déclenchement de la commande native d’édition.
 - Flou du voile de la fenêtre d’un capteur, y compris la valeur explicite de zéro pendant l’ouverture.
 - Événement issu de Recorder dans Activité, graphique dans Historique et disponibilité de leurs contrôles natifs après la restauration.
-- Jauges sur les cartes HA du banc, édition et navigation Lovelace, premier geste de réveil, réveil par capteur et sortie du mode mural.
+- Jauges sur les cartes HA du banc, édition et navigation Lovelace, premier geste de réveil, absence de réveil par capteur et désactivation de la veille.
 
 Les 9 tests TypeScript et les 6 tests Python passent. Les tests Python et la vérification de persistance après redémarrage utilisent les deux versions de Core. Hassfest valide l’intégration. Les deux ZIP contiennent les mêmes 22 fichiers sous les chemins d’installation attendus. Les tests d’intégrité et les sommes SHA-256 passent. Un deuxième build dans un répertoire indépendant a produit des archives identiques octet pour octet.
 
@@ -144,3 +144,7 @@ Le banc compare les valeurs lues dans le panneau au filtre calculé sur le voile
 Les 18 essais ciblés passent sur Core 2026.12.0 (frontend 20261125.4) et 2026.11.3 (frontend 20261028.8), avec Playwright 1.61.0 sous Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 dans l’image Linux Noble. Les 8 tests TypeScript et les 6 tests Python sur chaque Core passent également. Les essais utilisent des thèmes de test et des navigateurs de bureau. Safari sur macOS et Companion sur appareil physique restent à vérifier.
 
 La compensation automatique des dialogues natifs conserve le fond sous la surface translucide et applique la luminosité au pourtour. Le scénario compare la luminosité à 0 % et à 100 % avec une surface à 40 % d’opacité. Il vérifie aussi la mise à jour du contour au redimensionnement, la fermeture par clic extérieur et la restauration au retrait du réglage. Les 24 essais ciblés passent sur les mêmes versions de Core et les trois moteurs ci-dessus. La vérification des pixels du voile utilise Chromium, car les captures Linux sans interface de Firefox et WebKit ne restituent pas ce filtre, même sur un dialogue sans découpe. Le rendu natif s’applique aux panneaux inférieurs mobiles et aux voiles avec une couleur propre. Safari sur macOS reste à vérifier visuellement.
+
+## Refonte appareil local (v2)
+
+Les scénarios `device-only.spec.ts`, `visual-modules.spec.ts` et `module-toggle.spec.ts` utilisent le stockage local par navigateur. Les anciens scénarios qui écrivent via les commandes WebSocket `put`, `reset_all` ou `enable`, ou sélectionnent une portée serveur, doivent être adaptés à ce modèle avant de pouvoir être utilisés comme tests de régression du frontend. Ils sont conservés comme historique, pas comme validation du nouveau modèle.

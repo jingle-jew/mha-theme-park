@@ -67,6 +67,7 @@ class ValidationTests(unittest.TestCase):
             ("background.image", "https://u:p@example.org/image"),
             ("background.image", "https://example.org/x.png\"){}"),
             ("wall.enabled", True),
+            ("screensaver.clock", True),
             ("native.history", True),
             ("dialog.blur", 12),
             ("dialog.brightness", "75%"),

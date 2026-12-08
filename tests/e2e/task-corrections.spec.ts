@@ -52,8 +52,8 @@ test("dashboard pills, title alignment and filled button contrast", async ({ pag
   try {
     await save({"title.visible":setting(true),"tabs.style":setting("pills"),"header.actions":setting(true),"palette.primary":{value:"#ffffff",apply:"frontend"},"buttons.button":{value:"filled",apply:"frontend"}});
     await page.goto("/lab-main/main");
-    const title = page.locator("hui-root [data-mha-dashboard-title]");
-    await expect(title).toBeVisible();
+    await expect(page.locator("hui-root [data-mha-dashboard-title]")).toHaveCount(0);
+    await expect(page.locator("hui-root .toolbar .main-title")).toHaveCount(0);
     const tab = page.locator("hui-root ha-tab-group-tab[aria-selected=true]").first();
     await expect(tab).toBeVisible();
     await expect.poll(()=>tab.evaluate(e=>e.shadowRoot?.querySelector('[part~="base"]')?.getBoundingClientRect().height)).toBe(36);

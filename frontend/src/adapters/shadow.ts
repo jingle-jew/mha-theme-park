@@ -69,7 +69,7 @@ export class ShadowWatch {
   }
 
   #inspect(element: HTMLElement): void {
-    if (element.closest("[data-mha-owned], mha-theme-park-panel")) return;
+    if (element.closest("[data-mha-owned]")) return;
     if (this.tags.has(element.localName)) {
       const elements = this.of(element.localName);
       elements.add(element);
@@ -86,6 +86,10 @@ export class ShadowWatch {
       const observer = new MutationObserver((mutations) => {
         let changed = false;
         for (const mutation of mutations) {
+          if (mutation.type === "attributes" && mutation.target instanceof HTMLElement && mutation.target.matches(".image")) {
+            changed = true;
+            continue;
+          }
           for (const node of mutation.addedNodes) {
             if (node instanceof HTMLElement && !node.matches("[data-mha-owned]")) {
               this.#scan(node);
@@ -101,7 +105,8 @@ export class ShadowWatch {
           this.#schedule();
         }
       });
-      observer.observe(root, { childList: true, subtree: true });
+      observer.observe(root, { childList: true, subtree: true,
+        ...(root.host.localName === "ha-media-browser-thumbnail" ? { attributes: true, attributeFilter: ["class", "style"] } : {}) });
       this.roots.set(root, observer);
       this.dirty.add(root);
       this.opened?.(root);
@@ -109,7 +114,7 @@ export class ShadowWatch {
       return;
     }
     if (!this.tags.has(element.localName) && !element.localName.startsWith("hui-") &&
-      !element.localName.startsWith("ha-") && element.localName !== "home-assistant") return;
+      !element.localName.startsWith("ha-") && !element.localName.startsWith("mha-theme-park-") && element.localName !== "home-assistant") return;
     if (this.#pending.has(element)) return;
     this.#pending.add(element);
     const ref = new WeakRef(element);

@@ -26,6 +26,10 @@ class PanelLoader extends HTMLElement {
       this.#panel = document.createElement("mha-theme-park-editor");
       this.#panel.hass = this.#hass;
       this.#panel.narrow = this.#narrow;
+      // The panel is registered with handle_safe_area=True. The native
+      // top app bar owns the safe-area insets, not the enclosing custom panel.
+      this.style.display = "block";
+      this.style.minWidth = "0";
       this.replaceChildren(this.#panel);
     } catch {
       this.textContent = "Le panneau MHA Theme Park n’a pas pu se charger. Ajoutez ?mha_safe=1 à l’adresse pour reprendre la main.";
@@ -53,7 +57,7 @@ runtime.addEventListener("effects", refreshEffects);
 
 // Pointer focus decoration is a default visual policy, independent of presets.
 const dialogFocus = new DialogFocus();
-const refreshFocus = () => dialogFocus.apply(runtime.frontendEnabled);
+const refreshFocus = () => dialogFocus.apply(runtime.frontendEnabled && Object.keys(runtime.values).some(key=>!key.startsWith("animations.")&&!key.startsWith("screensaver.")));
 runtime.addEventListener("change", refreshFocus);
 runtime.addEventListener("effects", refreshFocus);
 refreshFocus();

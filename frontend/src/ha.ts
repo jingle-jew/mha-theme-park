@@ -24,6 +24,7 @@ export interface Hass {
   user?: { id: string; name: string; is_admin: boolean };
   connection: Connection;
   callWS<T>(message: Message): Promise<T>;
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   panels?: Record<string, HassPanel>;
   userData?: { default_panel?: string | null };
   systemData?: { default_panel?: string | null };
@@ -73,25 +74,4 @@ export function showEntity(element: HTMLElement, entityId: string): void {
   element.dispatchEvent(new CustomEvent("hass-more-info", {
     bubbles: true, composed: true, detail: { entityId },
   }));
-}
-
-interface EntityDelta {
-  a?: Record<string, { s: string }>;
-  c?: Record<string, { "+"?: { s?: string } }>;
-  r?: string[];
-}
-
-/** Observe one authorized entity using the same filtered state feed as HA. */
-export function watchEntityState(hass: Hass, entityId: string, changed: (state: string | undefined, previous: string | undefined) => void): Promise<Unsubscribe> {
-  let state: string | undefined;
-  return hass.connection.subscribeMessage<EntityDelta>((delta) => {
-    const added = delta.a?.[entityId];
-    const updated = delta.c?.[entityId]?.["+"]?.s;
-    const next = delta.r?.includes(entityId) ? undefined : added?.s ?? updated ?? state;
-    if (next !== state) {
-      const previous = state;
-      state = next;
-      changed(next, previous);
-    }
-  }, { type: "subscribe_entities", entity_ids: [entityId] }, { resubscribe: false });
 }

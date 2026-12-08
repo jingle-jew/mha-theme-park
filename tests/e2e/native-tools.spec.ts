@@ -1,3 +1,4 @@
+import {swatch,chooseColor,expectSwatch,setVisualSlider,visualSlider} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 const editor=(page:Page)=>page.locator("mha-theme-park-editor");
@@ -59,7 +60,7 @@ test("native transfer validates pasted and local JSON and prepares only drafts",
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
     await editor(page).getByRole("button",{name:"Retour à MHA Theme Park"}).click();
     await editor(page).locator('[data-mha-page="palette"]').click();
-    await expect(input(page,"palette.primary")).toHaveValue("#345678");
+    await expectSwatch(page,"palette.primary","#345678");
     await button(page,"Annuler").click();
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{ws.close();}
@@ -88,18 +89,15 @@ test("advanced native color dialog preserves alpha and applies only on confirmat
   try{
     const before=await ws.call({type:"mha_theme_park/get"});
     await page.goto("/mha-theme-park/palette");
-    const original=await input(page,"palette.primary").inputValue();
-    await button(page,"Couleur avancée · Couleur primaire").click();
-    const hex=input(page,"advanced-color-hex");
-    await hex.fill("#12345678");
-    await modal(page).locator("#advanced-color-rgb input[type=color]").fill("#446688");
-    await expect(hex).toHaveValue("#44668878");
+    const original=await swatch(page,"palette.primary").locator("span").evaluate(e=>getComputedStyle(e).backgroundColor);
+    await swatch(page,"palette.primary").click();
+    await expect(modal(page).locator("mha-color-sliders")).toBeVisible();
+    await expect(modal(page).locator('input[type="color"],#advanced-color-hex,#advanced-color-rgb')).toHaveCount(0);
+    await setVisualSlider(visualSlider(page,"advanced-color-alpha"),50);
     await modal(page).getByRole("button",{name:"Annuler",exact:true}).click();
-    await expect(input(page,"palette.primary")).toHaveValue(original);
-    await button(page,"Couleur avancée · Couleur primaire").click();
-    await hex.fill("#44668878");
-    await modal(page).getByRole("button",{name:"Appliquer"}).click();
-    await expect(input(page,"palette.primary")).toHaveValue("#44668878");
+    await expect(swatch(page,"palette.primary").locator("span")).toHaveCSS("background-color",original);
+    await chooseColor(page,"palette.primary","#44668880");
+    await expectSwatch(page,"palette.primary","#44668880");
     await button(page,"Annuler").click();
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{ws.close();}

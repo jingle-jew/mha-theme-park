@@ -4,12 +4,22 @@ import { isTileSlider } from "./shadow";
 // HA exposes the visual fraction on its container, including during a drag.
 // Match its start/end and RTL rules so the active track stays on the same side.
 const supported = ":host(:not([vertical], [disabled]))";
-const control = '#slider[role="slider"][aria-valuenow]';
+const control = '#slider[role="slider"]';
 const slider = `${supported} .container[style*="--value"] > ${control}`;
 
-const material = `
+const material = (brightness: boolean) => {
+  // Off lights may omit aria-valuenow or retain their last brightness.
+  // Other controls can legitimately have a value without a native handle.
+  const inactive = brightness ? `${supported} .container:not(.pressed) > ${control}:not(:has(> .slider-track-bar.show-handle))` : "";
+  const idleTrack = [`${slider}:not([aria-valuenow])`, inactive].filter(Boolean).map(selector => `${selector} > .slider-track-background`).join(",");
+  const idleBar = [`${slider}:not([aria-valuenow])`, inactive].filter(Boolean).map(selector => `${selector} > .slider-track-bar`).join(",");
+  const idleHandle = [`${slider}:not([aria-valuenow])`, inactive].filter(Boolean).map(selector => `${selector}::before`).join(",");
+  return `
 @media (forced-colors: none) {
   ${slider} {
+    /* Only the tracks have rounded ends; the full-height handle must not
+       be clipped by the native slider container at either endpoint. */
+    overflow: visible;
     --mha-slider-position: clamp(2px, calc(var(--value) * 100%), calc(100% - 2px));
     --mha-slider-before: min(100%, calc(100% - var(--mha-slider-position) + 8px));
     --mha-slider-after: min(100%, calc(var(--mha-slider-position) + 8px));
@@ -74,11 +84,20 @@ const material = `
     border-radius: 999px;
     background: var(--control-slider-color);
   }
+  ${idleTrack} {
+    left: 0;
+    right: 0;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--disabled-color) 20%, var(--ha-card-background, var(--card-background-color)));
+  }
+  ${idleBar} { visibility: hidden; }
+  ${idleHandle} { content: none; }
   ${slider} ~ .tooltip:is(.top, .bottom) {
     left: clamp(2px, calc(var(--value) * 100%), calc(100% - 2px));
   }
 }
 `;
+};
 
 export function tileSliderRules(root: ShadowRoot, style: Value | undefined): string {
   if (!isTileSlider(root.host)) return "";
@@ -88,5 +107,5 @@ export function tileSliderRules(root: ShadowRoot, style: Value | undefined): str
   `;
   if (style !== "material" || root.host.querySelector(':scope > [slot="background"]')) return "";
   return root.querySelector("#slider > .slider-track-background") &&
-    root.querySelector("#slider > .slider-track-bar:is(.start, .end)") ? material : "";
+    root.querySelector("#slider > .slider-track-bar:is(.start, .end)") ? material((root.host.getRootNode() as ShadowRoot).host?.localName === "hui-light-brightness-card-feature") : "";
 }

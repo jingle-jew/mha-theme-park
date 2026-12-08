@@ -1,3 +1,4 @@
+import { surfaceShadow } from "./shadows";
 import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
 const opaqueHeaderColor = /^#(?:[\da-f]{3}f?|[\da-f]{6}(?:ff)?)$/i;
@@ -54,6 +55,23 @@ export const floatingPageHeaderContextRules = `
     }
   }`;
 
+/** Defaults for ordinary independent toolbar actions. Native rules specifying
+ * their own gap win over these zero-specificity selectors. */
+export function headerButtonSpacing(root: ShadowRoot): string {
+  switch (root.host.localName) {
+    case "hui-root":
+      return `:where(.action-items) { column-gap:4px; }
+        :where(.action-items:has(> ha-button)) { column-gap:8px; }`;
+    case "ha-header-bar":
+    case "ha-top-app-bar-fixed":
+    case "ha-two-pane-top-app-bar-fixed":
+      return `:where(#actions) { column-gap:4px; }
+        :where(:host(:has(> ha-button[slot="actionItems"]))) :where(#actions) { column-gap:8px; }`;
+    default:
+      return "";
+  }
+}
+
 export function pageHeaderGeometry(root: ShadowRoot, dashboard: boolean): string {
   if (mobilePhone()) return "";
   let rules = "";
@@ -109,12 +127,6 @@ export function pageHeaderGeometry(root: ShadowRoot, dashboard: boolean): string
 }
 
 const pagePaint = "var(--primary-background-color)";
-const headerShadows: Record<string, string> = {
-  none: "none",
-  soft: "0 2px 8px color-mix(in srgb, black 17%, transparent)",
-  lifted: "0 8px 24px color-mix(in srgb, black 24%, transparent)",
-};
-
 export const visualHeaderKeys = [
   "header.color", "header.sameAsPage", "header.opacity", "header.blur",
   "header.border", "header.divider", "header.shadow",
@@ -144,7 +156,6 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
   const explicitColor = get(values, "header.color");
   const opacity = get(values, "header.opacity");
   const blur = get(values, "header.blur");
-  const shadow = headerShadows[get(values, "header.shadow") ?? ""];
   const explicitSeparator = values["header.divider"] === false ? "none" :
     values["header.divider"] === true || values["header.border"] !== undefined
       ? `1px solid ${get(values, "header.border") ?? "var(--divider-color)"}` : undefined;
@@ -155,6 +166,11 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
   const transparentPage = dashboard && floating && samePage;
   const paint = samePage ? page : explicitColor ??
     (active ? nativePaint : undefined);
+  // A wallpaper may be an image or gradient, not a CSS color. Use the
+  // resolved solid background tone for relief in that case.
+  const shadowPaint = samePage ? (dashboard && values["background.kind"]==="solid" && typeof values["background.color"]==="string"
+    ? values["background.color"] : String(values["palette.background"] ?? pagePaint)) : explicitColor ?? nativePaint;
+  const shadow = surfaceShadow(values["header.shadow"],shadowPaint,values["header.opacity"]);
   const color = transparentPage || opacity === "0" ? "transparent" : opacity === undefined || opacity === "100" ? paint :
     `color-mix(in srgb,${paint ?? nativePaint} ${opacity}%,transparent)`;
   const filter = blur === undefined ? (active ? (samePage ? "none" : nativeBlur) : undefined) : `blur(${blur})`;
@@ -351,7 +367,8 @@ export class NativeHeaderBand {
     const rect = header.getBoundingClientRect();
     if (!header.isConnected || !bounds || !rect.width || !rect.height || main.hasAttribute("modal") ||
       Math.abs(rect.top - bounds.top) > 3) { band.hidden = true; return; }
-    const rtl = getComputedStyle(main).direction === "rtl";
+    const sidebar = drawer?.shadowRoot?.querySelector(".sidebar-shell")?.getBoundingClientRect();
+    const rtl = sidebar ? sidebar.left > bounds.left + bounds.width / 2 : getComputedStyle(main).direction === "rtl";
     const left = rtl ? rect.right : bounds.left;
     const right = rtl ? bounds.right : rect.left;
     if (right - left <= 0) { band.hidden = true; return; }
