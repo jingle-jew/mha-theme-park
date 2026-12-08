@@ -23,3 +23,5 @@ Les graphiques et jauges utilisent les composants et données de Home Assistant.
 Les deux réglages de présentation visent les panneaux natifs `ha-panel-logbook` et `ha-panel-history` et quelques composants descendants reconnus. Home Assistant conserve la navigation, les filtres, les requêtes, les attributions et les permissions. Les autres usages d’un graphique ou d’une chronologie reprennent leur rendu habituel.
 
 L’écran de veille possède un contrôleur autonome : toutes les routes HA, dialogue modal, écouteurs et minuterie d’inactivité. Il libère toutes les ressources à sa désactivation et ne modifie ni la disposition ni le thème.
+
+Les ClockFaces partagent un moteur SVG entre les miniatures et le dialogue de veille. Le modèle de sélection reste indépendant du rendu chargé à la demande. Les préférences sont locales, les données météo sont lues dans l’état HA courant, et la minuterie du dialogue actualise le rendu sans nouvelle souscription ni appel réseau supplémentaire.

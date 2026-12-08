@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clockface browser lab</title>
+<style>body{margin:0;background:#202329;color:white;font:16px system-ui}#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:8px}#gallery>div{overflow:hidden}</style>
+<div id="gallery"></div>
+<script type="module">
+import {render} from "lit";
+import {ScreenSaver} from "../../frontend/src/screensaver/saver.ts";
+import {clockfaces,clockBackground,renderClockface} from "../../frontend/src/screensaver/clockfaces/index.ts";
+const hassHost=document.createElement("home-assistant");
+document.body.append(hassHost);
+hassHost.hass={language:"fr-CA",states:{"weather.home":{entity_id:"weather.home",state:"snowy",attributes:{temperature:-8,temperature_unit:"°C"}}}};
+const base={"screensaver.clock":true,"screensaver.clockWeather":true,"screensaver.clockWeatherEntity":"weather.home","screensaver.clockFormat":"24"};
+const saver=new ScreenSaver();
+const gallery=document.getElementById("gallery");
+const now=new Date(2026,11,8,9,41);
+for(const [id] of clockfaces){
+  const values={...base,"screensaver.clockStyle":id};
+  const tile=document.createElement("div");tile.style.background=clockBackground(values);gallery.append(tile);
+  render(renderClockface(values,now,hassHost.hass),tile);
+}
+window.clockLab={
+  open:(id,options={})=>saver.open({...base,"screensaver.clockStyle":id,...options},()=>{},true),
+  close:()=>saver.close(),
+  weather:(state,temperature,unit)=>{hassHost.hass.states["weather.home"]={entity_id:"weather.home",state,attributes:{temperature,temperature_unit:unit}};}
+};
+</script></html>

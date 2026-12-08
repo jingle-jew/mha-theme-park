@@ -54,6 +54,8 @@ Dans **Interface → Écran de veille**, activez le module pour cet appareil et 
 
 Les fonds d’image acceptent un chemin local, par exemple `/local/scene.jpg`, ou une URL HTTPS. Une image HTTPS est chargée par le navigateur depuis son hébergeur. Les anciennes préférences de veille du mode mural sont reprises ; les fonctions de plein écran, de masquage, de verrouillage de l’écran et de gestion jour/nuit sont retirées.
 
+La galerie ClockFaces propose quinze cadrans : Classic, Air, Outline, Editorial, Stack, Monolith, Split, Aurora, Dial, Dot, Flip, Orbit, Eclipse, Horizon et Liquid Glass. La palette, les deux couleurs, la taille, la transparence, la position verticale, la date et le format horaire sont personnalisables. Le fond artistique est facultatif ; lorsqu’il est désactivé, le fond configuré de la veille reste utilisé. Classic reste le cadran par défaut. L’option météo affiche l’état et la température d’une entité `weather.*` choisie, dans son unité native, sans API supplémentaire. L’affichage météo disparaît si l’entité n’est plus disponible. La protection OLED déplace légèrement le cadran chaque minute ; elle réduit l’immobilité du cadran sans garantir l’absence de marquage, notamment pour les fonds statiques.
+
 ## Récupérer ou désinstaller
 
 - Ajoutez `?mha_safe=1` à l’URL d’une page Home Assistant, ou `&mha_safe=1` si elle contient déjà des paramètres. La suspension reste active dans cet onglet jusqu’à sa réactivation dans **Diagnostics**.

@@ -1,4 +1,7 @@
 import { makeBackground, type Values } from "../registry";
+import { render } from "lit";
+import { currentHass } from "../ha";
+import { artistic, clockBackground, faceOf, renderClockface } from "./clockfaces";
 
 export class ScreenSaver {
   #dialog?: HTMLDialogElement;
@@ -14,7 +17,8 @@ export class ScreenSaver {
     dialog.dataset.mhaSaver = preview ? "preview" : "active";
     dialog.setAttribute("aria-label", preview ? "Aperçu de la veille" : "Écran de veille");
     const base = makeBackground(values["screensaver.kind"], values["screensaver.color"], values["screensaver.end"], values["screensaver.image"]);
-    const dim = typeof values["screensaver.dim"] === "number" ? values["screensaver.dim"] : 78;
+    const art=values["screensaver.clock"]===true&&artistic(values);
+    const dim = typeof values["screensaver.dim"] === "number" ? values["screensaver.dim"] : art?0:78;
     dialog.style.cssText = "box-sizing:border-box;position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:none;overflow:hidden;background:transparent;color:white;";
     const button = document.createElement("button");
     button.type = "button";
@@ -34,6 +38,7 @@ export class ScreenSaver {
     background.style.inset = `${-Math.ceil(blur * 3)}px`;
     if (base) background.style.backgroundImage = values["screensaver.kind"] === "solid" ? "none" : base;
     if (base && values["screensaver.kind"] === "solid") background.style.backgroundColor = base;
+    if (art) {background.style.background = clockBackground(values);background.style.backgroundSize="cover";background.style.backgroundPosition="center";}
     if (blur > 0) background.style.filter = `blur(${blur}px)`;
     button.append(background);
     const veil = document.createElement("span");
@@ -41,14 +46,24 @@ export class ScreenSaver {
     veil.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / ${dim}%);pointer-events:none`;
     if (values["screensaver.clock"] === true) {
       const clock = document.createElement("time");
-      clock.style.cssText = "font:600 clamp(3rem,12vmin,9rem)/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 7px #000b";
+      const size=typeof values["screensaver.clockSize"]==="number"?values["screensaver.clockSize"]:80;
+      const position=values["screensaver.clockPosition"];
+      const scale=Math.max(25,Math.min(100,size))/100;
+      clock.style.cssText = "display:block;position:relative;line-height:0;box-sizing:border-box;max-width:calc(100% - 24px);max-height:calc(100% - 24px);";
+      clock.style.width="min("+scale*92+"vw,"+scale*126+"dvh,calc((100dvh - 36px) * 1.368))";
+      clock.style.alignSelf=position==="top"?"start":position==="bottom"?"end":"center";
+      clock.style.marginBlock="12px";
       const update = () => {
         const now = new Date();
         clock.dateTime = now.toISOString();
-        clock.textContent = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(now);
+        render(renderClockface(values,now,currentHass(),preview?"preview":"active"),clock);
+        if(values["screensaver.clockOled"]===true){
+          const phase=Math.floor(now.getTime()/60000)%9;
+          clock.style.transform="translate("+((phase%3)-1)*6+"px,"+(Math.floor(phase/3)-1)*6+"px)";
+        }
       };
       update();
-      this.#clock = window.setInterval(update, 1000 * 15);
+      this.#clock = window.setInterval(update, faceOf(values)==="dial"?1000:5000);
       veil.append(clock);
     }
     button.append(veil);

@@ -1,0 +1,70 @@
+import {test,expect} from "@playwright/test";
+import {createServer,type ViteDevServer} from "vite";
+import type {AddressInfo} from "node:net";
+import type {Values} from "../../frontend/src/registry";
+const clockfaces=["classic","air","outline","editorial","stack","monolith","split","aurora","dial","dot","flip","orbit","eclipse","horizon","liquid-glass"];
+declare global {
+  interface Window {
+    clockLab:{open:(id:string,options?:Values)=>boolean;close:()=>void;weather:(state:string,temperature:number,unit:string)=>void};
+  }
+}
+let server:ViteDevServer,url:string;
+test.beforeAll(async()=>{
+  server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0,strictPort:true},logLevel:"error"});
+  await server.listen();
+  url="http://127.0.0.1:"+(server.httpServer!.address() as AddressInfo).port+"/tests/lab/clockfaces.html";
+});
+test.afterAll(async()=>{await server?.close();});
+test("all fifteen real clockfaces render on mobile and landscape and wake safely",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(url);
+  await expect(page.locator("#gallery [data-mha-clockface]")).toHaveCount(15);
+  for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+    await page.setViewportSize(viewport);
+    for(const id of clockfaces){
+      expect(await page.evaluate(id=>window.clockLab.open(id,{"screensaver.clockSize":100}),id)).toBe(true);
+      const clock=page.locator("dialog[open] [data-mha-clockface]");
+      await expect(clock).toHaveAttribute("data-mha-clockface",id);
+      await expect(clock).toHaveAttribute("aria-label",/8 °C/);
+      await expect(clock.locator("[data-mha-clock-weather=snowy] text")).toHaveText(/8 °C/);
+      const rect=await clock.boundingBox();
+      expect(rect).not.toBeNull();
+      expect(rect!.x).toBeGreaterThanOrEqual(0);
+      expect(rect!.y).toBeGreaterThanOrEqual(0);
+      expect(rect!.x+rect!.width).toBeLessThanOrEqual(viewport.width+1);
+      expect(rect!.y+rect!.height).toBeLessThanOrEqual(viewport.height+1);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+test("weather refreshes while the saver remains open and vanishes if unavailable",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  await page.evaluate(()=>window.clockLab.open("liquid-glass"));
+  const clock=page.locator("dialog[open] [data-mha-clockface]");
+  await expect(clock).toHaveAttribute("aria-label",/8 °C/);
+  await page.evaluate(()=>window.clockLab.weather("sunny",72,"°F"));
+  await expect(clock).toHaveAttribute("aria-label",/72 °F/);
+  await expect(clock.locator("[data-mha-clock-weather=sunny] text")).toHaveText(/72 °F/);
+  await page.evaluate(()=>window.clockLab.weather("unavailable",72,"°F"));
+  await expect(clock).not.toHaveAttribute("aria-label",/°F/);
+  await expect(clock.locator("[data-mha-clock-weather]")).toHaveCount(0);
+  await page.locator("dialog[open] button").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+test("date, size, opacity, art and position are adjustable",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  await page.evaluate(()=>window.clockLab.open("horizon",{"screensaver.clockArt":false,"screensaver.kind":"solid","screensaver.color":"#123456","screensaver.clockDate":false,"screensaver.clockWeather":false,"screensaver.clockSize":35,"screensaver.clockOpacity":45,"screensaver.clockPosition":"top","screensaver.clockOled":true}));
+  const dialog=page.locator("dialog[open]");
+  const clock=dialog.locator("[data-mha-clockface]");
+  await expect(clock).toHaveCSS("opacity","0.45");
+  await expect(clock).not.toHaveAttribute("aria-label",/°|·/);
+  await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("background-color","rgb(18, 52, 86)");
+  await expect(dialog.locator("time")).toHaveCSS("align-self","start");
+  expect((await clock.boundingBox())!.width).toBeLessThan(500);
+  await page.keyboard.press("Escape");
+});

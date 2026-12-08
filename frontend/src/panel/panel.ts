@@ -5,7 +5,7 @@ import { Draft } from "../draft";
 import { AutoSaveQueue } from "../autosave";
 import { isDashboard, navigate, type Hass } from "../ha";
 import { getDocument, resolveDevice, resolveDeviceRaw, deviceScope, sameKey, type DocumentKey } from "../preferences";
-import { definitions, setting, validValue, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
+import { definitions, setting, validValue, makeBackground, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
 import { moduleIds, moduleOf, modules, owns, suspensionKey, visualKeys, type ModuleId } from "../modules/registry";
 import { exportYaml, makePreset, parsePreset, planImport, type Preset, type TransferChange } from "../modules/transfer";
 import { cssNameForKey, validCssName } from "../advanced/validation";
@@ -13,6 +13,7 @@ import { cssCycles, directPreference, discoverVariables, mappedVariables, variab
 import { runtime } from "../runtime";
 import { inheritedAppearance } from "../adapters/inheritance";
 import type { ScreenSaver } from "../screensaver/saver";
+import { artistic, clockBackground, clockDefaults, clockPalette, clockfaces, faceOf, renderClockface } from "../screensaver/clockfaces";
 import { generatePalette, palettes } from "./palette";
 import { appearancePreview } from "./preview";
 import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
@@ -137,6 +138,7 @@ class ThemeParkEditor extends LitElement {
   #transferError = "";
   #transferNotice = "";
   #saver?: ScreenSaver;
+  #clockPreviewTimer?: number;
   #yamlExpanded = false;
   #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string; seed?:boolean} |
     {kind:"confirm"; title:string; message:string; action:()=>void};
@@ -194,6 +196,7 @@ class ThemeParkEditor extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.#clockPreviewTimer=window.setInterval(()=>{if(this.#tab==="screensaver"&&!this.#sliderPointer)this.requestUpdate();},15000);
     runtime.addEventListener("change", this.#runtimeChanged);
     runtime.addEventListener("effects", this.#runtimeChanged);
     window.addEventListener("location-changed", this.#routeChanged);
@@ -206,6 +209,7 @@ class ThemeParkEditor extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    clearInterval(this.#clockPreviewTimer);
     runtime.removeEventListener("change", this.#runtimeChanged);
     runtime.removeEventListener("effects", this.#runtimeChanged);
     window.removeEventListener("location-changed", this.#routeChanged);
@@ -443,7 +447,7 @@ class ThemeParkEditor extends LitElement {
       const { ScreenSaver } = await import("../screensaver/saver");
       if (!this.isConnected) return;
       this.#saver ??= new ScreenSaver();
-      const values = {"screensaver.clock":true,"screensaver.dim":78,...Object.fromEntries(Object.entries(draft.document.entries).map(([key, entry]) => [key, entry.value]))};
+      const values = {...clockDefaults,"screensaver.clock":true,...Object.fromEntries(Object.entries(draft.document.entries).map(([key, entry]) => [key, entry.value]))};
       if (!this.#saver.open(values, () => undefined, true)) throw Error();
     } catch {
       this.#notice = "Cette fenêtre ne peut pas afficher l’aperçu de la veille.";
@@ -638,6 +642,7 @@ class ThemeParkEditor extends LitElement {
     const effectiveValues = resolveDevice(profile, preferredBoard || undefined, mode);
     const storedValues = resolveDeviceRaw(profile, preferredBoard || undefined, mode);
     const values = {...effectiveValues,...Object.fromEntries(Object.entries(storedValues).filter(([key])=>ownsPage(tab,key)&&!key.startsWith("module.")))};
+    const saverValues:Values={...clockDefaults,"screensaver.clock":true,...values};
     const stateKey = suspensionKey(tab);
     const moduleSuspended = storedValues[stateKey] === true;
     const moduleTitle = moduleSuspended ? "Activer ce module" : "Désactiver ce module";
@@ -663,7 +668,12 @@ class ThemeParkEditor extends LitElement {
       const entryKey = this.#mode && def.modes ? `${key}@${this.#mode}` : key;
       const general = profile.entries[key];
       const resettable = !!def.modes && !this.#mode && (!!profile.entries[`${key}@light`] || !!profile.entries[`${key}@dark`]);
-      const inheritedValue = def.modes && general && this.#mode ? formatted(general.value, def) :
+      const fallbackValues={...saverValues};delete fallbackValues[key];
+      const clockInherited:Value|undefined=key==="screensaver.clockArt"?artistic(fallbackValues):
+        key==="screensaver.clockColor"?clockPalette(fallbackValues)[1]:
+        key==="screensaver.clockAccent"?clockPalette(fallbackValues)[2]:
+        key==="screensaver.dim"?artistic(saverValues)&&saverValues["screensaver.clock"]===true?0:78:clockDefaults[key];
+      const inheritedValue = clockInherited!==undefined?formatted(clockInherited,def):def.modes && general && this.#mode ? formatted(general.value, def) :
         resettable ? formatted(values[key], def) : key === "native.calendar" && !profile.entries[entryKey] && values[key] !== undefined ? formatted(values[key], def) : this.#inherit(key, def, inherited, native);
       const imageScope=JSON.stringify([profile.owner,profile.dashboard,entryKey,hass?.user?.id]);
       const control=controlRow({
@@ -683,14 +693,31 @@ class ThemeParkEditor extends LitElement {
       return def.type==="image"?keyed(imageScope,control):control;
     };
 
+    const gallery=()=>html`<div class="clock-gallery" aria-label="Cadrans">
+      <h3>Cadrans</h3><p class="description">Quinze designs · aperçu à l’heure actuelle. La palette et le fond artistique peuvent être personnalisés.</p>
+      <div class="visual-catalog clock-catalog">${clockfaces.map(([id,label])=>{
+        const sample:Values={...saverValues,"screensaver.clockStyle":id};
+        const art=artistic(sample);
+        const bg=art?clockBackground(sample):makeBackground(sample["screensaver.kind"],sample["screensaver.color"],sample["screensaver.end"],sample["screensaver.image"])??"#111214";
+        const dim=Number(profile.entries["screensaver.dim"]?.value??(art?0:78));
+        const blur=parseFloat(String(sample["screensaver.blur"]??0))/4;
+        return presetButton(this.#ui,label,html`<div class="clockface-sample">
+          <span class="clockface-backdrop" style=${styleMap({background:bg,filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
+          <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+dim+"%)"})}></span>
+          ${renderClockface(sample,new Date(),hass)}
+        </div><span class="preset-name">${label}</span>`,faceOf(saverValues)===id,()=>this.#set("screensaver.clockStyle",definitions["screensaver.clockStyle"]!,id));
+      })}</div>
+    </div>`;
     const fields = (group: string, exclude?: string) => Object.entries(definitions)
       .filter(([key, def]) => ownsPage(tab, key) && def.group === group && key !== exclude &&
-        !["charts.style", "gauges.style"].includes(key) &&
+        !["charts.style", "gauges.style","screensaver.clockStyle"].includes(key) &&
+        (!key.startsWith("screensaver.clock") || key==="screensaver.clock" || saverValues["screensaver.clock"]!==false) &&
+        (key!=="screensaver.clockWeatherEntity" || saverValues["screensaver.clockWeather"]===true) &&
         (key !== "charts.barSpacing" || ["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) || this.#errors.has(key)) &&
         (!["charts.smooth","charts.points","charts.lineWidth","charts.fill"].includes(key) || !["vertical-bars","horizontal-bars"].includes(String(values["charts.style"])) || this.#errors.has(key)) &&
         (floatingSidebar || values["sidebar.notificationsFloating"] === true || !floatingSidebarFields.includes(key) || this.#errors.has(key)) &&
         (!floatingSidebar || key !== "sidebar.shadow"))
-      .map(([key, def]) => field(key, def));
+      .map(([key, def]) => key==="screensaver.clock"&&saverValues["screensaver.clock"]!==false?html`${field(key,def)}${gallery()}`:field(key, def));
     const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
       <h2>${name}</h2>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}

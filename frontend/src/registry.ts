@@ -5,7 +5,7 @@ export type Application = "dashboards" | "frontend";
 export type Definition = {
   label: string;
   group: string;
-  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor" | "css";
+  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor" | "weather" | "css";
   application?: Application;
   interfaceWide?: true;
   device?: true;
@@ -76,6 +76,7 @@ export function validValue(def: Definition, value: unknown): value is Value {
     case "image": return imageUrl(value);
     case "time": return typeof value === "string" && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value) && value.length === 5;
     case "sensor": return typeof value === "string" && /^binary_sensor\.[a-z0-9_]{1,100}$/.test(value) && !value.includes("\n");
+    case "weather": return typeof value === "string" && /^weather\.[a-z0-9_]{1,100}$/.test(value) && !value.includes("\n");
     case "dashboards": return Array.isArray(value) && value.length <= 100 && new Set(value).size === value.length &&
       value.every((item) => typeof item === "string" && dashboardPattern.test(item) && !item.includes("\n"));
     case "icons":

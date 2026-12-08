@@ -164,6 +164,13 @@ export const panelStyles = css`
   /* Preview tiles: the native button still owns its visual interaction states. */
   .preset-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--ha-space-2, 8px); }
   .visual-catalog { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ha-space-2, 8px); }
+  .clock-catalog { grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); }
+  .clock-gallery { padding-block: 12px; }
+  .clock-gallery h3 { margin: 0; font-size: 1rem; }
+  .clockface-sample { display:block; position:relative; overflow:hidden; isolation:isolate; width:100%; aspect-ratio:26/19; }
+  .clockface-backdrop,.clockface-veil { position:absolute; inset:0; pointer-events:none; }
+  .clockface-backdrop { background-size:cover!important; background-position:center!important; }
+  .clockface-sample > svg { position:relative; display:block; width:100%; height:100%; }
   ha-button.preset { width: 100%; min-width: 0; display: block; }
   ha-button.preset::part(base) { display: block; width: 100%; height: auto; padding: 0; }
   ha-button.preset::part(label) { display: block; width: 100%; min-width: 0; white-space: normal; }

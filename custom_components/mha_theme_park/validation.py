@@ -13,6 +13,7 @@ COLOR = re.compile(r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{1}|[0-9a-fA-F]{3}|[0-9a-fA
 ICON = re.compile(r"mdi:[a-z0-9][a-z0-9-]{0,79}\Z")
 MAP_KEY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}\Z")
 SENSOR = re.compile(r"binary_sensor\.[a-z0-9_]{1,100}\Z")
+WEATHER = re.compile(r"weather\.[a-z0-9_]{1,100}\Z")
 TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z")
 LENGTH = re.compile(r"(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)\Z")
 TEXT_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
@@ -115,7 +116,7 @@ def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
                 for key, item in value.items()
             )
         )
-    return _match({"color": COLOR, "time": TIME, "sensor": SENSOR}[kind], value)
+    return _match({"color": COLOR, "time": TIME, "sensor": SENSOR, "weather": WEATHER}[kind], value)
 
 
 def validate_entries(
