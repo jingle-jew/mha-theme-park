@@ -197,7 +197,7 @@
   "ui.clock_colors_can_follow_the_mha_theme_or_be_customized_independently_of_the_background": "Clock colors can follow the MHA theme or be customized independently of the background.",
   "ui.blurs_the_background_and_when_translucent_the_home_assistant_interface_behind_it_the_clock_remains_sharp": "Blurs the background and, when translucent, the Home Assistant interface behind it. The clock remains sharp.",
   "ui.at_100_the_background_disappears_to_reveal_home_assistant_the_clock_retains_its_own_transparency": "At 100%, the background disappears to reveal Home Assistant. The clock retains its own transparency.",
-  "ui.automatic_adjusts_the_sample_count_to_the_chart_size_and_time_range_without_an_override_lines_remain_native_and_bars_use_automatic_mode_none_disables_aggregation": "Automatic adjusts the sample count to the chart size and time range. Without an override, lines remain native and bars use automatic mode. None disables aggregation.",
+  "ui.automatic_adjusts_the_sample_count_to_the_chart_size_and_time_range_without_an_override_lines_remain_native_and_bars_use_automatic_mode_none_disables_aggregation": "Automatic adjusts the sample count to the chart size and time range. Automatic is the default. None disables aggregation.",
   "ui.samples_are_averaged_by_default_sum_is_suitable_only_for_additive_quantities_per_interval_not_temperatures_instantaneous_power_or_cumulative_counters": "Samples are averaged by default. Sum is suitable only for additive quantities per interval, not temperatures, instantaneous power or cumulative counters.",
   "ui.space_between_bar_groups_default_30_recorder_data_is_never_modified": "Space between bar groups. Default: 30%. Recorder data is never modified.",
   "ui.separates_the_home_assistant_interface_from_the_screen_edges": "Separates the Home Assistant interface from the screen edges.",
@@ -544,5 +544,6 @@
   "ui.save_palette_title": "Save palette",
   "ui.palette_name": "Palette name",
   "ui.open_native_color_picker": "Open native color picker",
-  "ui.follow_palette": "Follow palette"
+  "ui.follow_palette": "Follow palette",
+  "ui.chart_module_defaults_description": "Charts use the module defaults when enabled. Disable the module to restore native settings. Previews use demonstration data."
 }

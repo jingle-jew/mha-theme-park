@@ -7,7 +7,7 @@ export function visualRange(id: string, def: Definition, raw: unknown) {
   const blur = def.type === "length" && /blur$/i.test(key);
   const transparency = /opacity$/i.test(key) || key === "charts.fill";
   const percent = blur || transparency;
-  const number = typeof raw === "number" ? raw : typeof raw === "string" && /^\s*\d+(?:\.\d+)?(?:px|\s*%)?\s*$/.test(raw) ? parseFloat(raw) : NaN;
+  const number = typeof raw === "number" ? raw : typeof raw === "string" && /^\s*\d+(?:\.\d+)?(?:\s*px|\s*%)?\s*$/.test(raw) ? parseFloat(raw) : NaN;
   const fallback = transparency || key === "dialog.brightness" ? 100 : min;
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
   const actual = clamp(Number.isFinite(number) ? number : fallback, min, max);

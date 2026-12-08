@@ -40,6 +40,7 @@ describe("visual numeric controls",()=>{
     expect(visualRange("shape.cards",definitions["shape.cards"]!,"12.75px").value).toBe(13);
     expect(visualRange("shape.cards",definitions["shape.cards"]!,"12.75px").display).toBe(12.75);
     expect(visualRange("charts.lineWidth",definitions["charts.lineWidth"]!,"1.5").value).toBe(1.5);
+    expect(visualRange("charts.lineWidth",definitions["charts.lineWidth"]!,"1.5 px")).toMatchObject({value:1.5,known:true,display:1.5});
   });
   it("round trips colors including gray, black, white and dark hues",()=>{
     for(const r of [0,12,128,255])for(const g of [0,44,128,255])for(const b of [0,86,128,255])

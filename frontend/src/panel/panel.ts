@@ -1,3 +1,4 @@
+import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
 import { html, LitElement, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -40,7 +41,7 @@ const descriptions: Record<string, string> = {
   "screensaver.clockColorSource": "Les couleurs du cadran peuvent suivre le thème MHA ou être personnalisées indépendamment du fond.",
   "screensaver.blur": "Floute le fond et, s’il est translucide, l’interface Home Assistant derrière lui. Le cadran reste net.",
   "screensaver.backgroundTransparency": "À 100 %, le fond disparaît et laisse voir Home Assistant. Le cadran conserve sa propre transparence.",
-  "charts.barInterval": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Sans réglage, les courbes restent natives et les barres utilisent le mode automatique. Aucun désactive l’agrégation.",
+  "charts.barInterval": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Le mode automatique est utilisé par défaut. Aucun désactive l’agrégation.",
   "charts.barMethod": "Moyenne des échantillons par défaut. La somme convient uniquement aux quantités additives par intervalle, pas aux températures, puissances instantanées ni compteurs cumulatifs.",
   "charts.barSpacing": "Espace entre les groupes de barres. Valeur par défaut : 30 %. Les données Recorder ne sont jamais modifiées.",
   "frame.enabled": "Détache l’interface Home Assistant du bord de l’écran.",
@@ -608,7 +609,8 @@ class ThemeParkEditor extends LitElement {
       if(groups.includes("Palette"))this.#generatedPalette=undefined;
       if (groups.includes("État du module") && configTab(this.#tab)) {
         const key = suspensionKey(module??this.#tab);
-        draft.edit(key,{value:true,apply:"frontend"});
+        // Reset chart appearance without disabling the module.
+        draft.edit(key,{value:(module??this.#tab)!=="charts",apply:"frontend"});
       }
       for (const key of this.#errors.keys()) if (matches(key)) this.#errors.delete(key);
       this.#scheduleSave(draft);
@@ -789,17 +791,21 @@ class ThemeParkEditor extends LitElement {
     const observed=runtime.visualInheritance(preferredBoard,mode);
     const defaults=inheritedAppearance(runtime.tokens,values);
     const native={...defaults,...observed};
-    // A palette override is the effective inherited color for the
-    // single-series preview. It must not be replaced by an old sample.
-    if(typeof effectiveValues["palette.accent"]==="string"||typeof effectiveValues["palette.primary"]==="string")
-      native["charts.color"]=defaults["charts.color"]!;
-    if(effectiveValues["charts.style"]==="filled")native["charts.fill"]="24";
+    // Active chart settings have deterministic defaults, not guesses from
+    // whichever chart was most recently mounted. Never persist these values.
+    if(storedValues[suspensionKey("charts")]===false){
+      for(const [key,value] of Object.entries(chartDefaults(effectiveValues))){
+        const def=definitions[key];
+        if(def)native[key]=formatted(value,def);
+      }
+      native["charts.color"]=defaults["charts.color"]??"";
+    }
     // Observations are presentation only. Never feed them into the preference
     // resolver or save them with the draft.
     const visualDefaults: Values = {};
     for(const [key,raw] of Object.entries(native)){
       const def=definitions[key];
-      if(!def||!key.startsWith("charts.")&&!key.startsWith("gauges.")||raw==="Variable"||key==="charts.fill"&&effectiveValues["charts.style"]==="filled"||
+      if(!def||!key.startsWith("charts.")&&!key.startsWith("gauges.")||raw==="Variable"||
         key==="gauges.thickness"&&effectiveValues["gauges.style"]!==undefined&&effectiveValues["gauges.style"]!=="native")continue;
       const value=def.type==="boolean"?raw==="Oui"?true:raw==="Non"?false:undefined:
         def.type==="number"?Number(raw):def.type==="color"?displayColor(raw):raw;
@@ -907,7 +913,7 @@ class ThemeParkEditor extends LitElement {
         ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
         ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
         ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
-          <h2>${t("ui.visualization_style")}</h2><p class="description">${t("ui.without_overrides_home_assistant_components_retain_their_native_appearance_previews_use_demonstration_data")}</p>
+          <h2>${t("ui.visualization_style")}</h2><p class="description">${tab==="charts"?t("ui.chart_module_defaults_description"):t("ui.without_overrides_home_assistant_components_retain_their_native_appearance_previews_use_demonstration_data")}</p>
           <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,text(label),html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${text(label)}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
         `)}</section>`:nothing}
         ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?t("ui.individual_colors"):group==="Formes"?t("ui.individual_radii"):group))}
@@ -920,7 +926,7 @@ class ThemeParkEditor extends LitElement {
           <span>${t("ui.demo_value")} ${this.#demoGauge}%</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.demo_value_valeur_de_demonstration"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
           tab!=="screensaver"?appearancePreview(effectiveValues,mode,runtime.mode):nothing}
         <div class="try">
-          ${tab==="charts"||tab==="gauges"?html`<small>${Object.keys(observed).some(key=>key.startsWith(tab+"."))?t("ui.native_values_last_observed_view_of_the_test_dashboard"):t("ui.native_values_not_observed_visit_the_test_dashboard_then_return")}</small>`:nothing}
+          ${tab==="gauges"?html`<small>${Object.keys(observed).some(key=>key.startsWith(tab+"."))?t("ui.native_values_last_observed_view_of_the_test_dashboard"):t("ui.native_values_not_observed_visit_the_test_dashboard_then_return")}</small>`:nothing}
           ${tab==="screensaver"?html`<p class="description">${t("ui.the_screensaver_activates_throughout_home_assistant_after_the_inactivity_delay_no_panels_are_hidden_settings_remain_specific_to_this_browser")}</p>`:html`
             ${nativeSelect(this.#ui,{id:"preview-dashboard",label:t("ui.test_dashboard"),value:preferredBoard,choices:board.map(([value,label])=>({value,label})),changed:value=>{this.#previewDashboard=value;this.requestUpdate();}})}
           `}

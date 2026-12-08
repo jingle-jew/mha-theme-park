@@ -197,7 +197,7 @@
   "ui.clock_colors_can_follow_the_mha_theme_or_be_customized_independently_of_the_background": "Les couleurs du cadran peuvent suivre le thème MHA ou être personnalisées indépendamment du fond.",
   "ui.blurs_the_background_and_when_translucent_the_home_assistant_interface_behind_it_the_clock_remains_sharp": "Floute le fond et, s’il est translucide, l’interface Home Assistant derrière lui. Le cadran reste net.",
   "ui.at_100_the_background_disappears_to_reveal_home_assistant_the_clock_retains_its_own_transparency": "À 100 %, le fond disparaît et laisse voir Home Assistant. Le cadran conserve sa propre transparence.",
-  "ui.automatic_adjusts_the_sample_count_to_the_chart_size_and_time_range_without_an_override_lines_remain_native_and_bars_use_automatic_mode_none_disables_aggregation": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Sans réglage, les courbes restent natives et les barres utilisent le mode automatique. Aucun désactive l’agrégation.",
+  "ui.automatic_adjusts_the_sample_count_to_the_chart_size_and_time_range_without_an_override_lines_remain_native_and_bars_use_automatic_mode_none_disables_aggregation": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Le mode automatique est utilisé par défaut. Aucun désactive l’agrégation.",
   "ui.samples_are_averaged_by_default_sum_is_suitable_only_for_additive_quantities_per_interval_not_temperatures_instantaneous_power_or_cumulative_counters": "Moyenne des échantillons par défaut. La somme convient uniquement aux quantités additives par intervalle, pas aux températures, puissances instantanées ni compteurs cumulatifs.",
   "ui.space_between_bar_groups_default_30_recorder_data_is_never_modified": "Espace entre les groupes de barres. Valeur par défaut : 30 %. Les données Recorder ne sont jamais modifiées.",
   "ui.separates_the_home_assistant_interface_from_the_screen_edges": "Détache l’interface Home Assistant du bord de l’écran.",
@@ -544,5 +544,6 @@
   "ui.save_palette_title": "Enregistrer la palette",
   "ui.palette_name": "Nom de la palette",
   "ui.open_native_color_picker": "Ouvrir le sélecteur de couleur natif",
-  "ui.follow_palette": "Suivre la palette"
+  "ui.follow_palette": "Suivre la palette",
+  "ui.chart_module_defaults_description": "Les graphiques utilisent les réglages par défaut du module dès son activation. Désactivez le module pour retrouver les réglages natifs. Les miniatures utilisent des données de démonstration."
 }

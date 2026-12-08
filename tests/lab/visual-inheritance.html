@@ -1,6 +1,7 @@
 <!doctype html><meta charset="utf-8"><style>:root{--state-icon-color:#44739e;--primary-color:#44739e;--graph-color-1:#123456;--graph-color-2:#654321;--primary-text-color:#222;--divider-color:#ccc;--primary-background-color:#fff;--state-alarm_control_panel-triggered-color:red}ha-chart-base{display:block;width:400px;height:200px}.icon{color:var(--state-icon-color)}.alarm{color:var(--state-alarm_control_panel-triggered-color)}</style>
 <div id="root"><span class="icon">Native entity icon</span><span class="alarm">Alarm</span><ha-chart-base></ha-chart-base></div>
 <script type="module">
+import {resolveDevice} from "../../frontend/src/preferences.ts";
 import {ThemeTokens} from "../../frontend/src/adapters/tokens.ts";
 import {NativeCharts} from "../../frontend/src/adapters/charts.ts";
 import {observeVisuals,nativeChartObservation} from "../../frontend/src/adapters/visual-inheritance.ts";
@@ -31,6 +32,7 @@ info.options={xAxis:{type:"time",min:0,max:86400000},yAxis:{type:"value"},toolti
 await info._setupChart();
 let values={};
 window.visualLab={
+ defaults(active){this.apply(resolveDevice({owner:"device",dashboard:"",revision:1,entries:{"module.charts.suspended":{value:!active,apply:"frontend"}}},"home","light"));},
  apply(v){values=v;tokens.apply(v);adapter.apply(new Set([chart,info]),v);},
  info(){return info.chart.getOption();},
  busy(v){info._loading=v;},

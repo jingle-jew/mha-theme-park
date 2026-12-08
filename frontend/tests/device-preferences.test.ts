@@ -1,3 +1,4 @@
+import {chartDefaults} from "../src/modules/chart-defaults";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {deviceScope,legacyDeviceKey,initializeDevice,migrateLegacy,readDevice,resolveDevice,resolveDeviceRaw,saveDevice,type PreferenceDocument,type Snapshot} from "../src/preferences";
 import {makePreset,planImport} from "../src/modules/transfer";
@@ -41,7 +42,7 @@ describe("device-only preferences",()=>{
     const next=await saveDevice("a",{...first,entries:{"charts.smooth":entry(true,"dashboards"),"tabs.style":entry("pills","dashboards")}},false);
     expect(next.enabled).toBe(false);
     expect(next.entries["charts.smooth"]?.apply).toBe("frontend");
-    expect(resolveDevice(next,undefined,"light")).toEqual({"charts.smooth":true});
+    expect(resolveDevice(next,undefined,"light")).toEqual({...chartDefaults(),"charts.smooth":true});
     expect(resolveDevice(next,"lab-main","light")["tabs.style"]).toBe("pills");
     await expect(saveDevice("a",first)).rejects.toMatchObject({code:"conflict"});
     await expect(saveDevice("a",{...next,owner:"personal"})).rejects.toThrow();
@@ -49,5 +50,22 @@ describe("device-only preferences",()=>{
   it("imports historical presets into the only local destination",()=>{
     const p=makePreset("legacy",{"charts.smooth":entry(false,"dashboards"),"screensaver.delay":entry(45)},["charts","screensaver"]);
     expect(planImport(p,["charts","screensaver"],{},deviceScope,false).map(c=>c.after)).toEqual([entry(false),entry(45)]);
+  });
+});
+
+describe("active chart defaults",()=>{
+  it("activates deterministic defaults, preserves explicit choices, and never writes inherited values",()=>{
+    const active=doc("device","",{"module.charts.suspended":entry(false)});
+    const expected={"charts.style":"native","charts.grid":true,"charts.axisX":true,"charts.axisY":true,"charts.points":false,"charts.smooth":false,"charts.lineWidth":1.5,"charts.fill":0,"charts.tooltip":true,"charts.barInterval":"auto","charts.barMethod":"mean-values","charts.barSpacing":30};
+    expect(resolveDevice(active,undefined,"light")).toEqual(expected);
+    expect(resolveDevice(active,"home","dark")).toEqual(expected);
+    expect(active.entries).toEqual({"module.charts.suspended":entry(false)});
+    expect(resolveDevice({...active,entries:{}},undefined,"light")).toEqual({});
+    const customized={...active,entries:{...active.entries,"charts.style":entry("filled"),"charts.grid":entry(false),"charts.barInterval":entry("none"),"palette.accent@light":entry("#123456")}};
+    expect(resolveDevice(customized,undefined,"light")).toEqual({...expected,"charts.style":"filled","charts.fill":24,"charts.grid":false,"charts.barInterval":"none","palette.accent":"#123456"});
+    expect(resolveDevice(customized,undefined,"dark")["charts.color"]).toBeUndefined();
+    expect(resolveDevice({...customized,entries:{...customized.entries,"charts.fill":entry(0),"charts.color@dark":entry("#abcdef")}},undefined,"dark")).toMatchObject({"charts.fill":0,"charts.color":"#abcdef"});
+    expect(resolveDevice({...customized,entries:{...customized.entries,"module.charts.suspended":entry(true)}},undefined,"light")).toEqual({"palette.accent":"#123456"});
+    expect(resolveDevice(doc("device","",{"charts.points":entry(true)}),undefined,"light")).toEqual({...expected,"charts.points":true});
   });
 });

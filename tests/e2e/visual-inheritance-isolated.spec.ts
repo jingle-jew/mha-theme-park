@@ -111,3 +111,21 @@ test("ECharts renders visible five-pixel point markers and removes them when dis
   expect((await render(true)).width).toBeGreaterThanOrEqual(4);
   expect(await render(false)).toEqual({symbol:"none",marker:false,width:0});
 });
+
+test("active module defaults are applied to actual chart options and removed when suspended",async({page})=>{
+  await page.goto(url);
+  const apply=(active:boolean)=>page.evaluate(active=>(window as any).visualLab.defaults(active),active);
+  const current=()=>page.evaluate(()=>(window as any).visualLab.current());
+  const info=()=>page.evaluate(()=>(window as any).visualLab.info());
+  await apply(true);
+  await expect.poll(async()=>(await current()).series[0].lineStyle.width).toBe(1.5);
+  expect((await current()).series[0]).toMatchObject({symbol:"none",showSymbol:false,smooth:false,areaStyle:{opacity:0}});
+  expect((await current()).xAxis).toMatchObject({splitLine:{show:true},axisLabel:{show:true}});
+  expect((await current()).yAxis).toMatchObject({splitLine:{show:true},axisLabel:{show:true}});
+  await expect.poll(async()=>(await info()).series.length).toBe(1);
+  expect((await info()).tooltip.show).toBe(true);
+  await apply(false);
+  await expect.poll(async()=>(await current()).series[0].lineStyle.width).toBe(2.5);
+  expect((await current()).series[0].smooth).toBe(true);
+  await expect.poll(async()=>(await info()).series.length).toBe(3);
+});

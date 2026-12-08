@@ -1,3 +1,4 @@
+import { chartDefaults } from "./modules/chart-defaults";
 import type { Hass } from "./ha";
 import { dashboardPattern, definitions, setting, sanitizeEntries, migrateScreensaverEntries, type Entries, type Mode, type Values } from "./registry";
 import { moduleIds, moduleOf, suspensionKey } from "./modules/registry";
@@ -69,6 +70,9 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
   for (const module of moduleIds) {
     const key = suspensionKey(module);
     if (result[key] === undefined) result[key] = !legacyConfigured.has(module);
+  }
+  if(result[suspensionKey("charts")]===false){
+    for(const [key,value] of Object.entries(chartDefaults(result)))result[key]??=value;
   }
   if (result[suspensionKey("animations")] === false) {
     result["animations.sidebarItems"] ??= true;
