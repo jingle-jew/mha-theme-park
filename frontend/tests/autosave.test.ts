@@ -65,6 +65,17 @@ describe("animations",()=>{
     expect(animationRules(mha,v)).toContain('[slot="supporting-text"]');
     expect(animationRules(mha,v)).toContain('translateX(-3px)');
     expect(animationRules(native,v)).toContain('translateX(3px)');
+    expect(animationRules(native,v)).toContain("::part(start)");
+    expect(animationRules(native,v)).toContain("::part(content)");
+    expect(animationRules(native,v)).not.toContain("::part(end)");
+    expect(animationRules(native,{...v,"animations.settingsItems":false})).toBe("");
+    const dashboard={host:{localName:"ha-config-dashboard"}} as ShadowRoot;
+    const alerts={...v,"native.collapsibleAlerts":true,"animations.duration":240};
+    expect(animationRules(dashboard,alerts)).toContain('.dashboard-alert-card[data-mha-alert] > .dashboard-alert-title > a');
+    expect(animationRules(dashboard,alerts)).toContain("240ms");
+    expect(animationRules(dashboard,alerts)).not.toContain("data-mha-alert-toggle");
+    expect(animationRules(dashboard,{...alerts,"animations.settingsItems":false})).toBe("");
+    expect(animationRules(dashboard,{...alerts,"native.collapsibleAlerts":false})).toBe("");
     expect(animationRules(mha,{...v,"animations.settingsItems":false})).toBe("");
     expect(animationRules(mha,{...v,"animations.duration":240})).toContain("240ms");
 

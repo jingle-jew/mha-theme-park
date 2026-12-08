@@ -15,17 +15,8 @@ const rules=`
   }
   .dashboard-alerts[data-mha-alert-group] > ha-card[data-mha-alert=updates] {border-top:1px solid var(--divider-color)!important}
   [data-mha-alert-original] {display:none!important}
-  [data-mha-maintenance-status],[data-mha-update-status] {padding:8px 16px;color:var(--secondary-text-color);font-size:var(--ha-font-size-s,12px);overflow-wrap:anywhere}
-  [data-mha-maintenance-status]:empty,[data-mha-update-status]:empty {display:none}
-  [data-mha-update-row] + [data-mha-update-row] {border-top:1px solid var(--divider-color)}
-  [data-mha-update-actions] {display:flex;justify-content:flex-end;gap:8px;padding:0 16px 12px;flex-wrap:wrap}
-  [data-mha-update-actions] button {
-    font:inherit;font-weight:500;border:0;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,999px));
-    min-height:36px;padding:0 14px;cursor:pointer;background:transparent;color:var(--primary-color)
-  }
-  [data-mha-update-actions] button[data-mha-update-install] {background:var(--primary-color);color:var(--text-primary-color,white)}
-  [data-mha-update-actions] button:disabled {opacity:.45;cursor:default}
-  [data-mha-update-actions] button:focus-visible {outline:2px solid var(--primary-color);outline-offset:2px}
+  [data-mha-maintenance-status] {padding:8px 16px;color:var(--secondary-text-color);font-size:var(--ha-font-size-s,12px);overflow-wrap:anywhere}
+  [data-mha-maintenance-status]:empty {display:none}
   .dashboard-alert-card[data-mha-alert] > .dashboard-alert-title {
     display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:40px;
     box-sizing:content-box;font-size:var(--ha-font-size-m,14px);

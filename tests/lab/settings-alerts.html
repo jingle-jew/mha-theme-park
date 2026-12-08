@@ -4,14 +4,22 @@
 import {LitElement,html,css,nothing} from "lit";
 import {SettingsAlerts} from "../../frontend/src/adapters/settings-alerts.ts";
 import {ShadowWatch} from "../../frontend/src/adapters/shadow.ts";
+import {animationRules} from "../../frontend/src/adapters/animations.ts";
 class Card extends HTMLElement{}
 customElements.define("ha-card",Card);
+customElements.define("ha-list-item-button",class extends HTMLElement{
+  constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<style>:host{display:block}.base{display:flex;align-items:center;gap:16px;padding:12px 16px;background:#fff}.content{flex:1;min-width:0}.headline,.supporting{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><div class="base" part="base"><div part="start"><slot name="start"></slot></div><div class="content" part="content"><div class="headline"><slot name="headline"></slot></div><div class="supporting"><slot name="supporting-text"></slot></div></div><div part="end"><slot name="end"></slot></div></div>';}
+});
+for(const tag of ["ha-config-navigation-list","ha-config-info"])customElements.define(tag,class extends HTMLElement{
+  constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<ha-list-item-button><span slot="start">Icon</span><span slot="headline">Paramètres</span><span slot="supporting-text">Description</span><span slot="end">›</span></ha-list-item-button>';}
+});
+
 customElements.define("ha-icon",class extends HTMLElement{set icon(v){this.setAttribute("icon",v);this.textContent=v==="mdi:chevron-down"?"⌄":v==="mdi:wrench"?"⚒":"↻";}});
 customElements.define("ha-icon-next",class extends HTMLElement{connectedCallback(){this.textContent="›";}});
 for(const name of ["repairs","updates"])customElements.define("ha-config-"+name,class extends LitElement{
   static properties={repairsIssues:{attribute:false},updateEntities:{attribute:false},hass:{attribute:false},narrow:{}};
   static styles=css`:host{display:block}button{display:block;height:56px;width:100%;border:none;background:transparent;text-align:left;padding:0 16px;font:inherit}`;
-  render(){const rows=this.repairsIssues?.map(i=>i.issue_id)??this.updateEntities?.map(s=>s.attributes.title)??["Native item 1","Native item 2"];return html`${rows.map(row=>html`<button @click=${()=>window.alertLab.actions++}>${row}</button>`)}`;}
+  render(){const rows=this.repairsIssues?.map(i=>({name:i.issue_id}))??this.updateEntities?.map(s=>({name:s.attributes.title,id:s.entity_id,busy:s.attributes.in_progress}))??[{name:"Native item 1"},{name:"Native item 2"}];return html`${rows.map(row=>html`<button @click=${()=>{window.alertLab.actions++;if(row.id)this.dispatchEvent(new CustomEvent("hass-more-info",{bubbles:true,composed:true,detail:{entityId:row.id}}));}}>${row.name}${row.busy?html`<span data-progress>En cours</span>`:nothing}</button>`)}`;}
 });
 class Dashboard extends LitElement{
  static properties={repairs:{},updates:{},hass:{attribute:false}};
@@ -24,6 +32,10 @@ customElements.define("home-assistant",class extends HTMLElement{constructor(){s
 const host=document.createElement("home-assistant");document.body.append(host);
 const dashboard=document.createElement("ha-config-dashboard");host.shadowRoot.append(dashboard);
 const adapter=new SettingsAlerts();
+const navigation=document.createElement("ha-config-navigation-list"),info=document.createElement("ha-config-info");
+host.shadowRoot.append(navigation,info);
+const motionStyles=new Map();let animate=true;
+
 let enabled=true,user="lab";
 const full=new URLSearchParams(location.search).has("full");
 const subscriptions=new Set();
@@ -39,13 +51,25 @@ const hass={user:{id:user,is_admin:true},language:"fr-CA",states,entities:{"upda
   callWS:async message=>{if(message.type!=="repairs/list_issues")throw Error("Unexpected WS");return {issues:[...issues]};},
   loadBackendTranslation:async()=>{},callService:async(domain,service,data)=>{
     window.alertLab.calls.push({domain,service,data});
-    states[data.entity_id]={...states[data.entity_id],state:"off"};dashboard.updates--;
+    throw Error("Unexpected maintenance action");
   }};
 if(full)dashboard.hass=hass;
-const sync=()=>adapter.apply(watch.of("ha-config-dashboard"),{"native.collapsibleAlerts":enabled},user,"fr-CA",full?hass:undefined);
+const sync=()=>{
+  const values={"native.collapsibleAlerts":enabled,"animations.settingsItems":animate,"animations.duration":240};
+  adapter.apply(watch.of("ha-config-dashboard"),values,user,"fr-CA",full?hass:undefined);
+  for(const node of [dashboard,navigation,info]){
+    if(!node.shadowRoot)continue;
+    let style=motionStyles.get(node);
+    if(!style){style=document.createElement("style");node.shadowRoot.append(style);motionStyles.set(node,style);}
+    const css=animationRules(node.shadowRoot,values);
+    if(style.textContent!==css)style.textContent=css;
+  }
+};
 const watch=new ShadowWatch(new Set(["ha-config-dashboard"]),sync);
 window.alertLab={actions:0,links:[],calls:[],details:[],set(v){enabled=v;sync()},user(v){user=v;sync()},counts(r,u){dashboard.repairs=r;dashboard.updates=u},sync,
   resolve(){issues.splice(0,1);dashboard.repairs--;subscriptions.forEach(cb=>cb({}));},
+  motion(v){animate=v;sync()},
+  updated(id){states[id]={...states[id],state:"off"};dashboard.updates--;},
   subscriptionCount(){return subscriptions.size}};
 dashboard.addEventListener("hass-more-info",e=>window.alertLab.details.push(e.detail.entityId));
 dashboard.shadowRoot?.addEventListener("click",e=>{const link=e.composedPath().find(x=>x instanceof HTMLAnchorElement);if(link){e.preventDefault();window.alertLab.links.push(link.getAttribute("href"));}});

@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 import {createServer,type ViteDevServer} from "vite";
 import type {AddressInfo} from "node:net";
-declare global {interface Window {alertLab:{actions:number;links:string[];calls:unknown[];details:string[];set(v:boolean):void;user(v:string):void;counts(r:number,u:number):void;sync():void;resolve():void;subscriptionCount():number}}}
+declare global {interface Window {alertLab:{actions:number;links:string[];calls:unknown[];details:string[];set(v:boolean):void;user(v:string):void;counts(r:number,u:number):void;sync():void;resolve():void;updated(id:string):void;motion(v:boolean):void;subscriptionCount():number}}}
 let server:ViteDevServer,url:string;
 test.beforeAll(async()=>{server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0},logLevel:"error"});await server.listen();url="http://127.0.0.1:"+(server.httpServer!.address() as AddressInfo).port+"/tests/lab/settings-alerts.html";});
 test.afterAll(async()=>{await server?.close();});
@@ -75,7 +75,7 @@ test("reflow animates without moving native lists and respects reduced motion",a
   await expect(repair.locator("[data-mha-alert-icon]")).toBeVisible();
   await expect(toggle).toBeVisible();
 });
-test("one shared surface contains complete native lists and guarded inline update actions",async({page})=>{
+test("one shared surface contains complete compact native lists without inline actions",async({page})=>{
   await page.goto(url+"?full=1");
   const group=page.locator("ha-config-dashboard [data-mha-alert-group]");
   const repair=group.locator("[data-mha-alert=repairs]"),updates=group.locator("[data-mha-alert=updates]");
@@ -93,26 +93,22 @@ test("one shared surface contains complete native lists and guarded inline updat
   await page.evaluate(()=>window.alertLab.resolve());
   await expect(issues).toHaveCount(6);
   await updates.locator("[data-mha-alert-toggle]").click();
-  const rows=updates.locator("[data-mha-update-row]");
-  const row=(n:number)=>rows.filter({has:page.locator(`[data-mha-update-install][aria-label$=": ${n===0?"Home Assistant Core":"Update "+n}"]`)});
+  const list=updates.locator("[data-mha-maintenance] ha-config-updates");
+  await expect(list).toHaveCount(1);
+  const rows=list.locator("button");
   await expect(rows).toHaveCount(8);
-  await expect(row(3).locator("[data-mha-update-skip]")).toBeDisabled();
-  await expect(row(4).locator("[data-mha-update-install]")).toBeDisabled();
-  await expect(row(4).locator("[data-mha-update-install]")).toHaveText("En cours…");
-  await row(0).locator("[data-mha-update-install]").click();
-  expect(await page.evaluate(()=>window.alertLab.details)).toEqual(["update.item_0"]);
+  await expect(rows.first()).toHaveText("Home Assistant Core");
+  await expect(list.locator("[data-progress]")).toHaveCount(1);
+  await expect(updates.locator("[data-mha-update-actions],[data-mha-update-skip],[data-mha-update-install]")).toHaveCount(0);
+  await list.getByRole("button",{name:"Home Assistant Core",exact:true}).click();
+  await list.getByRole("button",{name:"Update 1",exact:true}).click();
+  expect(await page.evaluate(()=>window.alertLab.details)).toEqual(["update.item_0","update.item_1"]);
   expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([]);
-  page.once("dialog",d=>d.dismiss());
-  await row(1).locator("[data-mha-update-install]").click();
-  expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([]);
-  page.once("dialog",d=>d.accept());
-  await row(1).locator("[data-mha-update-install]").click();
+  await page.evaluate(()=>window.alertLab.updated("update.item_1"));
   await expect(rows).toHaveCount(7);
-  expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([{domain:"update",service:"install",data:{entity_id:"update.item_1",version:"2.0"}}]);
-  page.once("dialog",d=>d.accept());
-  await row(2).locator("[data-mha-update-skip]").click();
+  await page.evaluate(()=>window.alertLab.updated("update.item_2"));
   await expect(rows).toHaveCount(6);
-  expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([{domain:"update",service:"install",data:{entity_id:"update.item_1",version:"2.0"}},{domain:"update",service:"skip",data:{entity_id:"update.item_2"}}]);
+  expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([]);
   await repair.locator("[data-mha-alert-toggle]").click();
   await expect.poll(()=>page.evaluate(()=>window.alertLab.subscriptionCount())).toBe(0);
   await page.evaluate(()=>window.alertLab.counts(0,6));
@@ -121,4 +117,39 @@ test("one shared surface contains complete native lists and guarded inline updat
   await page.evaluate(()=>window.alertLab.set(false));
   await expect(page.locator("[data-mha-maintenance]")).toHaveCount(0);
   await expect(page.locator("ha-config-dashboard ha-config-updates")).toBeVisible();
+});
+
+test("settings icons and text translate together while trailing controls stay fixed",async({page})=>{
+  await page.goto(url+"?full=1");
+  const transform="matrix(1, 0, 0, 1, 3, 0)";
+  for(const tag of ["ha-config-navigation-list","ha-config-info"]){
+    const row=page.locator(tag+" ha-list-item-button");
+    const leading=row.locator('[part="start"]'),content=row.locator('[part="content"]'),end=row.locator('[part="end"]');
+    await row.hover();
+    await expect(leading).toHaveCSS("transform",transform);
+    await expect(content).toHaveCSS("transform",transform);
+    await expect(content).toHaveCSS("transition-duration","0.24s");
+    await expect(end).toHaveCSS("transform","none");
+    await expect(row.locator('[slot="headline"]')).toHaveCSS("transform","none");
+  }
+  for(const kind of ["repairs","updates"]){
+    const section=page.locator("[data-mha-alert="+kind+"]");
+    const link=section.locator(".dashboard-alert-title a"),toggle=section.locator("[data-mha-alert-toggle]");
+    await link.hover();
+    await expect(link).toHaveCSS("transform",transform);
+    await expect(link).toHaveCSS("transition-duration","0.24s");
+    await expect(toggle).toHaveCSS("transform","none");
+    await toggle.hover();
+    await expect(link).toHaveCSS("transform","none");
+  }
+  const row=page.locator("ha-config-navigation-list ha-list-item-button");
+  await row.hover();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(row.locator('[part="content"]')).toHaveCSS("transform","none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await expect(row.locator('[part="content"]')).toHaveCSS("transform",transform);
+  await row.evaluate(el=>el.setAttribute("dir","rtl"));
+  await expect(row.locator('[part="content"]')).toHaveCSS("transform","matrix(1, 0, 0, 1, -3, 0)");
+  await page.evaluate(()=>window.alertLab.motion(false));
+  await expect(row.locator('[part="content"]')).toHaveCSS("transform","none");
 });
