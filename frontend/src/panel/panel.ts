@@ -713,8 +713,8 @@ class ThemeParkEditor extends LitElement {
       return def.type==="image"?keyed(imageScope,control):control;
     };
 
-    const gallery=()=>html`<div class="clock-gallery" aria-label="Cadrans">
-      <h3>Cadrans</h3><p class="description">Quinze designs · aperçu à l’heure actuelle. La palette et le fond artistique peuvent être personnalisés.</p>
+    const gallery=()=>html`<div class="clock-gallery" aria-label="Galerie des cadrans">
+      <p class="description">Quinze designs · aperçu à l’heure actuelle. La palette et le fond artistique peuvent être personnalisés.</p>
       <div class="visual-catalog clock-catalog">${clockfaces.map(([id,label])=>{
         const sample:Values={...saverValues,"screensaver.clockStyle":id};
         if(!profile.entries["screensaver.dim"])delete sample["screensaver.dim"];
@@ -732,26 +732,24 @@ class ThemeParkEditor extends LitElement {
       .filter(([key, def]) => ownsPage(tab, key) && def.group === group && key !== exclude &&
         !["charts.style", "gauges.style","screensaver.clockStyle"].includes(key) &&
         settingVisible(key,visibility))
-      .map(([key, def]) => key==="screensaver.clock"&&saverValues["screensaver.clock"]!==false?html`${field(key,def)}${gallery()}`:field(key, def));
+      .map(([key, def]) => field(key, def));
     const saverFields=(keys:readonly string[])=>keys.filter(key=>settingVisible(key,visibility)).map(key=>field(key,definitions[key]!));
-    const saverSection=(name:string,keys:readonly string[])=>html`<section class="saver-settings-section" aria-label=${name}><h3>${name}</h3><div class="native-settings">${saverFields(keys)}</div></section>`;
+    const saverSection=(name:string,keys:readonly string[])=>html`<section class="module-section saver-settings-section" aria-label=${name}>${this.#moduleCard(html`<h2>${name}</h2><div class="native-settings">${saverFields(keys)}</div>`)}</section>`;
     const saverSettings=()=>html`
-      ${saverSection("Activation",["screensaver.delay","screensaver.clock"])}
-      ${saverValues["screensaver.clock"]!==false?html`
-        <section class="saver-settings-section" aria-label="Apparence du cadran">
-          <h3>Apparence du cadran</h3>
-          ${gallery()}
-          <div class="native-settings">${saverFields(["screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition","screensaver.clockOled"])}</div>
-        </section>
-        ${saverSection("Informations affichées",["screensaver.clockFormat","screensaver.clockDate","screensaver.clockWeather","screensaver.clockWeatherEntity"])}
-      `:nothing}
+      <section class="module-section saver-settings-section" aria-label="Cadrans">${this.#moduleCard(html`
+        <h2>Cadrans</h2>
+        <div class="native-settings">${saverFields(["screensaver.clock"])}
+          ${saverValues["screensaver.clock"]!==false?html`${gallery()}${saverFields(["screensaver.clockColorSource","screensaver.clockPalette","screensaver.clockColor","screensaver.clockAccent","screensaver.clockSize","screensaver.clockOpacity","screensaver.clockPosition"])}`:nothing}
+        </div>
+      `)}</section>
       ${saverSection("Arrière-plan",["screensaver.backgroundMode","screensaver.gradientSource","screensaver.color","screensaver.end","screensaver.image","screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"])}
+      ${saverValues["screensaver.clock"]!==false?saverSection("Infos",["screensaver.clockFormat","screensaver.clockDate","screensaver.clockWeather","screensaver.clockWeatherEntity"]):nothing}
     `;
     const groupSection = (group: string, name = group) => html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
       <h2>${name}</h2>
       ${group === "Palette" && !this.#mode ? html`<p class="description">Une couleur choisie ici s’applique aux deux modes.</p>` : nothing}
       ${group === "Graphiques" ? html`<p class="description">L’agrégation regroupe les échantillons numériques compatibles dans des intervalles de temps, indépendamment du style. Les heures indiquent le centre de l’intervalle. Les graphiques statistiques à barres natifs et les séries complexes conservent leurs valeurs d’origine.</p>` : nothing}
-      <div class="native-settings">${tab==="screensaver"&&group==="Écran de veille"?saverSettings():fields(group)}</div>
+      <div class="native-settings">${fields(group)}</div>
 
     `,this.#resetGroups(draft,[group]))}</section>`;
     const combined = tab==="header"||tab==="tabs";
@@ -777,14 +775,14 @@ class ThemeParkEditor extends LitElement {
           <div class="module-state-actions">
             ${nativeToggle(this.#ui,{id:"module-suspension",label:modules[tab].label,value:!moduleSuspended,changed:active=>setSuspension(!active)})}
           </div>
-        </div>`)}</section>`}
+        </div>${tab==="screensaver"&&!moduleSuspended?html`<div class="native-settings">${saverFields(["screensaver.delay","screensaver.clockOled"])}</div>`:nothing}`)}</section>`}
         ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
         ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
         ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label="Style de représentation">${this.#moduleCard(html`
           <h2>Style de représentation</h2><p class="description">Sans surcharge, les composants Home Assistant conservent leur rendu. Les miniatures utilisent des données de démonstration.</p>
           <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,label,html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${label}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
         `)}</section>`:nothing}
-        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
+        ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?"Couleurs individuelles":group==="Formes"?"Rayons individuels":group))}
         ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],"Réinitialiser ce module");return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
       </div>
       <aside class="preview" aria-label="Aperçu et enregistrement">${activePage?html`<section class="module-section preview-content" aria-label="Aperçu des réglages">${this.#moduleCard(html`
