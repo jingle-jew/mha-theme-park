@@ -1,26 +1,28 @@
-# Compatibilité et replis
+# Compatibility and fallbacks
 
-La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testing.md) distingue les combinaisons exécutées sur un vrai Core, les tests unitaires et les appareils physiques à valider.
+[Français](compatibility.fr.md)
 
-| Surface | Condition de prise en charge | Repli |
+The beta targets Home Assistant 2026.11.3 and 2026.12.0. The [test report](testing.md) distinguishes combinations tested on real Core instances, unit tests and physical devices still to be validated.
+
+| Surface | Support condition | Fallback |
 | --- | --- | --- |
-| Vue Accueil de Home Assistant (`/home`) | Le tableau de bord Accueil est proposé dans le profil par dashboard et possède son propre `hui-root` | Accueil expose ses commandes natives, selon les droits du compte |
-| Palette et formes | Variables CSS du frontend et composants qui les consomment | Les cartes qui définissent leur propre jeton local ou utilisent un DOM fermé gardent leur style propre |
-| Cartes, contrôles et champs | `ha-card`, champs et contrôles HA reconnus, parties CSS publiques ou sélecteurs vérifiés | Les contrôles non reconnus gardent leur rendu. Les styles des champs désactivés, invalides ou avec focus utilisent les règles HA |
-| Onglets et en-tête | `hui-root`, barre d’outils et configuration des vues exposées. Le menu regroupé utilise `ha-dropdown` | Les sous-vues gardent leur titre et retour natifs. L’éditeur Lovelace garde sa navigation. Un onglet sans icône garde son nom |
-| Boutons de la barre latérale | Les liens HA utilisent `ha-list-item-button` | Les composants externes qui dessinent leur propre sélection gardent leur forme |
-| Icônes | La destination fournit un chemin et une icône native dans une liste reconnue | La remise à zéro retire l’icône ajoutée. Les lignes d’applications externes ou de composants inconnus gardent leur icône |
-| Arrière-plan Lovelace | Le fond MHA complet remplace la peinture de `hui-view-background` après choix d’un type et de ses valeurs | Si le choix est incomplet, le fond de vue, le fond Lovelace puis celui du thème restent utilisables selon la cascade HA |
-| Flou et atténuation | Le flou agit sur la couche de fond, ou derrière une surface pour le flou de carte, d’en-tête ou de barre latérale | Une surface opaque masque le flou derrière elle. Modifiez l’opacité séparément si cet effet est souhaité |
-| Fond d’en-tête identique à la page | Fond uni choisi dans MHA, sinon couleur de surface principale HA | Les images et dégradés restent sur le fond du dashboard |
-| Cadre flottant | Enveloppe de Home Assistant sur Accueil et Lovelace, marge plafonnée à 4 % des dimensions du viewport avec zones sûres | Les dialogues gardent leur placement HA. Les zones sûres d’un appareil physique restent à essayer |
-| Flou des dialogues | Voile d’un `ha-dialog`, d’une feuille adaptative ou d’un tiroir modal compatible avec `backdrop-filter` | Les fenêtres qui utilisent leur propre voile gardent le rendu exposé par leur composant |
-| Activité | Panneau natif `/logbook` et chronologie HA. Les événements, leurs attributions et les filtres suivent le journal du compte | La vue native reste utilisable si un détail visuel change dans une autre version de Home Assistant |
-| Historique | Panneau natif `/history` et enregistreur actif. Les groupes de graphiques conservent les unités et outils fournis par HA | Les graphiques gardent leur rendu natif si leur type est incompatible |
-| Mur | Route Accueil ou Lovelace choisie par appareil et hors édition | Le panneau MHA demeure accessible. Une pause ou la sortie désactive les règles locales |
-| Écran de veille | Navigateur avec dialogue modal | Désactivation de la veille si les dialogues modaux ne sont pas disponibles |
-| Restauration et désinstallation | Commandes dans Diagnostics, paramètre d’URL et retrait du Config Flow | Après retrait du code et redémarrage, le frontend charge ses propres ressources. Les préférences du Store sont conservées jusqu’à effacement volontaire |
+| Home Assistant Home view (`/home`) | Home is offered in the per-dashboard profile and has its own `hui-root` (legacy scope model) | Home exposes its native commands according to account permissions |
+| Palette and shapes | Frontend CSS variables and components consuming them | Cards defining their own local token or using a closed DOM retain their own style |
+| Cards, controls and fields | `ha-card`, recognized HA fields and controls, public CSS parts or verified selectors | Unrecognized controls retain their rendering. Disabled, invalid and focused field states use HA rules |
+| Tabs and header | `hui-root`, exposed toolbar and view configuration. Grouped menu uses `ha-dropdown` | Subviews retain native title and back navigation. Lovelace editor retains its navigation. A tab without an icon retains its name |
+| Sidebar buttons | HA links use `ha-list-item-button` | External components drawing their own selection retain their shape |
+| Icons | Destination provides a path and a native icon in a recognized list | Reset removes the added icon. External application rows or unknown components retain their icon |
+| Lovelace background | A complete MHA background replaces the painting of `hui-view-background` after a type and values are selected | If incomplete, the view, Lovelace and theme backgrounds remain available through the HA cascade |
+| Blur and dimming | Blur acts on the background layer, or behind a surface for card, header or sidebar blur | An opaque surface hides blur behind it. Adjust opacity separately if desired |
+| Header background matching the page | Solid background selected in MHA, otherwise the main HA surface color | Images and gradients remain on the dashboard background |
+| Floating frame | Home Assistant shell on Home and Lovelace, margin limited to 4% of viewport dimensions with safe areas | Dialogs retain HA placement. Physical device safe areas remain to be tested |
+| Dialog blur | Backdrop of a compatible `ha-dialog`, adaptive sheet or modal drawer with `backdrop-filter` | Windows with their own backdrop retain the rendering exposed by their component |
+| Activity | Native `/logbook` panel and HA timeline. Events, attribution and filters follow the account's logbook | Native view remains usable if a visual detail changes in another HA version |
+| History | Native `/history` panel and active Recorder. Chart groups retain HA units and tools | Incompatible charts retain native rendering |
+| Wall mode (legacy) | Home or Lovelace route selected per device, outside editing | MHA panel remains accessible. Pause or exit disables local rules |
+| Screensaver | Browser with modal dialog support | Screensaver is disabled if modal dialogs are unavailable |
+| Recovery and uninstallation | Diagnostics commands, URL parameter and Config Flow removal | After removing the code and restarting, the frontend loads its own resources. Store preferences are retained until explicitly erased |
 
-Les adaptateurs de Shadow DOM et de graphiques reposent sur des points internes. Leurs cibles et replis doivent être rejoués sur les nouvelles versions de HA avant d’élargir la compatibilité annoncée.
+Shadow DOM and chart adapters rely on internal extension points. Their targets and fallbacks must be retested against new HA versions before expanding the advertised compatibility range.
 
-Les indications héritées de l’éditeur utilisent les variables du thème HA actif et les replis des composants natifs vérifiés. L’opacité correspond à l’alpha du fond, sans atténuer le texte. Les ombres CSS personnalisées et les filtres composés sont affichés tels quels ; ils ne sont pas assimilés à un préréglage MHA. Une valeur qui dépend d’un composant ou de la configuration reste signalée comme native. Les styles locaux propres à une carte, notamment via card-mod, ne constituent pas une valeur globale de thème. Une valeur native dépassant les limites d’un réglage MHA peut être indiquée sans devenir une surcharge valide.
+Inherited editor indications use active HA theme variables and verified native component fallbacks. Opacity corresponds to background alpha without dimming text. Custom CSS shadows and composite filters are displayed as-is, rather than treated as MHA presets. A value depending on a component or configuration remains identified as native. Local styles specific to a card, including card-mod, are not global theme values. A native value outside a MHA setting's limits may be displayed without becoming a valid override.

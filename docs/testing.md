@@ -1,20 +1,22 @@
-# Tests
+# Testing
 
-## Refonte modulaire : graphiques et jauges
+[Français](testing.fr.md)
 
-Correction More-info : l'adaptateur spécifique ne s'active que sous `ha-more-info-dialog > … > statistics-chart`. Il reconnaît la bande min/moyenne/max, agrège le minimum ou maximum réel (pas la différence empilée), ou les moyennes selon la méthode choisie. La moyenne de moyennes n'est pas pondérée par la durée ; dernière valeur et somme portent ici sur les moyennes disponibles. Le chemin générique de l'Historique et des cartes Lovelace est inchangé. Le scénario dédié teste le dialogue natif et 288 valeurs de démonstration injectées temporairement dans son composant, donnant six barres sur 24 h avec un intervalle de 4 h, dans les deux orientations.
+## Modular redesign: charts and gauges
 
-Agrégation des barres : 31 tests TypeScript passent, dont un scénario de 288 points sur 24 h ramenés à 24 barres horaires pour 480 px utiles. Sur le laboratoire Core 2026.12.0 port 18136, le scénario Chromium des huit variantes passe. Une sonde ECharts sur un composant natif alimenté temporairement par 288 valeurs de démonstration vérifie 12 barres automatiques à 350 px, 96 barres manuelles à 15 min avec maximum, 24 barres horizontales à 60 min, et 288 points conservés en Plein. Le test ne modifie pas Recorder. La compatibilité de cette amélioration n’a pas encore été rejouée sous Firefox/WebKit.
+More-info fix: the specialized adapter only activates under `ha-more-info-dialog > … > statistics-chart`. It recognizes the min/mean/max band and aggregates the actual minimum or maximum (not the stacked difference), or means according to the selected method. The mean of means is not duration-weighted; last value and sum operate on available means here. The generic History and Lovelace card path is unchanged. The dedicated scenario tests the native dialog and 288 demonstration values temporarily injected into its component, producing six bars over 24 hours with a four-hour interval, in both orientations.
 
-Le registre propose exactement quatre styles de graphiques (Natif, Plein, Barres verticales, Barres horizontales) et quatre styles de jauges (Natif, Graduée, Slider vertical, Slider horizontal). Les miniatures sont des démonstrations et non des données d'entités.
+Bar aggregation: 31 TypeScript tests pass, including 288 points over 24 hours reduced to 24 hourly bars for 480 usable pixels. On Core 2026.12.0 lab port 18136, the Chromium scenario for all eight variants passes. An ECharts probe on a native component temporarily supplied with 288 demonstration values verifies 12 automatic bars at 350 px, 96 manual 15-minute bars using maximum, 24 horizontal 60-minute bars, and retention of 288 points in Filled mode. The test does not modify Recorder. This improvement has not yet been retested in Firefox/WebKit.
 
-Les adaptateurs agissent sur les composants natifs `ha-chart-base` et `ha-gauge` par instance, sans remplacer les cartes Lovelace ni modifier les entités. Les graphiques conservent leurs séries numériques et les jauges leurs valeurs, unités et bornes. La suspension et le retrait des surcharges restaurent les méthodes et styles natifs. Les chronologies d'états catégoriels restent natives. La transposition horizontale des séries simples neutralise temporairement le zoom horizontal HA ; les sélections de plage, formats complexes ou formateurs non reconnus conservent le rendu natif.
+The registry offers exactly four chart styles (Native, Filled, Vertical bars, Horizontal bars) and four gauge styles (Native, Graduated, Vertical slider, Horizontal slider). Thumbnails are demonstrations, not entity data.
 
-Le scénario permanent `visual-modules.spec.ts` passe sur Core 2026.12.0 avec Chromium, Firefox et WebKit (ce dernier dans le conteneur Playwright officiel). Il contrôle les huit styles, la mise à jour de température de 21 à 31 °C, la suspension et la restauration. Le formatage More-info et Historique a été sondé, sans encore couvrir toutes les surfaces et interactions. Les 29 tests TypeScript, 9 tests Python et le build passent. Huit scénarios Chromium de régression ciblés passent après correction du fixture de bordure et des attentes mobiles obsolètes ; le scénario mobile dédié passe également. Les anciennes validations ci-dessous ne constituent pas une certification de cette refonte.
+Adapters operate on native `ha-chart-base` and `ha-gauge` components per instance, without replacing Lovelace cards or modifying entities. Charts retain numeric series; gauges retain values, units and bounds. Suspension and override removal restore native methods and styles. Categorical state timelines remain native. Horizontal transposition of simple series temporarily disables HA horizontal zoom; range selection, complex formats and unrecognized formatters retain native rendering.
 
-Le banc utilise les images officielles Home Assistant Core. Il crée ses propres dossiers `.lab/config-PORT`, son compte de test et ses fixtures. Son HTTP écoute sur la boucle locale. Les scripts du banc n’acceptent que des URL de la forme `http://127.0.0.1:PORT`.
+The permanent `visual-modules.spec.ts` scenario passes on Core 2026.12.0 with Chromium, Firefox and WebKit (the latter in the official Playwright container). It checks the eight styles, a temperature update from 21 to 31 °C, suspension and restoration. More-info and History formatting was probed without covering every surface and interaction. The 29 TypeScript tests, nine Python tests and build pass. Eight targeted Chromium regression scenarios pass after correcting the border fixture and outdated mobile expectations; the dedicated mobile scenario also passes. Earlier validations below are not certification of this redesign.
 
-## Reproduire
+The lab uses official Home Assistant Core images. It creates its own `.lab/config-PORT` directories, test account and fixtures. HTTP listens on loopback. Lab scripts only accept URLs of the form `http://127.0.0.1:PORT`.
+
+## Reproduce
 
 ```sh
 npm ci
@@ -28,7 +30,7 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-Le banc peut utiliser Docker avec `MHA_CONTAINER_ENGINE=docker`. Pour la seconde version, utilisez ces commandes.
+The lab can use Docker with `MHA_CONTAINER_ENGINE=docker`. For the second version, run:
 
 ```sh
 MHA_HA_VERSION=2026.11.3 MHA_HA_PORT=18124 scripts/start-lab.sh installed
@@ -37,114 +39,115 @@ MHA_HA_URL=http://127.0.0.1:18124 node tests/lab/persistence.mjs
 MHA_HA_URL=http://127.0.0.1:18124 npm run test:e2e
 ```
 
-Sur un Core neuf, le redémarrage matérialise aussi le dashboard Lovelace du banc. Les tests ouvrent ce dashboard dédié.
+On a fresh Core, restarting also materializes the lab Lovelace dashboard. Tests open that dedicated dashboard.
 
-L’image officielle Playwright `mcr.microsoft.com/playwright:v1.61.0-noble` fournit les dépendances Linux pour Firefox et WebKit. Le conteneur de navigateur doit pouvoir atteindre la boucle locale du banc. Le job CI installe ces dépendances sur Ubuntu.
+The official Playwright image `mcr.microsoft.com/playwright:v1.61.0-noble` provides Linux dependencies for Firefox and WebKit. The browser container must be able to reach the lab loopback interface. CI installs these dependencies on Ubuntu.
 
-## Traces et critères
+## Traces and criteria
 
-- Le scénario d’installation retire puis réinstalle l’entrée du banc. Il compare la carte Entités pixel par pixel. Pour la barre du dashboard, il tolère de faibles écarts d’anticrénelage sur au plus 0,05 % des pixels. Il vérifie ensuite la navigation avec les onglets natifs.
-- Les tests de portée combinent un profil partagé, personnel et un dashboard ciblé. Ils changent le thème actif sans recharger la page, vérifient l’héritage puis retirent les surcharges.
-- Le test des pages natives utilise Recorder et les états des entités du banc. Il contrôle les filtres et graphiques HA, l’essai temporaire et la restauration du style.
-- Le test de redémarrage écrit un profil, redémarre uniquement le conteneur lié à la configuration du banc, puis vérifie le document et sa révision.
-- Les captures et traces de Playwright sont dans `test-results/`. Les tests Python utilisent le Python de l’image Home Assistant.
-- Le job de paquet vérifie le contenu des deux archives et leur intégrité. Hassfest valide le manifeste, les traductions et le Config Flow.
+- The installation scenario removes and reinstalls the lab integration entry. It compares the Entities card pixel by pixel. For the dashboard toolbar, it tolerates minor antialiasing differences on at most 0.05% of pixels. It then verifies native tab navigation.
+- Legacy scope tests combine a shared profile, personal profile and targeted dashboard. They change the active theme without reloading, verify inheritance, and remove overrides.
+- Native page tests use Recorder and lab entity states. They check HA filters and charts, temporary preview and style restoration.
+- The restart test writes a profile, restarts only the container associated with the lab configuration, and checks the document and revision.
+- Playwright screenshots and traces are in `test-results/`. Python tests use Python from the Home Assistant image.
+- The package job checks both archives and their integrity. Hassfest validates the manifest, translations and Config Flow.
 
-## Bêta 2 du 4 décembre 2026
+## Beta 2, December 4, 2026
 
-Le ZIP manuel est essayé sur Home Assistant Core 2026.11.3 (frontend 20261028.8) et 2026.12.0 (frontend 20261125.4). Le banc utilise Playwright 1.61.0 et ses moteurs Linux Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5. Le scénario tactile utilise Chromium à 390 × 844 px. L’éditeur est vérifié à 320, 768, 1024 et 1440 px, avec une analyse axe. Les essais sur Companion, lecteurs d’écran et tablettes murales physiques restent à effectuer.
+The manual ZIP was tested on Home Assistant Core 2026.11.3 (frontend 20261028.8) and 2026.12.0 (frontend 20261125.4). The lab uses Playwright 1.61.0 and Linux engines Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5. The touch scenario uses Chromium at 390 × 844 px. The editor is checked at 320, 768, 1024 and 1440 px with axe analysis. Companion, screen readers and physical wall tablets remain to be tested.
 
 | Home Assistant Core | Chromium | Firefox | WebKit |
 | --- | ---: | ---: | ---: |
-| 2026.11.3 | 11 réussis | 10 réussis | 10 réussis |
-| 2026.12.0 | 11 réussis | 10 réussis | 10 réussis |
+| 2026.11.3 | 11 passed | 10 passed | 10 passed |
+| 2026.12.0 | 11 passed | 10 passed | 10 passed |
 
-Les 62 résultats incluent les passages ciblés du scénario Activité et Historique après l’ajustement des styles des groupes de graphiques.
+The 62 results include targeted Activity and History scenario runs after adjusting chart-group styles.
 
-Les essais de la bêta couvrent les points suivants.
+Beta tests cover:
 
-- Cadre de l’application, géométrie de l’en-tête sur Accueil et Lovelace, et restauration après remise à zéro.
-- Rayon du lien sélectionné de la barre latérale, fond de sélection et valeur explicite de zéro.
-- Ouverture et fermeture au clavier du menu d’en-tête, puis déclenchement de la commande native d’édition.
-- Flou du voile de la fenêtre d’un capteur, y compris la valeur explicite de zéro pendant l’ouverture.
-- Événement issu de Recorder dans Activité, graphique dans Historique et disponibilité de leurs contrôles natifs après la restauration.
-- Jauges sur les cartes HA du banc, édition et navigation Lovelace, premier geste de réveil, absence de réveil par capteur et désactivation de la veille.
+- Application frame, header geometry on Home and Lovelace, and restoration after reset.
+- Selected sidebar link radius, selection background and explicit zero value.
+- Keyboard opening and closing of the header menu, then invoking the native edit command.
+- Sensor dialog backdrop blur, including explicit zero while open.
+- Recorder event in Activity, chart in History and availability of native controls after restoration.
+- Gauges on lab HA cards, Lovelace editing and navigation, first wake gesture, absence of sensor wake and screensaver disablement.
 
-Les 9 tests TypeScript et les 6 tests Python passent. Les tests Python et la vérification de persistance après redémarrage utilisent les deux versions de Core. Hassfest valide l’intégration. Les deux ZIP contiennent les mêmes 22 fichiers sous les chemins d’installation attendus. Les tests d’intégrité et les sommes SHA-256 passent. Un deuxième build dans un répertoire indépendant a produit des archives identiques octet pour octet.
+Nine TypeScript tests and six Python tests pass. Python tests and post-restart persistence checks use both Core versions. Hassfest validates the integration. Both ZIPs contain the same 22 files under expected installation paths. Integrity checks and SHA-256 checksums pass. A second build in an independent directory produced byte-identical archives.
 
-## Mesures sur le banc
+## Lab measurements
 
-### Bêta 13 du 4 décembre 2026
+### Beta 13, December 4, 2026
 
-Sur Core 2026.12.0 (frontend 20261125.4), les couleurs héritées d’un thème natif exprimées en RGB sont affichées dans les pastilles et les indications des champs. Le scénario vérifie les couleurs primaire et d’accent, le changement de thème et l’absence de surcharge enregistrée. Il passe avec Playwright 1.61.0 sous Chromium 149.0.7827.55 et Firefox 151.0. Le parcours de prévisualisation, annulation, sauvegarde et remise à zéro passe sous Chromium. Les 7 tests TypeScript et la vérification des types passent.
+On Core 2026.12.0 (frontend 20261125.4), inherited RGB colors from a native theme appear in swatches and field indications. The scenario checks primary and accent colors, theme change and absence of saved overrides. It passes with Playwright 1.61.0 under Chromium 149.0.7827.55 and Firefox 151.0. The preview, cancellation, save and reset flow passes under Chromium. Seven TypeScript tests and type checking pass.
 
-WebKit ne démarre pas sur cet hôte, faute de dépendances système (`libicu74`, `libjpeg-turbo8`, `libwoff1`, `gstreamer1.0-libav`). Aucun résultat Safari ou Companion physique n’est revendiqué pour cette correction.
+WebKit cannot launch on this host because system dependencies are missing (`libicu74`, `libjpeg-turbo8`, `libwoff1`, `gstreamer1.0-libav`). No physical Safari or Companion result is claimed for this fix.
 
-Sur une installation vide, le navigateur télécharge le module d’amorçage MHA pour le dashboard observé. Ce module mesure environ 27,8 ko, soit 8,5 ko avec gzip. L’éditeur et les adaptateurs se chargent à la demande. La comparaison visuelle contrôle la carte Entités pixel par pixel et tolère de faibles écarts d’anticrénelage sur la barre d’outils.
+On an empty installation, the browser downloads the MHA bootstrap module for the observed dashboard. It is approximately 27.8 kB, or 8.5 kB with gzip. The editor and adapters load on demand. Visual comparison checks the Entities card pixel by pixel and tolerates small antialiasing differences in the toolbar.
 
-Après les cycles d’application et de retrait des effets sur le dashboard du banc, le scénario vérifie le retour au nombre d’observateurs du repos et le retrait des feuilles de style MHA. La consommation à long terme, les grandes installations et les performances sur tablette restent à mesurer.
+After applying and removing effects on the lab dashboard, the scenario checks that observer counts return to idle and MHA stylesheets are removed. Long-term consumption, large installations and tablet performance remain to be measured.
 
-## Bêta 14 du 4 décembre 2026
+## Beta 14, December 4, 2026
 
-Les 6 scénarios ciblés passent sur Core 2026.12.0 (frontend 20261125.4), avec Playwright 1.61.0 : 3 sous Chromium 149.0.7827.55 et 3 sous Firefox 151.0. Ils couvrent les couleurs RGB héritées, les rayons, bordures, flous, opacité issue de l’alpha du fond, ombres CSS personnalisées et changement de thème. Le profil partagé apporte également des valeurs explicites `0`, `false` et `transparent` ; une surcharge personnelle est enregistrée puis supprimée pour vérifier le retour à l’héritage. La simple consultation laisse le document personnel vide.
+Six targeted scenarios pass on Core 2026.12.0 (frontend 20261125.4) with Playwright 1.61.0: three in Chromium 149.0.7827.55 and three in Firefox 151.0. They cover inherited RGB colors, radii, borders, blur, background-alpha opacity, custom CSS shadows and theme changes. The shared profile also supplies explicit `0`, `false` and `transparent` values; a personal override is saved then removed to verify inheritance. Simply viewing settings leaves the personal document empty.
 
-Le parcours de prévisualisation, annulation, sauvegarde et remise à zéro passe avec les contrôles d’accessibilité axe sur les deux moteurs, après correction du contraste de deux libellés sélectionnés. Les largeurs vérifiées sont 320, 768, 1024 et 1440 px. Les 7 tests TypeScript, la vérification des types et la construction des archives passent. WebKit reste indisponible sur cet hôte pour les dépendances mentionnées plus haut ; aucun appareil Companion physique n’a été testé pour cette modification.
+Preview, cancellation, save and reset pass with axe accessibility checks on both engines, after correcting contrast for two selected labels. Tested widths are 320, 768, 1024 and 1440 px. Seven TypeScript tests, type checking and archive builds pass. WebKit remains unavailable on this host because of the dependencies mentioned above; no physical Companion device was tested for this change.
 
-## Curseurs de la carte Tuile
+## Tile card sliders
 
-Le banc isolé utilise Home Assistant Core 2026.11.3 (frontend 20261028.8) et 2026.12.0 (frontend 20261125.4). Les navigateurs Linux sont Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5, exécutés dans l’image Playwright 1.61.0 Noble.
+The isolated lab uses Home Assistant Core 2026.11.3 (frontend 20261028.8) and 2026.12.0 (frontend 20261125.4). Linux browsers are Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5, running in the Playwright 1.61.0 Noble image.
 
-Le scénario utilise la fonction native `numeric-input` et un vrai `input_number` dans Lovelace. Il vérifie l’aperçu OneUI sans écriture du profil, la piste et la poignée Material après enregistrement, la commande au clavier et à la souris, le repli en mode curseur et le retour au style hérité après réinitialisation. Un curseur de la carte Entités sert de contrôle hors de la carte Tuile.
+The scenario uses the native `numeric-input` feature and a real `input_number` in Lovelace. It checks OneUI preview without profile writes, Material track and thumb after saving, keyboard and mouse control, slider-mode fallback and restoration of inherited style after reset. An Entities card slider is the control outside Tile.
 
-Les deux scénarios ciblés, le changement de style et l’installation vide, passent sur les six combinaisons de Core et de navigateur. Les 7 tests TypeScript, les 6 tests Python sur chaque version de Core et la construction du ZIP manuel passent également.
+The two targeted scenarios (style switching and empty installation) pass across all six Core/browser combinations. Seven TypeScript tests, six Python tests on each Core version and the manual ZIP build also pass.
 
-L’essai couvre la fonction numérique en navigateur de bureau. Les gestes sur un écran tactile physique et les autres fonctions de Tuile, comme la luminosité et la position des volets, restent à vérifier sur appareil.
+Testing covers the numeric feature in desktop browsers. Gestures on physical touchscreens and other Tile features such as brightness and cover position remain to be checked on devices.
 
-## Cadre flottant et pages natives
+## Floating frame and native pages
 
-Sur Core 2026.12.0 et frontend 20261125.4, le calendrier local et une liste de tâches locale ont été vérifiés dans le banc isolé avec Playwright 1.61.0, Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 sous Linux. Le scénario contrôle les limites du calendrier, des volets et des boutons, l’absence de défilement pour une liste courte, puis le défilement d’une liste de 30 éléments et la restauration après désactivation du cadre. Safari sur macOS et les appareils physiques restent à vérifier.
+On Core 2026.12.0 and frontend 20261125.4, a local calendar and local to-do list were verified in the isolated lab with Playwright 1.61.0, Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5 on Linux. The scenario checks boundaries of the calendar, panels and buttons, no scrolling for a short list, scrolling for a 30-item list and restoration after disabling the frame. Safari on macOS and physical devices remain to be checked.
 
-La mise en forme facultative des listes de tâches a été vérifiée sur ce même Core et ces trois navigateurs. Le scénario contrôle les arrondis, les séparateurs, l’apparence du bouton de création, la sélection d’une autre liste, l’ouverture du dialogue et la restauration du style natif. Safari sur macOS et les appareils physiques restent à vérifier.
+Optional to-do list styling was verified on the same Core and three browsers. The scenario checks rounded corners, separators, creation-button appearance, selection of another list, dialog opening and native style restoration. Safari on macOS and physical devices remain to be checked.
 
-## Barre latérale flottante
+## Floating sidebar
 
-Le banc isolé utilise Home Assistant Core 2026.11.3 (frontend 20261028.8) et 2026.12.0 (frontend 20261125.4). Les clients Linux de Playwright 1.61.0 sont Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5.
+The isolated lab uses Home Assistant Core 2026.11.3 (frontend 20261028.8) and 2026.12.0 (frontend 20261125.4). Playwright 1.61.0 Linux clients are Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5.
 
-À 1280 × 840 px, le scénario vérifie le rayon hérité lors d’un changement de thème, le contour, l’ombre, le titre, le repli de la barre, l’aperçu sans écriture, la sauvegarde et la réinitialisation. À 390 × 844 px, il ouvre le tiroir Home Assistant avec le cadre flottant actif, suit un lien natif, ferme le tiroir par clic extérieur et par Échap, puis vérifie la restauration du titre et de la géométrie. Le test mobile simule la largeur d’écran dans un navigateur de bureau. Safari sur macOS et Companion sur appareil physique restent à vérifier.
+At 1280 × 840 px, the scenario checks inherited radius during theme changes, border, shadow, title, sidebar collapse, preview without writes, saving and reset. At 390 × 844 px, it opens the Home Assistant drawer with the floating frame enabled, follows a native link, closes the drawer via outside click and Escape, then verifies title and geometry restoration. The mobile test simulates screen width in a desktop browser. Safari on macOS and physical Companion devices remain to be checked.
 
-Les deux scénarios et les deux régressions ciblées, installation vide et cadre flottant existant, passent sur les six combinaisons de Core et de navigateur. La vérification des types, les 8 tests TypeScript et les 6 tests Python sur chaque Core passent également.
+Both scenarios and two targeted regressions (empty installation and existing floating frame) pass across all six Core/browser combinations. Type checking, eight TypeScript tests and six Python tests on each Core also pass.
 
-Sous Chromium, les réglages de la barre latérale ont été contrôlés au clavier. L’éditeur tient aux largeurs de 320, 768, 1024 et 1440 px. Axe ne relève aucune violation dans cette section avec le thème natif et le thème translucide du banc.
+In Chromium, sidebar settings were checked using the keyboard. The editor fits 320, 768, 1024 and 1440 px widths. Axe reports no violations in this section with the native and translucent lab themes.
 
-### Raccord de l’en-tête
+### Header continuity
 
-Sur Core 2026.12.0 (frontend 20261125.4), le scénario mobile à 390 × 844 vérifie la désactivation des deux cadres tout en conservant une couleur à 50 % et un flou de 8 px sur l’en-tête. Il passe avec Playwright 1.61.0 sous Chromium 149, Firefox 151 et WebKit 26.5 sous Linux. La disparition de la bande sous l’en-tête reste à vérifier visuellement sur un appareil réel.
+On Core 2026.12.0 (frontend 20261125.4), the 390 × 844 mobile scenario checks disabling both frames while retaining 50% header color opacity and 8 px blur. It passes with Playwright 1.61.0 under Chromium 149, Firefox 151 and WebKit 26.5 on Linux. Disappearance of the strip below the header still needs visual verification on a real device.
 
-Un thème du banc donne des couleurs distinctes à la page, à la barre latérale et à l’en-tête. Le scénario vérifie le raccord et le texte de l’en-tête entre Lovelace, Paramètres, Réparations et Pièces. La couleur personnalisée d’un dashboard conserve son contour et choisit un texte blanc ou noir selon le contraste du fond opaque. Le test couvre le retour au thème après réinitialisation et la navigation native à 320, 768, 1024 et 1440 px.
+A lab theme uses distinct page, sidebar and header colors. The scenario checks header continuity and text between Lovelace, Settings, Repairs and Areas. A custom dashboard color retains its border and selects white or black text according to opaque background contrast. The test covers theme restoration after reset and native navigation at 320, 768, 1024 and 1440 px.
 
-Les 12 essais du raccord et du tiroir mobile passent sur Core 2026.11.3 (frontend 20261028.8) et 2026.12.0 (frontend 20261125.4), avec Playwright 1.61.0 sous Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 dans l’image Linux Noble. Safari sur macOS et Companion sur appareil physique restent à vérifier.
+All 12 header continuity and mobile drawer tests pass on Core 2026.11.3 (frontend 20261028.8) and 2026.12.0 (frontend 20261125.4) with Playwright 1.61.0 under Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5 in the Linux Noble image. Safari on macOS and physical Companion devices remain to be checked.
 
-Le test de navigation vérifie aussi la couleur calculée dès la première image où l’en-tête des Paramètres est visible après avoir quitté Lovelace. Le test de restauration vérifie que les feuilles de style et les observateurs reviennent à leur état de repos.
+The navigation test also checks the computed color in the first frame where the Settings header is visible after leaving Lovelace. The restoration test checks that stylesheets and observers return to idle.
 
-### Fonds configurés dans Lovelace
+### Lovelace-configured backgrounds
 
-Avec la barre latérale flottante active, le réglage « Fond identique à la page » (`header.sameAsPage`), y compris la valeur héritée affichée dans l’éditeur, donne un en-tête entièrement transparent : aucun fond, aucun filtre de flou. L’en-tête est alors peint par la page, et le contraste du texte et des icônes s’adapte à ce qui passe derrière.
+With the floating sidebar enabled, the "Same background as page" setting (`header.sameAsPage`), including the inherited value displayed in the editor, produces a fully transparent header: no background or blur filter. The page paints the header and text and icon contrast adapts to content behind it.
 
-Le banc parcourt une vue sans fond personnalisé puis deux vues qui configurent une image par le réglage natif de Lovelace, avec des fixtures locales claires et sombres. En mode transparent, l’échantillonnage des pixels natifs du fond choisit un texte noir ou blanc lisible ; si la zone derrière l’en-tête mélange des tons clairs et foncés ou si l’image ne peut pas être échantillonnée, un contour doux protège la lisibilité des textes et des icônes. L’ancien bandeau teinté et le contour déclenché par la seule présence d’une image ont été retirés ; « Fond identique à la page » l’emporte même si une couleur d’en-tête reste enregistrée.
+The lab visits a view without a custom background and two views configuring an image through native Lovelace settings, using light and dark local fixtures. In transparent mode, native background pixel sampling selects readable black or white text; if the area behind the header mixes light and dark tones or the image cannot be sampled, a soft outline protects text and icon readability. The former tinted strip and the outline triggered solely by image presence were removed; "Same background as page" takes precedence even if a header color remains saved.
 
-Quand « Fond identique à la page » est désactivé, la couleur d’en-tête `header.color` (avec `header.opacity`) forme un bandeau sur toute la largeur prolongé d’un cadre fin sur les trois autres côtés (`::before` + `::after`). Les styles du cadre fin **suivent ceux de l’en-tête** : couleur `::after` `frame.border ?? bandeau` (couleur `header.color` + `header.opacity`, comme `::before`), opacité incluse ; le `backdrop-filter` `header.blur` est porté par `::before` (le bandeau) et par `::after`, ce dernier **restreint par `clip-path` au seul anneau du cadre** pour ne pas flouter tout l’écran ; `frame.border` reste la couleur propre du cadre. La largeur du cadre fin `::after` n’est plus fixée à 5 px : elle **suit la largeur entre le bord de la barre latérale flottante et le bord de l’écran / du cadre flottant** (`--mha-sidebar-gap`). Le cadre ignore les clics, s’accorde au cadre flottant général (`frame.enabled`, marges `frame.margin`, rayon `frame.radius`, bordure `frame.border`) et est exclu en mode édition. Le raccord bandeau/côtés aux coins est continu (même couleur du bandeau et du cadre, bordure haute du cadre à zéro, rayons accordés au `border-radius` de la barre latérale flottante (`--mha-sidebar-radius`, `sidebar.radius`, repli `frame.radius` `--mha-frame-radius`)). Au coin inférieur du côté de la barre latérale, le rayon extérieur du cadre vaut ce rayon augmenté de `--mha-sidebar-gap` et le `clip-path` suit l’arc intérieur, qui coïncide avec l’arc de la barre latérale : l’arrière-plan de la page ne transparaît plus dans l’encoche entre le coin arrondi de la barre et le cadre fin (miroir en RTL via `:dir(rtl)`). La couleur distincte transparente (`transparent`, `#RRGGBBAA` à zéro) laisse un bandeau cadré transparent ; `header.opacity=0` rend le bandeau et le cadre transparents.
+When "Same background as page" is disabled, `header.color` (with `header.opacity`) creates a full-width strip extended by a thin frame on the other three sides (`::before` + `::after`). The thin frame styles **follow the header**: `::after` color is `frame.border ?? strip` (the `header.color` and `header.opacity` color, as in `::before`), including opacity; `header.blur` applies to both `::before` (the strip) and `::after`, with the latter **restricted by `clip-path` to the frame ring only** to avoid blurring the entire screen; `frame.border` remains the frame's own color. The thin `::after` frame is no longer fixed at 5 px: it **follows the gap between the floating sidebar and the screen/floating frame edge** (`--mha-sidebar-gap`). The frame ignores clicks, matches the main floating frame (`frame.enabled`, `frame.margin`, `frame.radius`, `frame.border`), and is excluded in edit mode. The strip/side junction is continuous at corners (same strip and frame color, zero top frame border, radii matching the floating sidebar's `border-radius`: `--mha-sidebar-radius`, `sidebar.radius`, fallback `frame.radius` and `--mha-frame-radius`). At the lower corner on the sidebar side, the outer frame radius equals this radius plus `--mha-sidebar-gap`; the clip path follows the inner arc, coinciding with the sidebar arc. The page background no longer shows through the notch between the rounded sidebar corner and thin frame (mirrored in RTL via `:dir(rtl)`). A distinct transparent color (`transparent`, zero-alpha `#RRGGBBAA`) leaves a transparent framed strip; `header.opacity=0` makes the strip and frame transparent.
 
-Le scénario vérifie le changement de contraste clair/sombre, l’absence d’interception des clics, la largeur du cadre, les styles du cadre fin suivant l’en-tête, la jonction bandeau/côtés aux coins avec et sans cadre flottant général, l’absence d’arrière-plan dans l’encoche du coin inférieur de la barre latérale (rayon du cadre égal au rayon de la barre + 8 px et pixel échantillonné entre les deux arcs), le tiroir mobile natif à 390 × 844 px, le cas transparent et la restauration après réinitialisation. Un scénario distinct contrôle « returns to idle » : les compteurs d’observateurs et de feuilles de style reviennent à l’état de repos.
+The scenario checks light/dark contrast changes, no click interception, frame width, thin frame styles matching the header, strip/side corner junction with and without the main floating frame, no background in the lower sidebar notch (frame radius equals sidebar radius plus 8 px and sampled pixel between arcs), the native 390 × 844 mobile drawer, the transparent case and reset restoration. A separate "returns to idle" scenario checks observer and stylesheet counts return to idle.
 
-Les essais sont relancés sur les bancs isolés Core 2026.12.0 (18130) et Core 2026.11.3 (18131) avec le paquet reconstruit, sur les scénarios « floating sidebar keeps », « native dashboard backgrounds », « returns to idle », « native mobile drawer » et les vérifications pixels de la jonction. Chromium et WebKit passent sur les deux Core ; Firefox est indisponible sur cet hôte (échec de lancement sandbox/framebuffer, image Linux Playwright recommandée). Les vérifications locales `npm run check`, `npm test`, `npm run package`, `git diff --check` passent. La comparaison visuelle numérique (styles calculés et pixels) a été faite sous Chromium. Pour le coin inférieur de la barre latérale, le scénario « floating sidebar keeps » a été relancé le 2026-12-05 sur le banc 18130 (Core 2026.12.0) sous Chromium et WebKit, avec la vérification du pixel de l’encoche ; Firefox n’y est toujours pas lançable sur cet hôte (sandbox/framebuffer).
-## Luminosité derrière les dialogues
+Tests were rerun on isolated Core 2026.12.0 (18130) and Core 2026.11.3 (18131) labs with the rebuilt package for "floating sidebar keeps", "native dashboard backgrounds", "returns to idle", "native mobile drawer" and pixel checks of the junction. Chromium and WebKit pass on both Core versions; Firefox is unavailable on this host (sandbox/framebuffer launch failure; Linux Playwright image recommended). Local checks `npm run check`, `npm test`, `npm run package` and `git diff --check` pass. Digital visual comparison (computed styles and pixels) used Chromium. For the lower sidebar corner, "floating sidebar keeps" was rerun on December 5, 2026 on lab 18130 (Core 2026.12.0) in Chromium and WebKit, including the notch pixel check; Firefox still cannot launch on this host (sandbox/framebuffer).
 
-Le banc compare les valeurs lues dans le panneau au filtre calculé sur le voile d’un vrai dialogue Home Assistant. Les thèmes de test couvrent un filtre combinant saturation, luminosité et flou, ainsi qu’un facteur de luminosité écrit avec `px`. Le scénario vérifie l’aperçu à 0 % sans écriture, la sauvegarde, le changement de thème pendant l’ouverture du dialogue, la réinitialisation et la conservation de la luminosité native quand seul le flou est personnalisé.
+## Brightness behind dialogs
 
-Les 18 essais ciblés passent sur Core 2026.12.0 (frontend 20261125.4) et 2026.11.3 (frontend 20261028.8), avec Playwright 1.61.0 sous Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 dans l’image Linux Noble. Les 8 tests TypeScript et les 6 tests Python sur chaque Core passent également. Les essais utilisent des thèmes de test et des navigateurs de bureau. Safari sur macOS et Companion sur appareil physique restent à vérifier.
+The lab compares panel readings to the computed filter on the backdrop of a real Home Assistant dialog. Test themes cover a filter combining saturation, brightness and blur, and a brightness factor expressed in `px`. The scenario checks preview at 0% without writes, saving, theme changes while the dialog is open, reset and retention of native brightness when only blur is customized.
 
-La compensation automatique des dialogues natifs conserve le fond sous la surface translucide et applique la luminosité au pourtour. Le scénario compare la luminosité à 0 % et à 100 % avec une surface à 40 % d’opacité. Il vérifie aussi la mise à jour du contour au redimensionnement, la fermeture par clic extérieur et la restauration au retrait du réglage. Les 24 essais ciblés passent sur les mêmes versions de Core et les trois moteurs ci-dessus. La vérification des pixels du voile utilise Chromium, car les captures Linux sans interface de Firefox et WebKit ne restituent pas ce filtre, même sur un dialogue sans découpe. Le rendu natif s’applique aux panneaux inférieurs mobiles et aux voiles avec une couleur propre. Safari sur macOS reste à vérifier visuellement.
+All 18 targeted runs pass on Core 2026.12.0 (frontend 20261125.4) and 2026.11.3 (frontend 20261028.8), with Playwright 1.61.0 under Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5 in the Linux Noble image. Eight TypeScript tests and six Python tests on each Core also pass. Tests use lab themes and desktop browsers. Safari on macOS and physical Companion devices remain to be checked.
 
-## Refonte appareil local (v2)
+Automatic compensation for native dialogs retains the background under the translucent surface and applies brightness around it. The scenario compares brightness at 0% and 100% with surface opacity at 40%. It also checks outline updates on resize, closing via outside click and restoration when the setting is removed. All 24 targeted runs pass on the same Core versions and three engines above. Backdrop pixel verification uses Chromium because Linux headless Firefox and WebKit screenshots do not reproduce the filter even on an unclipped dialog. Native rendering applies to mobile bottom sheets and backdrops with their own color. Safari on macOS still needs visual verification.
 
-Les scénarios `device-only.spec.ts`, `visual-modules.spec.ts` et `module-toggle.spec.ts` utilisent le stockage local par navigateur. Les anciens scénarios qui écrivent via les commandes WebSocket `put`, `reset_all` ou `enable`, ou sélectionnent une portée serveur, doivent être adaptés à ce modèle avant de pouvoir être utilisés comme tests de régression du frontend. Ils sont conservés comme historique, pas comme validation du nouveau modèle.
+## Local-device redesign (v2)
+
+The `device-only.spec.ts`, `visual-modules.spec.ts` and `module-toggle.spec.ts` scenarios use per-browser local storage. Earlier scenarios writing through the `put`, `reset_all` or `enable` WebSocket commands, or selecting a server scope, must be adapted to this model before they can be used as frontend regression tests. They are retained as history, not validation of the new model.

@@ -1,71 +1,73 @@
 # MHA Theme Park
 
-MHA Theme Park ajoute un panneau de personnalisation à Home Assistant. Vous gardez vos dashboards, vos cartes et votre thème. Chaque réglage enregistré surcharge une propriété précise et peut être retiré indépendamment.
+[Français](README.fr.md)
 
-La bêta privée `0.1.0-beta.14` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.md) et la [matrice de couverture](ROADMAP.md).
+MHA Theme Park adds a customization panel to Home Assistant. Keep your dashboards, cards and theme. Each saved setting overrides a specific property and can be removed independently.
 
-## Installer la bêta
+Private beta `0.1.0-beta.14` targets Home Assistant 2026.11.3 and 2026.12.0. Tested components and limitations are documented in [Compatibility](docs/compatibility.md) and the [coverage matrix](ROADMAP.md).
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.14-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
+## Install the beta
 
-1. Redémarrez cette instance.
-2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.
-3. Ouvrez **MHA Theme Park** dans la barre latérale. Actualisez l’onglet si la barre latérale était déjà chargée.
-4. Dans **Studio**, ouvrez le module souhaité. **Palette** et **Mise en forme** regroupent notamment les couleurs et les rayons. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
-5. **Essayer sur le dashboard** applique temporairement le brouillon dans l’onglet courant. **Terminer l’essai MHA** ramène à l’éditeur. Les choix sont enregistrés automatiquement sur cet appareil.
+On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.14-manual.zip` and extract its `custom_components/mha_theme_park` directory into the Home Assistant configuration directory. To update the beta, replace the previous version's directory and restart Home Assistant. The existing integration entry and saved preferences are reused.
 
-Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par HACS et Marketplace. La distribution locale utilise l’archive manuelle. La disponibilité via le catalogue ou **Ajouter depuis un lien** requiert une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
+1. Restart the instance.
+2. Open **Settings → Devices & services → Add integration** and select **MHA Theme Park**.
+3. Open **MHA Theme Park** in the sidebar. Refresh the tab if the sidebar was already loaded.
+4. In **Studio**, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
+5. **Try on dashboard** temporarily applies the draft in the current tab. End the MHA preview to return to the editor. Changes are saved automatically on this device.
 
-## Personnaliser cet appareil
+The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by HACS and Marketplace. Local distribution uses the manual archive. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
-MHA enregistre automatiquement les surcharges explicites dans ce navigateur, séparément pour chaque compte Home Assistant et origine. Il n’existe plus de portée partagée, personnelle ou par dashboard. Les fonctions propres aux dashboards restent limitées à ces surfaces ; les autres suivent l’interface entière. Les valeurs claires et sombres sont conservées.
+## Customize this device
 
-Au premier chargement de cette version, MHA fusionne les anciennes préférences du dashboard par défaut avec celles de l’appareil, suivant l’ancienne priorité. Les anciennes données serveur et locales restent intactes. Les réglages spécifiques aux autres dashboards ne sont pas repris automatiquement. Une réinitialisation locale ne réexécute pas cette migration. Utilisez les presets JSON pour transférer les réglages à un autre navigateur.
+MHA automatically saves explicit overrides in this browser, separately for each Home Assistant account and origin. Shared, personal and per-dashboard scopes are no longer available. Dashboard-specific features remain limited to those surfaces; other settings apply throughout the interface. Light and dark values remain separate.
 
-Dans **Cartes → Style des curseurs de tuile**, choisissez **Natif** pour le rendu Home Assistant, **OneUI** pour arrondir la piste en pilule ou **Material** pour la piste segmentée et la poignée verticale de Material Design 3. Avec Material, les curseurs à dégradé comme la température de couleur gardent leur rendu Home Assistant.
+On the first load of this version, MHA merges the previous default-dashboard preferences and device preferences using the former precedence rules. Existing server and local data remain intact. Settings specific to other dashboards are not migrated automatically. A local reset does not run the migration again. Use JSON presets to transfer settings to another browser.
 
-Dans **Global → Pages natives**, activez **Mise en forme des listes de tâches** pour arrondir les listes, masquer leurs séparateurs et mettre en valeur la création d’une liste.
+Under **Cards → Tile slider style**, choose **Native** for Home Assistant rendering, **OneUI** for a pill-shaped track or **Material** for the segmented track and vertical thumb of Material Design 3. In Material mode, gradient sliders such as color temperature retain their Home Assistant rendering.
 
-Les contrôles affichent leurs valeurs héritées : couleurs, rayons, bordures, opacité du fond, flou et ombres du thème HA actif . La mention **Hérité** reste visible tant que vous ne modifiez pas le réglage. Ces indications ne créent aucune surcharge enregistrée. Une valeur native qui varie selon les composants ou la configuration est signalée ; une ombre personnalisée conserve sa définition CSS dans la liste.
+Under **Global → Native pages**, enable to-do list styling to round lists, hide their separators and emphasize list creation.
 
-## Interface et pages natives
+Controls display inherited values: colors, radii, borders, background opacity, blur and shadows from the active HA theme. The inherited indication remains visible until the setting is changed. These indications do not create saved overrides. Native values that vary by component or configuration are identified; custom shadows retain their CSS definition in the list.
 
-Dans **Global**, réglez le cadre flottant ; dans **Mise en forme**, le flou derrière les dialogues ; dans **En-tête**, le regroupement des actions. Les boutons de la barre latérale suivent le **Rayon des boutons** dans **Mise en forme**.
+## Interface and native pages
 
-Dans **Sidebar**, activez **Barre latérale flottante** pour détacher la barre des bords de l’écran. Le rayon des coins suit le thème actif tant que vous ne le personnalisez pas. Vous pouvez ajuster l’épaisseur et la couleur du contour, ainsi que l’ombre. Le **Titre de la barre latérale** s’affiche dans la barre déployée, avec ou sans mode flottant.
+Use **Global** to configure the floating frame, **Shapes** for dialog backdrop blur and **Header** to group actions. Sidebar buttons follow the button radius setting in Shapes.
 
-Sous **Pages natives**, activez la mise en forme d’**Activité** ou d’**Historique** sur cet appareil. Ouvrez ensuite la page correspondante depuis la barre de Home Assistant, ou utilisez le bouton d’essai dans l’éditeur. Les filtres, les données et les commandes appartiennent à Home Assistant.
+Under **Sidebar**, enable the floating sidebar to detach it from the screen edges. Corner radii follow the active theme until customized. Adjust the border thickness, color and shadow. The sidebar title is displayed when the sidebar is expanded, with or without floating mode.
 
-## Graphiques et jauges
+Under **Native pages**, enable Activity or History styling for this device. Open the corresponding Home Assistant page or use the preview button in the editor. Home Assistant remains responsible for filters, data and commands.
 
-Le module **Graphiques** propose Natif, Plein, Barres verticales et Barres horizontales. Les options indépendantes contrôlent le quadrillage, les axes, le tracé, le remplissage et les info-bulles. Le module **Jauges** propose Natif, Graduée, Slider vertical et Slider horizontal. Les sliders sont des indicateurs, pas des commandes d’entités. Les composants incompatibles gardent leur rendu HA. La transposition horizontale neutralise le zoom horizontal natif jusqu’au retour à un autre style.
+## Charts and gauges
 
-Les deux styles à barres regroupent automatiquement les séries temporelles numériques compatibles selon la place disponible et la période du graphique. L’intervalle manuel (5 à 240 minutes), la méthode (moyenne des échantillons, minimum, maximum, dernière valeur ou somme) et l’espacement (30 % par défaut) sont réglables. La somme doit être réservée aux quantités additives ; les températures, puissances instantanées et compteurs cumulatifs ne doivent pas être additionnés. Les horodatages des barres représentent le centre de leur intervalle. Les données Recorder, les styles Natif et Plein et les séries statistiques déjà en barres restent inchangés. Les séries complexes conservent leurs valeurs d’origine.
+The **Charts** module offers Native, Filled, Vertical bars and Horizontal bars. Independent options control the grid, axes, line, fill and tooltips. The **Gauges** module offers Native, Graduated, Vertical slider and Horizontal slider. Gauge sliders are indicators, not entity controls. Incompatible components retain HA rendering. Horizontal transposition disables native horizontal zoom until another style is selected.
 
-## Modules, variables et transferts
+Both bar styles automatically group compatible numeric time series based on available chart space and duration. The manual interval (5–240 minutes), method (sample mean, minimum, maximum, last value or sum) and spacing (30% by default) are configurable. Sum is only appropriate for additive quantities; temperatures, instantaneous power and cumulative counters should not be summed. Bar timestamps represent the center of their interval. Recorder data, Native and Filled styles, and statistical series already rendered as bars remain unchanged. Complex series retain their original values.
 
-Les changements sont enregistrés automatiquement sur cet appareil. La suspension conserve les surcharges enregistrées mais retire les effets du module. Le module **Avancé** inspecte les variables CSS accessibles et accepte des surcharges validées ; les variables associées à un réglage typé peuvent rediriger vers leur module.
+## Modules, variables and transfers
 
-**Importer / exporter** permet de sélectionner des modules pour exporter les surcharges enregistrées de cet appareil en JSON. Un import présente les changements à confirmer avant enregistrement local. L’export YAML ne contient que les variables compatibles, pas une copie complète du thème actif ; consultez son rapport de compatibilité. Les effets propres à MHA exigent toujours l’intégration.
+Changes are saved automatically on this device. Suspending a module retains saved overrides while removing its effects. The **Advanced** module inspects accessible CSS variables and accepts validated overrides; variables associated with a typed setting may redirect to its module.
 
-## Écran de veille
+**Import / export** allows module selection when exporting saved device overrides as JSON. Imports present changes for confirmation before local saving. YAML exports contain only compatible variables, not a complete copy of the active theme; refer to the compatibility report. MHA-specific effects still require the integration.
 
-Dans **Interface → Écran de veille**, activez le module pour cet appareil et choisissez le délai d’inactivité, l’horloge, l’assombrissement et le fond. La veille couvre toute l’interface Home Assistant, avec une pause pendant l’édition Lovelace. Elle absorbe la première interaction qui la réveille. Le premier démarrage laisse le module suspendu. La configuration reste locale à ce compte et navigateur.
+## Screensaver
 
-Les fonds d’image acceptent un chemin local, par exemple `/local/scene.jpg`, ou une URL HTTPS. Une image HTTPS est chargée par le navigateur depuis son hébergeur. Les anciennes préférences de veille du mode mural sont reprises ; les fonctions de plein écran, de masquage, de verrouillage de l’écran et de gestion jour/nuit sont retirées.
+Under **Interface → Screensaver**, enable the module for this device and select the idle delay, clock, dimming and background. The screensaver covers the entire Home Assistant interface, pausing during Lovelace editing. It consumes the first wake interaction. The module starts suspended on first use. Configuration is local to this account and browser.
 
-La galerie ClockFaces propose quinze cadrans : Classic, Air, Outline, Editorial, Stack, Monolith, Split, Aurora, Dial, Dot, Flip, Orbit, Eclipse, Horizon et Liquid Glass. La palette, les deux couleurs, la taille, la transparence, la position verticale, la date et le format horaire sont personnalisables. Le fond artistique est facultatif ; lorsqu’il est désactivé, le fond configuré de la veille reste utilisé. Classic reste le cadran par défaut. L’option météo affiche l’état et la température d’une entité `weather.*` choisie, dans son unité native, sans API supplémentaire. L’affichage météo disparaît si l’entité n’est plus disponible. La protection OLED déplace légèrement le cadran chaque minute ; elle réduit l’immobilité du cadran sans garantir l’absence de marquage, notamment pour les fonds statiques.
+Image backgrounds accept a local path, such as `/local/scene.jpg`, or an HTTPS URL. HTTPS images are loaded by the browser from their host. Legacy wall-mode screensaver preferences are migrated; fullscreen, hiding, screen locking and day/night management have been removed.
 
-## Récupérer ou désinstaller
+The ClockFaces gallery offers fifteen clock faces: Classic, Air, Outline, Editorial, Stack, Monolith, Split, Aurora, Dial, Dot, Flip, Orbit, Eclipse, Horizon and Liquid Glass. The palette, two colors, size, transparency, vertical position, date and time format can be customized. Artistic backgrounds are optional; when disabled, the configured screensaver background is used. Classic remains the default clock face. The weather option displays the state and temperature of a selected `weather.*` entity in its native unit without an additional API. Weather disappears if the entity becomes unavailable. OLED protection shifts the clock slightly every minute; it reduces stationary clock content but cannot guarantee prevention of burn-in, especially with static backgrounds.
 
-- Ajoutez `?mha_safe=1` à l’URL d’une page Home Assistant, ou `&mha_safe=1` si elle contient déjà des paramètres. La suspension reste active dans cet onglet jusqu’à sa réactivation dans **Diagnostics**.
-- L’interrupteur général de **Diagnostics** suspend les effets sur cet appareil seulement. Les préférences restent disponibles.
-- Pour désinstaller, supprimez **MHA Theme Park** dans **Paramètres → Appareils et services**. Retirez ensuite son dossier sous `custom_components` et redémarrez l’instance.
-- Pour effacer les réglages avant une désinstallation, réinitialisez cet appareil dans **Diagnostics**. La désinstallation conserve le fichier de préférences pour une éventuelle réinstallation. Pour l’effacer manuellement, sauvegardez puis retirez le fichier `.storage/mha_theme_park` pendant que l’instance est arrêtée. Rechargez les autres onglets après désinstallation.
+## Recovery and uninstallation
 
-## Développer
+- Add `?mha_safe=1` to a Home Assistant page URL, or `&mha_safe=1` if it already has query parameters. Suspension remains active in that tab until re-enabled in **Diagnostics**.
+- The master switch in **Diagnostics** suspends effects on this device only. Preferences remain available.
+- To uninstall, remove **MHA Theme Park** under **Settings → Devices & services**. Remove its directory from `custom_components` and restart the instance.
+- To erase settings before uninstalling, reset this device in **Diagnostics**. Uninstallation retains the legacy preferences file for a possible reinstallation. To erase it manually, back it up and remove `.storage/mha_theme_park` while the instance is stopped. Refresh other tabs after uninstalling.
 
-Avec Node.js 22.12 ou plus récent et Python 3, exécutez les commandes suivantes.
+## Development
+
+With Node.js 22.12 or later and Python 3, run:
 
 ```sh
 npm ci
@@ -74,6 +76,6 @@ npm test
 npm run package
 ```
 
-Les archives et leurs sommes SHA-256 sont dans `dist/`. Les [tests en isolation](docs/testing.md) décrivent le banc Home Assistant et les différents navigateurs.
+Archives and SHA-256 checksums are in `dist/`. [Isolated testing](docs/testing.md) describes the Home Assistant lab and browsers.
 
-L’implémentation est originale et indépendante de Fluvy. Les obligations de redistribution des dépendances sont incluses dans les archives. La licence du projet reste à confirmer avant diffusion. Voir les [décisions](docs/decisions.md).
+The implementation is original. Dependency redistribution notices are included in the archives. The project license remains to be confirmed before distribution. See [Technical decisions](docs/decisions.md).

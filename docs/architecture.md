@@ -1,27 +1,29 @@
-# Architecture implémentée
+# Implemented architecture
 
-Le module Python inscrit un Config Flow unique, des commandes WebSocket authentifiées et un panneau HA `panel_custom`. L’aide `frontend.add_extra_js_url` charge le module ES après connexion. Les URL de ressources incluent la version issue du manifeste. Au retrait de l’entrée, le serveur retire le panneau et l’URL ; les clients déjà chargés doivent être actualisés.
+[Français](architecture.fr.md)
 
-## Préférences exclusivement locales
+The Python module registers a single Config Flow, authenticated WebSocket commands and a HA `panel_custom` panel. The `frontend.add_extra_js_url` helper loads the ES module after login. Resource URLs include the manifest version. When the integration entry is removed, the server unregisters the panel and URL; clients that are already loaded must refresh.
 
-Le registre définit les valeurs validées et leurs surfaces intrinsèques. Le runtime utilise un seul document actif par origine, navigateur et compte HA (clé locale v2). Les modes clair et sombre restent distincts. Les modules sans réglage explicite démarrent suspendus. L’interrupteur général, les révisions, la sauvegarde automatique et les réinitialisations sont locaux. Les onglets de la même origine reçoivent les événements de stockage ; Web Locks protège les écritures concurrentes quand disponible.
+## Local-only preferences
 
-Au premier chargement seulement, la commande authentifiée historique `mha_theme_park/get` permet de lire les anciens documents visibles au compte courant. La migration aplatit les surcharges explicites du dashboard par défaut et du navigateur, en conservant les valeurs génériques et par mode, les valeurs nulles au sens zéro, les cartes d’icônes et les suspensions. Les autres dashboards, l’ancien document local v1 et le Store serveur restent intacts pour récupération. Les commandes de modification serveur ne sont plus enregistrées. Les nouveaux chargements ne lisent pas le Store une fois le document v2 présent. Une réinitialisation conserve un document v2 vide afin de ne pas réimporter les anciennes valeurs. Si le stockage local est indisponible, l’éditeur signale une erreur plutôt que d’écraser les données.
+The registry defines validated values and their intrinsic surfaces. The runtime uses one active document per origin, browser and HA account (local v2 key). Light and dark modes remain separate. Modules without explicit settings start suspended. The master switch, revisions, autosave and resets are local. Tabs on the same origin receive storage events; Web Locks protects concurrent writes when available.
 
-Les images téléversées restent hébergées par Home Assistant via son API native, seules leurs références sont locales. Le brouillon et l’aperçu restent en mémoire. Le mode de récupération d’un onglet reste dans sessionStorage.
+On the first load only, the legacy authenticated `mha_theme_park/get` command reads old documents visible to the current account. Migration flattens explicit overrides from the default dashboard and browser, retaining generic and per-mode values, explicit zero values, icon maps and suspensions. Other dashboards, the old v1 local document and the server Store remain intact for recovery. Server mutation commands are no longer registered. Subsequent loads do not read the Store once the v2 document exists. Resetting preserves an empty v2 document so legacy values are not imported again. If local storage is unavailable, the editor reports an error rather than overwriting data.
 
-## Application frontend
+Uploaded images remain hosted by Home Assistant through its native API; only their references are local. Drafts and previews remain in memory. Tab recovery mode remains in sessionStorage.
 
-Les rôles CSS reconnus utilisent une unique feuille ajoutée à la racine du document, qui disparaît quand tous ses jetons sont retirés. Le registre et la validation limitent les valeurs injectées. Les modes peuvent suivre le thème actif à chaque changement.
+## Frontend application
 
-Un module différé découvre les Shadow DOM ouverts et les nouveaux sous-arbres. Il retire les observateurs des composants démontés et les styles devenus inutiles. Les adaptateurs ciblent des composants HA connus, vérifient les propriétés nécessaires et traitent indépendamment styles, commandes du dashboard, icônes, graphiques, jauges et mur. Le menu regroupé utilise le composant natif `ha-dropdown` et déclenche les callbacks des commandes d’origine. Le cadre adapte la géométrie de `home-assistant-main`, `ha-drawer` et `hui-root` sur Accueil et Lovelace. Le flou utilise le jeton du voile des dialogues HA.
+Recognized CSS roles use a single stylesheet added to the document root, which disappears when all its tokens are removed. The registry and validation constrain injected values. Modes can follow the active theme as it changes.
 
-Les graphiques et jauges utilisent les composants et données de Home Assistant. Les anciens réglages correspondants sont ignorés lors du chargement des préférences.
+A lazy-loaded module discovers open shadow DOM roots and new subtrees. It removes observers from unmounted components and unnecessary styles. Adapters target known HA components, check required properties and independently handle styles, dashboard commands, icons, charts, gauges and wall features. The grouped menu uses native `ha-dropdown` and invokes the original command callbacks. The frame adapts the geometry of `home-assistant-main`, `ha-drawer` and `hui-root` on Home and Lovelace. Blur uses the HA dialog backdrop token.
 
-## Activité, Historique et Mur
+Charts and gauges use Home Assistant components and data. Legacy settings for these features are ignored when loading preferences.
 
-Les deux réglages de présentation visent les panneaux natifs `ha-panel-logbook` et `ha-panel-history` et quelques composants descendants reconnus. Home Assistant conserve la navigation, les filtres, les requêtes, les attributions et les permissions. Les autres usages d’un graphique ou d’une chronologie reprennent leur rendu habituel.
+## Activity, History and wall features
 
-L’écran de veille possède un contrôleur autonome : toutes les routes HA, dialogue modal, écouteurs et minuterie d’inactivité. Il libère toutes les ressources à sa désactivation et ne modifie ni la disposition ni le thème.
+The two presentation settings target the native `ha-panel-logbook` and `ha-panel-history` panels and recognized descendants. Home Assistant retains navigation, filters, requests, attribution and permissions. Other uses of a chart or timeline retain their normal rendering.
 
-Les ClockFaces partagent un moteur SVG entre les miniatures et le dialogue de veille. Le modèle de sélection reste indépendant du rendu chargé à la demande. Les préférences sont locales, les données météo sont lues dans l’état HA courant, et la minuterie du dialogue actualise le rendu sans nouvelle souscription ni appel réseau supplémentaire.
+The screensaver has a standalone controller: all HA routes, a modal dialog, listeners and an idle timer. It releases all resources when disabled and changes neither layout nor theme.
+
+ClockFaces share an SVG engine between thumbnails and the screensaver dialog. The selection model remains independent of the lazy-loaded renderer. Preferences are local, weather data comes from the current HA state, and the dialog timer updates rendering without additional subscriptions or network calls.

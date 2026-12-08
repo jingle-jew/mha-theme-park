@@ -1,52 +1,56 @@
-# Couverture de la bêta privée
+# Private beta coverage
 
-Les états suivent le niveau de preuve disponible pour chaque ligne. **Testé** désigne une vérification automatisée ou locale hors du frontend Home Assistant réel. **Validé sur Home Assistant réel** désigne une observation dans l’instance de test et sur les clients listés dans [Testing](docs/testing.md). Une ligne **Partiellement compatible** inclut une capacité opérationnelle et un périmètre limité.
+[Français](ROADMAP.fr.md)
 
-| Domaine | Fonctionnalité | État | Périmètre ou vérification |
+Statuses reflect the evidence available for each row. **Tested** means an automated or local check outside the real Home Assistant frontend. **Validated on real Home Assistant** means an observation on the test instance and clients listed in [Testing](docs/testing.md). **Partially compatible** indicates a working capability with a limited scope.
+
+The scope and wall-mode rows describe earlier beta validation, not current feature availability. See the [current architecture](docs/architecture.md) for local-only preferences and [README](README.md) for the screensaver.
+
+| Area | Feature | Status | Scope or verification |
 | --- | --- | --- | --- |
-| Amorçage | Installation Config Flow, menu et module ES | Validé sur Home Assistant réel | Installation depuis ZIP et ouverture du panneau |
-| Différentiel | Installation vide, héritage, combinaison et suppression individuelle | Validé sur Home Assistant réel | Styles explicites et nettoyage des surcharges |
-| Différentiel | Valeurs `false`, `0`, `0px`, transparent | Validé sur Home Assistant réel | Les essais HA couvrent les booléens et les zéros explicites. Une valeur transparente est couverte par les tests du registre et du moteur. |
-| Palette | Primaire, accent, textes, fonds, cartes, bordures et états | Implémenté | Rôles CSS HA explicites |
-| Palette | Clair et sombre, changement de thème à chaud | Validé sur Home Assistant réel | Modèle à deux modes et couleurs indépendantes |
-| Palette | Quatre palettes en deux modes et génération à la demande | Testé | Variantes OKLCH, contrastes vérifiés sur plusieurs familles de départ, avec brouillon |
-| Formes | Cartes, tuiles, boutons, puces, badges et champs | Partiellement compatible | Composants ciblés et jetons connus |
-| Surfaces | Fond, opacité, transparence, flou, bordures, ombres | Partiellement compatible | Cartes, barre latérale et en-tête Lovelace |
-| Contrôles | Variantes de boutons, puces et badges, états actifs, inactifs et survol | Partiellement compatible | Contrôles natifs exposant les attributs et parties attendus |
-| Onglets | Hérité, natif, souligné, pills, masqué | Implémenté | Le mode masqué et l’accès aux autres vues ont été vérifiés avec le menu Vues. Les styles visuels suivent le composant natif. |
-| Onglets | Nom, icône ou les deux | Partiellement compatible | Utilise l’icône configurée et conserve le nom quand elle manque |
-| Titre | Afficher ou masquer le nom natif du dashboard | Implémenté | Aucun changement de configuration Lovelace |
-| En-tête | Fond de la page, regroupement des actions et séparateur | Partiellement compatible | Menu natif avec icônes et sous-menus, actions d’origine et édition Lovelace |
-| Barre latérale | Surface, séparateurs et rayon des boutons | Implémenté | Forme des boutons et de leur fond sélectionné |
-| Champs | Hérité, natif, Soft, Outline et Filled | Partiellement compatible | Intérieurs compatibles. Les états focus, erreur et désactivé gardent leur style natif |
-| Arrière-plan | Hérité, uni, dégradé, image, atténuation et flou | Implémenté | Atténuation et flou sur la couche de fond |
-| Portée | Dashboards, frontend, dashboards sélectionnés | Validé sur Home Assistant réel | Résolution par route et par réglage |
-| Portée | Partagé, dashboard partagé, utilisateur, utilisateur sur dashboard, appareil | Validé sur Home Assistant réel | Les tests de résolution couvrent les cinq couches. Le banc vérifie les écritures partagées, les profils personnels, l’appareil et l’isolation entre comptes. |
-| Cadre flottant | Activation, marges, rayon, bordure et zones sûres | Partiellement compatible | Enveloppe Accueil et Lovelace, largeur de l’en-tête et barre latérale |
-| Dialogues | Flou d’arrière-plan réglable et réversible | Validé sur Home Assistant réel | Voile natif du dialogue d’une entité, avec zéro explicite |
-| Icônes | Remplacement et restauration de la barre latérale et de Paramètres | Partiellement compatible | Remplacement et restauration vérifiés dans la barre latérale et Paramètres. Les destinations compatibles fournissent une icône remplaçable. |
-| Activité | Filtres et chronologie natifs | Validé sur Home Assistant réel | Événements enregistrés et filtre d’entité dans `/logbook`. |
-| Historique | Panneau et graphiques natifs | Validé sur Home Assistant réel | Graphiques et filtres de `/history` avec des données de l’enregistreur. |
-| Mur | Appareil, dashboards, plein écran visuel, menu, en-tête, pause et sortie | Validé sur Home Assistant réel | Masquage, sortie, pause et reprise après rechargement du client de test. |
-| Mur | Veille, délai, horloge, fond, assombrissement, essai, réveil et Wake Lock | Partiellement compatible | Veille modale, capteur binaire autorisé, Wake Lock soumis au navigateur et à la visibilité |
-| Mur | Retour de sous-vue natif, bouton ou masqué | Validé sur Home Assistant réel | Le bouton suit le retour Lovelace, avec l’accès à la sortie murale. |
-| Mur | Source HA, système, horaire, soleil ou mode forcé | Partiellement compatible | Couleurs de surface locales, thème du compte inchangé |
-| Mur | Assombrissement et fond mural indépendants | Implémenté | Couches réversibles, fond de veille dédié |
-| Éditeur | Apparence, Interface, Graphiques, Portée, Mur et diagnostics | Implémenté | Palettes et formes visuelles, aperçu et réglages détaillés |
-| Éditeur | Aperçus, essai en contexte, annulation et enregistrement | Validé sur Home Assistant réel | Brouillon distinct, essai sur dashboard et restauration lors d’un nouvel affichage de l’éditeur. |
-| Éditeur | Réinitialisation individuelle, par groupe et section, complète avec confirmation | Testé | Réinitialisation globale par propriétaire avec contrôle de révisions |
-| Stockage | Documents clairsemés, schéma, migration, validation, abonnements et redémarrage | Validé sur Home Assistant réel | Les révisions et les surcharges réapparaissent après redémarrage. La migration est couverte par les tests Python. |
-| Stockage | Permissions, isolation, écritures concurrentes | Validé sur Home Assistant réel | Deux comptes du banc et une paire d’écritures sur la même révision. |
-| Compatibilité | Clair, sombre et thème personnalisé | Validé sur Home Assistant réel | Voir les combinaisons effectivement essayées dans Testing |
-| Compatibilité | Cartes tierces, Companion et appareils physiques | Partiellement compatible | Repli prévu. Validation sur matériel à faire |
-| Sécurité | Entrées typées, coupure générale, récupération et diagnostics sans identifiants | Testé | Serveur authentifié, suspension par onglet, diagnostic sans export de données |
-| Performance | Chargement différé, animations réduites, arrêt des effets et observateurs | Testé | Mesures et résultats détaillés dans Testing |
-| Distribution | ZIP manuel, ZIP HACS et Marketplace, build, CI et Hassfest | Testé | Archives locales. Les canaux de publication restent soumis à autorisation |
-| Distribution | Licence définitive | Bloqué | Décision du propriétaire requise avant diffusion |
+| Bootstrap | Config Flow installation, menu and ES module | Validated on real Home Assistant | ZIP installation and panel opening |
+| Differential | Empty installation, inheritance, combination and individual removal | Validated on real Home Assistant | Explicit styles and override cleanup |
+| Differential | Values `false`, `0`, `0px`, transparent | Validated on real Home Assistant | HA tests cover explicit booleans and zero values. Transparent is covered by registry and engine tests. |
+| Palette | Primary, accent, text, backgrounds, cards, borders and states | Implemented | Explicit HA CSS roles |
+| Palette | Light and dark, live theme changes | Validated on real Home Assistant | Two-mode model and independent colors |
+| Palette | Four palettes in two modes and on-demand generation | Tested | OKLCH variants, contrast checked for several seed families, with draft |
+| Shapes | Cards, tiles, buttons, chips, badges and fields | Partially compatible | Targeted components and known tokens |
+| Surfaces | Background, opacity, transparency, blur, borders, shadows | Partially compatible | Lovelace cards, sidebar and header |
+| Controls | Button, chip and badge variants, active, inactive and hover states | Partially compatible | Native controls exposing the expected attributes and parts |
+| Tabs | Inherited, native, underline, pills, hidden | Implemented | Hidden mode and access to other views checked through the Views menu. Visual styles follow the native component. |
+| Tabs | Name, icon or both | Partially compatible | Uses the configured icon, retaining the name when absent |
+| Title | Show or hide the native dashboard name | Implemented | No Lovelace configuration change |
+| Header | Page background, grouped actions and separator | Partially compatible | Native menu with icons and submenus, original actions and Lovelace editing |
+| Sidebar | Surface, separators and button radius | Implemented | Shape of buttons and selected background |
+| Fields | Inherited, native, Soft, Outline and Filled | Partially compatible | Compatible interiors. Focus, error and disabled states retain native styling. |
+| Background | Inherited, solid, gradient, image, dimming and blur | Implemented | Dimming and blur on the background layer |
+| Scope (legacy) | Dashboards, frontend, selected dashboards | Validated on real Home Assistant | Resolution by route and setting |
+| Scope (legacy) | Shared, shared dashboard, user, user dashboard, device | Validated on real Home Assistant | Resolution tests cover five layers. Lab checks shared writes, personal profiles, device and account isolation. |
+| Floating frame | Enablement, margins, radius, border and safe areas | Partially compatible | Home and Lovelace shell, header width and sidebar |
+| Dialogs | Adjustable and reversible backdrop blur | Validated on real Home Assistant | Native entity dialog backdrop, including explicit zero |
+| Icons | Sidebar and Settings replacement and restoration | Partially compatible | Replacement and restoration checked in sidebar and Settings. Compatible destinations provide a replaceable icon. |
+| Activity | Native filters and timeline | Validated on real Home Assistant | Recorded events and entity filter in `/logbook` |
+| History | Native panel and charts | Validated on real Home Assistant | Charts and filters in `/history` using Recorder data |
+| Wall (legacy) | Device, dashboards, visual fullscreen, menu, header, pause and exit | Validated on real Home Assistant | Hiding, exit, pause and resume after test client reload |
+| Wall (legacy) | Screensaver, delay, clock, background, dimming, preview, wake and Wake Lock | Partially compatible | Modal screensaver; legacy binary sensor wake and Wake Lock subject to browser and visibility |
+| Wall (legacy) | Native, button or hidden subview back navigation | Validated on real Home Assistant | Button follows Lovelace back navigation, with wall-mode exit access |
+| Wall (legacy) | HA source, system, schedule, sun or forced mode | Partially compatible | Local surface colors; account theme unchanged |
+| Wall (legacy) | Independent wall dimming and background | Implemented | Reversible layers, dedicated screensaver background |
+| Editor | Appearance, Interface, Charts, Scope, Wall and Diagnostics (earlier layout) | Implemented | Visual palettes and shapes, preview and detailed settings |
+| Editor | Previews, in-context trial, cancellation and saving | Validated on real Home Assistant | Separate draft, dashboard trial and restoration when reopening the editor |
+| Editor | Individual, group, section and complete reset with confirmation | Tested | Legacy owner reset with revision checks |
+| Storage (legacy) | Sparse documents, schema, migration, validation, subscriptions and restart | Validated on real Home Assistant | Revisions and overrides return after restart. Migration covered by Python tests. |
+| Storage (legacy) | Permissions, isolation and concurrent writes | Validated on real Home Assistant | Two lab accounts and paired writes on the same revision |
+| Compatibility | Light, dark and custom theme | Validated on real Home Assistant | See combinations actually tested in Testing |
+| Compatibility | Third-party cards, Companion and physical devices | Partially compatible | Fallback available. Hardware validation pending. |
+| Security | Typed inputs, master switch, recovery and diagnostics without identifiers | Tested | Authenticated server, tab suspension and diagnostics without data export |
+| Performance | Lazy loading, reduced motion, cleanup of effects and observers | Tested | Measurements and results detailed in Testing |
+| Distribution | Manual ZIP, HACS and Marketplace ZIP, build, CI and Hassfest | Tested | Local archives. Publication channels require authorization. |
+| Distribution | Final license | Blocked | Owner decision required before distribution |
 
-## Suites proposées
+## Proposed next steps
 
-- Tester les gestes, la mise en veille système et le retour des sous-vues sur une tablette murale et dans Companion.
-- Élargir les cibles compatibles avec des fixtures pour chaque famille de carte tierce ou de champ.
-- Mesurer les grandes installations, les historiques denses sur matériel modeste et l’accessibilité avec lecteur d’écran.
-- Rejouer la suite contre la prochaine version de Home Assistant avant d’élargir la plage annoncée.
+- Test gestures, system sleep and subview back navigation on a physical wall tablet and in Companion, where applicable.
+- Expand compatible targets with fixtures for each third-party card or field family.
+- Measure large installations, dense histories on modest hardware and screen-reader accessibility.
+- Rerun the suite against the next Home Assistant release before expanding the advertised range.
