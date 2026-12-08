@@ -9,10 +9,27 @@ const panel = `
     --mha-records-accent: var(--primary-color);
     --mha-records-shadow: 0 2px 8px color-mix(in srgb, var(--primary-text-color) 5%, transparent);
     --ha-filter-pane-width: 290px;
+    --mha-records-height: max(0px, calc(100dvh - var(--mha-frame-y, 0px)));
+    display: block;
+    box-sizing: border-box;
+    height: var(--mha-records-height) !important;
+    max-height: var(--mha-records-height) !important;
+    min-height: 0;
+    overflow: clip !important;
+    overscroll-behavior: none;
   }
   .page-title { font-weight: 650; letter-spacing: -.025em; }
-  .main { gap: clamp(12px, 2vw, 24px); }
-  .content { padding: 10px clamp(12px, 2.4vw, 30px) 0; }
+  /* The app bar's default slot already excludes the header and safe
+     areas. Use that available height, not a second viewport calculation
+     (which ignores the floating frame and produces an outer scrollbar). */
+  ha-top-app-bar-fixed { height: var(--mha-records-height) !important; max-height: var(--mha-records-height) !important; overflow: clip !important; }
+  .content {
+    height: 100% !important; max-height: 100%; min-height: 0; box-sizing: border-box;
+    padding: 10px clamp(12px, 2.4vw, 30px) 14px;
+    overflow: clip;
+  }
+  .main { flex: 1 1 0; min-height: 0; gap: clamp(12px, 2vw, 24px); }
+  .content-column { min-height: 0; min-width: 0; overflow: clip; }
   .toolbar {
     height: 58px;
     gap: 12px;
@@ -21,19 +38,27 @@ const panel = `
     border-radius: var(--mha-records-radius);
     box-shadow: var(--mha-records-shadow);
   }
+  ha-top-app-bar-fixed[data-mha-records-period] > .toolbar[data-mha-period-toolbar] {
+    display:flex; flex:none; width:auto; max-width:100%; height:auto;
+    padding:0; gap:8px; background:none; border:0; box-shadow:none;
+    overflow:visible; color:inherit;
+  }
+  ha-top-app-bar-fixed[data-mha-records-period] .results { padding-block-start:0; }
+  ha-top-app-bar-fixed[data-mha-records-period] ha-logbook { margin-block-start:0; }
   ha-filter-pane:not([narrow]) {
-    margin-block-end: 16px;
+    align-self: stretch; min-height: 0; margin-block: 0;
     border: 1px solid var(--mha-records-line);
     border-radius: var(--mha-records-radius);
     background: var(--mha-records-surface);
     box-shadow: var(--mha-records-shadow);
   }
-  :host([narrow]) .content { padding: 6px 10px 0; }
+  :host([narrow]) .content { padding: 6px 10px 10px; }
   :host([narrow]) .toolbar { padding-inline: 10px; }
 `;
 
 const history = `
   .results, :host([narrow]) .results {
+    min-height: 0; overscroll-behavior-y: contain;
     padding-inline: 1px;
     padding-block-start: 14px;
   }
@@ -58,10 +83,11 @@ const chartGroups = `
 `;
 
 const activity = `
-  ha-logbook { margin-block-start: 14px; --logbook-horizontal-padding: clamp(4px, 1.75vw, 18px); }
+  ha-logbook { flex: 1 1 0; height: 0; min-height: 0; margin-block-start: 14px; --logbook-horizontal-padding: clamp(4px, 1.75vw, 18px); }
 `;
 
 const activityFeed = `
+  :host([virtualize]) lit-virtualizer { overscroll-behavior-y: contain; }
   .date {
     margin-block: 14px 6px;
     color: var(--primary-text-color);
@@ -288,6 +314,17 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
         .header > .controls.buttons > .today { grid-column:3; grid-row:2; justify-self:center; margin:0; }
         .header > .controls:not(.buttons) .next { grid-column:4; grid-row:2; }
         .header > .controls.buttons > div { grid-column:1/-1; grid-row:3; justify-self:end; }
+      ` : "";
+    case "ha-top-app-bar-fixed":
+      return ((values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook")) ||
+        (values["native.history"] === true && acrossShadow(host, "ha-panel-history"))) ? `
+        /* Unlike overflow:hidden, clip cannot scroll on focus or via
+           scrollIntoView. Keep the header slot entirely non-scrollable. */
+        :host { height:var(--mha-records-height) !important; max-height:var(--mha-records-height) !important; overflow:clip !important; }
+        .top-app-bar-fixed-adjust { overflow:clip !important; min-height:0; overscroll-behavior:none; }
+        .top-app-bar.scrolled:not(.pane-header) { box-shadow:none; }
+        :host([data-mha-records-period]) #actions { gap:8px; }
+        :host([data-mha-records-period]) ::slotted(.toolbar[data-mha-period-toolbar]) { flex:none; align-self:center; }
       ` : "";
     case "ha-two-pane-top-app-bar-fixed":
       return ((values["native.todo"] === true && acrossShadow(host, "ha-panel-todo")) ||

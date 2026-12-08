@@ -13,6 +13,7 @@ import { SidebarTitle, DrawerPosition } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
+import { RecordsPeriod } from "./records-period";
 import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
@@ -41,6 +42,7 @@ export class Effects {
   #drawerPosition = new DrawerPosition();
   #profileModes = new ProfileModeButtons();
   #settingsAlerts = new SettingsAlerts();
+  #recordsPeriod = new RecordsPeriod();
   #charts = new NativeCharts(() => this.#defer());
   #gauges = new NativeGauges();
   #saverLibrary?: typeof import("../screensaver/controller");
@@ -128,6 +130,7 @@ export class Effects {
       this.#styles.prune(watch.roots);
     }
     this.#cssEnabled = enabled;
+    this.#recordsPeriod.apply(new Set([...watch.of("ha-panel-history"),...watch.of("ha-panel-logbook")]),env.values);
     watch.dirty.clear();
     const popovers = new Set<HTMLElement & { distance: number }>();
     if (flags.menus || flags.fields) for (const picker of watch.of("ha-generic-picker")) {
@@ -229,6 +232,7 @@ export class Effects {
   #clear(): void {
     this.#charts.clear();
     this.#gauges.clear();
+    this.#recordsPeriod.clear();
     for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
     this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);
