@@ -77,6 +77,9 @@ test("clock and artistic background control saver visibility without deleting pr
   await expect(activation.locator('[data-setting="screensaver.delay"]')).toBeVisible();
   await control(page,"screensaver.clockWeather").check();
   await expect(setting(page,"screensaver.clockWeatherEntity")).toBeVisible();
+  await expect(setting(page,"screensaver.clockWeatherEntity").locator('[slot="heading"]')).toHaveCount(0);
+  await expect(setting(page,"screensaver.clockWeatherEntity").locator("label")).toHaveCount(1);
+  await expect(control(page,"screensaver.clockWeatherEntity")).toHaveAttribute("aria-label","Entité météo");
   await control(page,"screensaver.clock").uncheck();
   await expect(setting(page,"screensaver.clockWeatherEntity")).toHaveCount(0);
   await expect(page.locator(".clock-gallery")).toHaveCount(0);
@@ -101,6 +104,28 @@ test("clock and artistic background control saver visibility without deleting pr
   await expect(setting(page,"screensaver.clockColor")).toHaveCount(0);
   await choose(page,"screensaver.clockColorSource","custom");
   await expect(setting(page,"screensaver.clockColor")).toBeVisible();
+});
+test("weather native picker has a single integrated label and preserves the selected entity",async({page})=>{
+  await page.goto(url+"?nativeWeather=1");
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await control(page,"module-suspension").check();
+  await control(page,"screensaver.clockWeather").check();
+  const row=setting(page,"screensaver.clockWeatherEntity"),selector=control(page,"screensaver.clockWeatherEntity");
+  await expect(selector).toBeVisible();
+  const generic=row.locator("ha-generic-picker");
+  await expect(generic).toHaveJSProperty("useTopLabel",false);
+  await expect(row.locator('[slot="heading"], label')).toHaveCount(0);
+  await expect(generic.getByRole("button",{name:"Entité météo"})).toBeVisible();
+  await selector.evaluate(el=>el.dispatchEvent(new CustomEvent("value-changed",{detail:{value:"weather.gatineau"},bubbles:true,composed:true})));
+  await expect.poll(async()=>(await read(page))["screensaver.clockWeatherEntity"]?.value).toBe("weather.gatineau");
+  await expect(generic.locator('[slot="overline"]')).toHaveText("Entité météo");
+  await expect(generic.getByRole("button",{name:"Entité météo"})).toContainText("weather.gatineau");
+  await control(page,"screensaver.clockWeather").uncheck();
+  await expect(row).toHaveCount(0);
+  await control(page,"screensaver.clockWeather").check();
+  await expect(row.locator("ha-generic-picker")).toHaveJSProperty("useTopLabel",false);
+  await expect(row.locator('[slot="overline"]')).toHaveText("Entité météo");
+  await expect(control(page,"screensaver.clockWeatherEntity")).toHaveJSProperty("value","weather.gatineau");
 });
 test("combined modules suspend independently and chart aggregation remains reachable",async({page})=>{
   await page.goto(url+"?page=header");

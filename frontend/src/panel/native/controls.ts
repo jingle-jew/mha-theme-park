@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { ref } from "lit/directives/ref.js";
 import type { Hass } from "../../ha";
 import type { NativeCompatibility, SelectorKind } from "./compatibility";
 import { booleanValue, checkedValue, detailValue, fieldValue, numberValue, rgbValue, stringValue, valueHandler, type Decoder } from "./events";
@@ -76,11 +77,34 @@ export function slider(ui: NativeCompatibility, field: SliderField): TemplateRes
 
 /** The caller provides a local fallback for the same data contract.
  *  HA itself lazy-loads the selector; never import a hashed frontend chunk. */
-function selector<T>(ui: NativeCompatibility, hass: Hass | undefined, kind: SelectorKind, config: Record<string, unknown>, field: Field<T>, decode: Decoder<T>, fallback: () => TemplateResult): TemplateResult {
+function selector<T>(ui: NativeCompatibility, hass: Hass | undefined, kind: SelectorKind, config: Record<string, unknown>, field: Field<T>, decode: Decoder<T>, fallback: () => TemplateResult, inlineLabel = false): TemplateResult {
   if (!hass || ui.selector(kind) === "fallback") return fallback();
   const change = valueHandler(field.value, decode, detailValue, field.changed, field.disabled);
   return html`<ha-selector id=${field.id} .hass=${hass} .selector=${{[kind]:config}} .value=${live(field.value)}
-    .label=${field.label} .disabled=${!!field.disabled} @value-changed=${change}></ha-selector>`;
+    .label=${field.label} .placeholder=${inlineLabel?field.label:undefined} .disabled=${!!field.disabled}
+    ${ref(inlineLabel?inlineEntityLabel:ignoreRef)} @value-changed=${change}></ha-selector>`;
+}
+
+const ignoreRef = () => undefined;
+
+/** HA entity-picker sets useTopLabel on its generic picker by default.
+ * Opt into the native picker-field's integrated overline instead, only for
+ * the explicitly requested field. Wait for HA's lazy selector registration. */
+function inlineEntityLabel(element: Element | undefined): void {
+  if (!element) return;
+  let remaining=100;
+  const apply=()=>{
+    if(!element.isConnected)return;
+    const selector=element.shadowRoot?.querySelector("ha-selector-entity");
+    const picker=selector?.shadowRoot?.querySelector("ha-entity-picker");
+    const generic=picker?.shadowRoot?.querySelector("ha-generic-picker") as (HTMLElement & {useTopLabel?:boolean})|null|undefined;
+    if(generic&&typeof generic.useTopLabel==="boolean"){
+      generic.useTopLabel=false;
+      return;
+    }
+    if(--remaining>0)setTimeout(apply,50);
+  };
+  queueMicrotask(apply);
 }
 
 export function multiline(ui: NativeCompatibility, hass: Hass | undefined, field: Field<string>): TemplateResult {
@@ -107,8 +131,8 @@ export function rgb(ui: NativeCompatibility, hass: Hass | undefined, field: Fiel
       ? rgbValue([1,3,5].map(i=>parseInt(value.slice(i,i+2),16))) : undefined,fieldValue,field.changed,field.disabled)}>`);
 }
 
-export function entity(ui: NativeCompatibility, hass: Hass | undefined, field: Field<string>, domain?: string): TemplateResult {
-  return selector(ui,hass,"entity",domain ? {filter:[{domain}]} : {},field,stringValue,()=>input(ui,field));
+export function entity(ui: NativeCompatibility, hass: Hass | undefined, field: Field<string>, domain?: string, inlineLabel = false): TemplateResult {
+  return selector(ui,hass,"entity",domain ? {filter:[{domain}]} : {},field,stringValue,()=>html`${inlineLabel?html`<label for=${field.id}>${field.label}</label>`:nothing}${input(ui,field)}`,inlineLabel);
 }
 
 export function icon(ui: NativeCompatibility, hass: Hass | undefined, field: Field<string>): TemplateResult {

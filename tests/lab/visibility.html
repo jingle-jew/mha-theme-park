@@ -6,6 +6,32 @@
 body{margin:0;font:16px system-ui;background:#f5f5f5;color:#222}
 </style>
 <script type="module">
+// Model the native HA entity-picker's lazy shadow DOM and its top-label
+// default without starting a separate Home Assistant instance.
+if(new URLSearchParams(location.search).has("nativeWeather")){
+  const {LitElement,html,nothing}=await import("lit");
+  class GenericPicker extends LitElement {
+    static properties={label:{},value:{},placeholder:{},useTopLabel:{type:Boolean,attribute:"use-top-label"}};
+    constructor(){super();this.useTopLabel=false;}
+    render(){return html`${this.useTopLabel?html`<label>${this.label}</label>`:nothing}<button aria-label=${this.label}>${!this.useTopLabel&&this.value?html`<span slot="overline">${this.label}</span>`:nothing}${this.value||this.placeholder}</button>`;}
+  }
+  class EntityPicker extends LitElement {
+    static properties={label:{},value:{},placeholder:{}};
+    render(){return html`<ha-generic-picker use-top-label .label=${this.label} .value=${this.value} .placeholder=${this.placeholder}></ha-generic-picker>`;}
+  }
+  class EntitySelector extends LitElement {
+    static properties={label:{},value:{},placeholder:{}};
+    render(){return html`<ha-entity-picker .label=${this.label} .value=${this.value} .placeholder=${this.placeholder}></ha-entity-picker>`;}
+  }
+  class Selector extends LitElement {
+    static properties={selector:{attribute:false},hass:{attribute:false},label:{},value:{},placeholder:{}};
+    render(){return html`<ha-selector-entity .label=${this.label} .value=${this.value} .placeholder=${this.placeholder}></ha-selector-entity>`;}
+  }
+  customElements.define("ha-generic-picker",GenericPicker);
+  customElements.define("ha-entity-picker",EntityPicker);
+  customElements.define("ha-selector-entity",EntitySelector);
+  customElements.define("ha-selector",Selector);
+}
 customElements.define("home-assistant",class extends HTMLElement{});
 const host=document.createElement("home-assistant");
 host.hass={user:{id:"visibility-lab",name:"Lab",is_admin:true},language:"fr-CA",themes:{darkMode:false},panels:{lovelace:{component_name:"lovelace",url_path:"lovelace",title:"Dashboard"}},states:{},connection:{addEventListener(){},removeEventListener(){}}};

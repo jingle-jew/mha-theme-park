@@ -127,7 +127,7 @@ function editor(control: Control): TemplateResult {
   }
   if(def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>Une ligne par identifiant, au format « identifiant = valeur ».</small>`;
   if(def.type==="time") return time(ui,hass,field);
-  if(def.type==="sensor"||def.type==="weather") return entity(ui,hass,field,def.type==="weather"?"weather":"binary_sensor");
+  if(def.type==="sensor"||def.type==="weather") return entity(ui,hass,field,def.type==="weather"?"weather":"binary_sensor",def.type==="weather");
   return input(ui,{...field,type:"text",commitOnChange:true,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||"Natif"});
 }
 
@@ -142,7 +142,7 @@ export function controlRow(control: Control): TemplateResult {
   // their heading on every viewport, independent of the HA narrow flag.
   const stacked = ["text","image","icons","colors","dashboards","sensor","weather"].includes(def.type) ||
     (def.type === "enum" && (def.choices ?? []).some(choice => (choiceNames[choice] ?? choice).length > 20));
-  const label=html`<span id=${id+"-label"} slot="heading">${def.type==="image"?"Image de fond":def.label}</span>`;
+  const label=def.type==="weather"?nothing:html`<span id=${id+"-label"} slot="heading">${def.type==="image"?"Image de fond":def.label}</span>`;
   const desc=description||unknown||mixed?html`<small id=${id+"-description"} slot="description">${description}${description&&(unknown||mixed)?" · ":""}${mixed?"Variable selon le composant":unknown?control.inherited?"Valeur native non représentable : "+control.inherited:"Valeur native non déterminée":""}</small>`:nothing;
   const content=html`<div class="native-setting-content">
     <div class="setting-input">
@@ -150,6 +150,7 @@ export function controlRow(control: Control): TemplateResult {
       ${control.raw!==undefined?html`<small class="error" role="status">Valeur invalide.</small>`:nothing}
     </div>
   </div>`;
+  if(def.type==="weather")return html`<div class="native-setting" data-setting=${id} data-inheritance=${state} data-control-type=${def.type} data-layout="stacked">${content}</div>`;
   return ui.available("ha-settings-row")?html`<ha-settings-row class="native-setting" data-setting=${id} data-inheritance=${state} data-control-type=${unresolvedBoolean?"enum":def.type} data-layout=${stacked?"stacked":"inline"} .wrapHeading=${true} .narrow=${stacked}>${label}${desc}${content}</ha-settings-row>`:
     html`<div class="native-setting fallback-setting" data-setting=${id} data-inheritance=${state} data-control-type=${unresolvedBoolean?"enum":def.type} data-layout=${stacked?"stacked":"inline"}><div>${label}${desc}</div>${content}</div>`;
 }
