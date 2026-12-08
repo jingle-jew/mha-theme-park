@@ -6,6 +6,7 @@ export interface Connection {
   addEventListener(type: "ready" | "disconnected", callback: () => void): void;
   removeEventListener(type: "ready" | "disconnected", callback: () => void): void;
   subscribeMessage<T>(callback: (data: T) => void, message: Message, options?: { resubscribe?: boolean }): Promise<Unsubscribe>;
+  subscribeEvents?<T>(callback:(data:T)=>void,eventType:string):Promise<Unsubscribe>;
 }
 
 export interface HassState {
@@ -24,6 +25,9 @@ export interface Hass {
   user?: { id: string; name: string; is_admin: boolean };
   connection: Connection;
   callWS<T>(message: Message): Promise<T>;
+  callService?(domain:string,service:string,data:Record<string,unknown>):Promise<unknown>;
+  loadBackendTranslation?(category:string,integrations:string[]):Promise<unknown>;
+  entities?:Record<string,{hidden?:boolean|string|null}>;
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   panels?: Record<string, HassPanel>;
   userData?: { default_panel?: string | null };

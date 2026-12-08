@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>:root{--primary-color:#71539f;--accent-color:#8463a5;--secondary-text-color:#555;--ha-border-radius-circle:50%}body{font:14px system-ui;margin:0;background:#f3f0f8}</style>
+<style>:root{--primary-color:#71539f;--accent-color:#8463a5;--secondary-text-color:#555;--divider-color:#ccc;--ha-border-radius-circle:50%}body{font:14px system-ui;margin:0;background:#f3f0f8}</style>
 <script type="module">
 import {LitElement,html,css,nothing} from "lit";
 import {SettingsAlerts} from "../../frontend/src/adapters/settings-alerts.ts";
@@ -9,11 +9,12 @@ customElements.define("ha-card",Card);
 customElements.define("ha-icon",class extends HTMLElement{set icon(v){this.setAttribute("icon",v);this.textContent=v==="mdi:chevron-down"?"⌄":v==="mdi:wrench"?"⚒":"↻";}});
 customElements.define("ha-icon-next",class extends HTMLElement{connectedCallback(){this.textContent="›";}});
 for(const name of ["repairs","updates"])customElements.define("ha-config-"+name,class extends LitElement{
+  static properties={repairsIssues:{attribute:false},updateEntities:{attribute:false},hass:{attribute:false},narrow:{}};
   static styles=css`:host{display:block}button{display:block;height:56px;width:100%;border:none;background:transparent;text-align:left;padding:0 16px;font:inherit}`;
-  render(){return html`<button @click=${()=>window.alertLab.actions++}>Native item 1</button><button @click=${()=>window.alertLab.actions++}>Native item 2</button>`;}
+  render(){const rows=this.repairsIssues?.map(i=>i.issue_id)??this.updateEntities?.map(s=>s.attributes.title)??["Native item 1","Native item 2"];return html`${rows.map(row=>html`<button @click=${()=>window.alertLab.actions++}>${row}</button>`)}`;}
 });
 class Dashboard extends LitElement{
- static properties={repairs:{},updates:{}};
+ static properties={repairs:{},updates:{},hass:{attribute:false}};
  constructor(){super();this.repairs=7;this.updates=8;}
  static styles=css`:host{display:block;max-width:600px;margin:20px auto;padding:0 12px}.dashboard-alerts{display:flex;flex-direction:column;gap:16px}ha-card{display:block;background:white;border:1px solid #ccc;border-radius:24px;overflow:hidden}.dashboard-alert-title{padding:16px 16px 8px}.dashboard-alert-title a{display:inline-flex;align-items:center;gap:8px;color:#222;text-decoration:none}`;
  render(){return html`<div class="dashboard-alerts">${this.repairs?html`<ha-card class="dashboard-alert-card"><div class="dashboard-alert-title"><a href="/config/repairs?historyBack=1">${this.repairs} corrections<ha-icon-next></ha-icon-next></a></div><ha-config-repairs></ha-config-repairs></ha-card>`:nothing}${this.updates?html`<ha-card class="dashboard-alert-card"><div class="dashboard-alert-title"><a href="/config/updates?historyBack=1">${this.updates} mises à jour<ha-icon-next></ha-icon-next></a></div><ha-config-updates></ha-config-updates></ha-card>`:nothing}</div><ha-card id="other"><p>Appareils et services</p></ha-card>`;}
@@ -24,9 +25,29 @@ const host=document.createElement("home-assistant");document.body.append(host);
 const dashboard=document.createElement("ha-config-dashboard");host.shadowRoot.append(dashboard);
 const adapter=new SettingsAlerts();
 let enabled=true,user="lab";
-const sync=()=>adapter.apply(watch.of("ha-config-dashboard"),{"native.collapsibleAlerts":enabled},user,"fr-CA");
+const full=new URLSearchParams(location.search).has("full");
+const subscriptions=new Set();
+const issues=Array.from({length:7},(_,i)=>({domain:"lab",issue_id:"Issue "+i,severity:i===6?"critical":"warning",ignored:false})).concat({domain:"lab",issue_id:"Ignored",severity:"error",ignored:true});
+const states=Object.fromEntries(Array.from({length:8},(_,i)=>{
+  const entity_id="update.item_"+i;
+  return [entity_id,{entity_id,state:"on",attributes:{title:i===0?"Home Assistant Core":"Update "+i,latest_version:"2.0",supported_features:i===0?9:i===1?3:1,auto_update:i===3,in_progress:i===4}}];
+}));
+states["update.hidden"]={entity_id:"update.hidden",state:"on",attributes:{title:"Hidden",supported_features:1}};
+states["update.manual"]={entity_id:"update.manual",state:"on",attributes:{title:"Manual",supported_features:0}};
+const hass={user:{id:user,is_admin:true},language:"fr-CA",states,entities:{"update.hidden":{hidden:true}},
+  connection:{subscribeEvents:async callback=>{subscriptions.add(callback);return ()=>subscriptions.delete(callback);}},
+  callWS:async message=>{if(message.type!=="repairs/list_issues")throw Error("Unexpected WS");return {issues:[...issues]};},
+  loadBackendTranslation:async()=>{},callService:async(domain,service,data)=>{
+    window.alertLab.calls.push({domain,service,data});
+    states[data.entity_id]={...states[data.entity_id],state:"off"};dashboard.updates--;
+  }};
+if(full)dashboard.hass=hass;
+const sync=()=>adapter.apply(watch.of("ha-config-dashboard"),{"native.collapsibleAlerts":enabled},user,"fr-CA",full?hass:undefined);
 const watch=new ShadowWatch(new Set(["ha-config-dashboard"]),sync);
-window.alertLab={actions:0,links:[],set(v){enabled=v;sync()},user(v){user=v;sync()},counts(r,u){dashboard.repairs=r;dashboard.updates=u},sync};
+window.alertLab={actions:0,links:[],calls:[],details:[],set(v){enabled=v;sync()},user(v){user=v;sync()},counts(r,u){dashboard.repairs=r;dashboard.updates=u},sync,
+  resolve(){issues.splice(0,1);dashboard.repairs--;subscriptions.forEach(cb=>cb({}));},
+  subscriptionCount(){return subscriptions.size}};
+dashboard.addEventListener("hass-more-info",e=>window.alertLab.details.push(e.detail.entityId));
 dashboard.shadowRoot?.addEventListener("click",e=>{const link=e.composedPath().find(x=>x instanceof HTMLAnchorElement);if(link){e.preventDefault();window.alertLab.links.push(link.getAttribute("href"));}});
 watch.start(host);await dashboard.updateComplete;sync();
 </script>

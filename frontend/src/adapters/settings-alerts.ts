@@ -1,9 +1,31 @@
 import type { Values } from "../registry";
+import type { Hass } from "../ha";
+import { MaintenancePanel } from "./settings-maintenance";
 
 type Kind="repairs"|"updates";
 type Icon=HTMLElement & {icon?:string};
-type Card={kind:Kind;card:HTMLElement;title:HTMLElement;link:HTMLAnchorElement;body:HTMLElement;icon:HTMLElement;button:HTMLButtonElement;originalId:string|null;originalInert:boolean;key:string;open:boolean;animation?:Animation;labelObserver?:MutationObserver;language:string};
+type Card={kind:Kind;card:HTMLElement;title:HTMLElement;link:HTMLAnchorElement;body:HTMLElement;native:HTMLElement;maintenance?:MaintenancePanel;icon:HTMLElement;button:HTMLButtonElement;originalId:string|null;originalInert:boolean;key:string;open:boolean;animation?:Animation;labelObserver?:MutationObserver;language:string};
 const rules=`
+  .dashboard-alerts[data-mha-alert-group] {position:relative;gap:0!important;isolation:isolate}
+  .dashboard-alerts[data-mha-alert-group] > [data-mha-alert-surface] {position:absolute!important;inset:0;pointer-events:none;z-index:0}
+  .dashboard-alerts[data-mha-alert-group] > ha-card[data-mha-alert] {
+    position:relative;z-index:1;background:transparent!important;box-shadow:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;
+    border-radius:0!important;transition:none!important;
+  }
+  .dashboard-alerts[data-mha-alert-group] > ha-card[data-mha-alert=updates] {border-top:1px solid var(--divider-color)!important}
+  [data-mha-alert-original] {display:none!important}
+  [data-mha-maintenance-status],[data-mha-update-status] {padding:8px 16px;color:var(--secondary-text-color);font-size:var(--ha-font-size-s,12px);overflow-wrap:anywhere}
+  [data-mha-maintenance-status]:empty,[data-mha-update-status]:empty {display:none}
+  [data-mha-update-row] + [data-mha-update-row] {border-top:1px solid var(--divider-color)}
+  [data-mha-update-actions] {display:flex;justify-content:flex-end;gap:8px;padding:0 16px 12px;flex-wrap:wrap}
+  [data-mha-update-actions] button {
+    font:inherit;font-weight:500;border:0;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,999px));
+    min-height:36px;padding:0 14px;cursor:pointer;background:transparent;color:var(--primary-color)
+  }
+  [data-mha-update-actions] button[data-mha-update-install] {background:var(--primary-color);color:var(--text-primary-color,white)}
+  [data-mha-update-actions] button:disabled {opacity:.45;cursor:default}
+  [data-mha-update-actions] button:focus-visible {outline:2px solid var(--primary-color);outline-offset:2px}
   .dashboard-alert-card[data-mha-alert] > .dashboard-alert-title {
     display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:40px;
     box-sizing:content-box;font-size:var(--ha-font-size-m,14px);
@@ -43,11 +65,12 @@ function icon(name:string){const el=owned("ha-icon") as Icon;el.icon=name;el.set
 export class SettingsAlerts {
   #cards=new Map<HTMLElement,Card>();
   #styles=new Map<ShadowRoot,HTMLStyleElement>();
+  #groups=new Map<HTMLElement,HTMLElement>();
   #memory=new Map<string,boolean>();
   #duration=220;
   #serial=0;
 
-  apply(hosts:ReadonlySet<HTMLElement>,values:Values,user:string,language:string):number{
+  apply(hosts:ReadonlySet<HTMLElement>,values:Values,user:string,language:string,hass?:Hass):number{
     if(values["native.collapsibleAlerts"]!==true){this.clear();return 0;}
     this.#duration=typeof values["animations.duration"]==="number"?Math.max(50,Math.min(500,values["animations.duration"])):220;
     const roots=new Set<ShadowRoot>(),live=new Set<HTMLElement>();
@@ -60,15 +83,18 @@ export class SettingsAlerts {
         const link=title?.querySelector<HTMLAnchorElement>(":scope > a[href]");
         const href=link?.getAttribute("href")?.split(/[?#]/)[0];
         const kind=href==="/config/repairs"?"repairs":href==="/config/updates"?"updates":undefined;
-        const body=kind?card.querySelector<HTMLElement>(":scope > ha-config-"+kind):null;
-        if(!title||!link||!kind||!body)continue;
+        const native=kind?card.querySelector<HTMLElement>(":scope > ha-config-"+kind):null;
+        if(!title||!link||!kind||!native)continue;
         live.add(card);
         const key=storageKey(user,kind);
         let entry=this.#cards.get(card);
-        if(entry&&(entry.title!==title||entry.link!==link||entry.body!==body||entry.key!==key||entry.button.parentElement!==title||entry.icon.parentElement!==link)){
+        if(entry&&(entry.title!==title||entry.link!==link||entry.native!==native||entry.key!==key||entry.button.parentElement!==title||entry.icon.parentElement!==link||!!entry.maintenance!==!!hass)){
           this.#remove(entry);entry=undefined;
         }
         if(!entry){
+          const maintenance=hass?new MaintenancePanel(kind,host,native,hass):undefined;
+          const body=maintenance?.element??native;
+          if(maintenance){native.dataset.mhaAlertOriginal="";native.after(body);}
           const circle=owned("span");circle.dataset.mhaAlertIcon="";circle.setAttribute("aria-hidden","true");circle.append(icon(paths[kind]));
           const button=owned("button") as HTMLButtonElement;
           button.type="button";button.dataset.mhaAlertToggle="";button.append(icon("mdi:chevron-down"));
@@ -76,7 +102,7 @@ export class SettingsAlerts {
           if(!originalId)body.id="mha-alert-content-"+(++this.#serial);
           button.setAttribute("aria-controls",body.id);
           const originalInert=body.inert;
-          entry={kind,card,title,link,body,icon:circle,button,key,originalId,originalInert,open:this.#read(key),language};
+          entry={kind,card,title,link,body,native,maintenance,icon:circle,button,key,originalId,originalInert,open:this.#read(key),language};
           const mounted=entry;
           button.addEventListener("click",()=>{
             mounted.open=!mounted.open;this.#memory.set(key,mounted.open);
@@ -91,6 +117,7 @@ export class SettingsAlerts {
           this.#render(entry,false);
         }
         entry.language=language;this.#label(entry);
+        if(hass)entry.maintenance?.update(hass);
       }
       if(!this.#styles.has(root)){
         const style=owned("style") as HTMLStyleElement;style.textContent=rules;
@@ -98,6 +125,17 @@ export class SettingsAlerts {
       }
     }
     for(const entry of this.#cards.values())if(!live.has(entry.card))this.#remove(entry);
+    const groups=new Set<HTMLElement>();
+    for(const entry of this.#cards.values()){
+      const parent=entry.card.parentElement;
+      if(!parent||!parent.matches(".dashboard-alerts")||parent.querySelectorAll(":scope > ha-card[data-mha-alert]").length!==2)continue;
+      groups.add(parent);
+      if(!this.#groups.has(parent)){
+        const surface=owned("ha-card");surface.dataset.mhaAlertSurface="";surface.setAttribute("aria-hidden","true");surface.setAttribute("outlined","");
+        parent.dataset.mhaAlertGroup="";parent.prepend(surface);this.#groups.set(parent,surface);
+      }
+    }
+    for(const [parent,surface] of this.#groups)if(!groups.has(parent)){surface.remove();delete parent.dataset.mhaAlertGroup;this.#groups.delete(parent);}
     for(const [root,style] of this.#styles)if(!roots.has(root)){style.remove();this.#styles.delete(root);}
     return this.#cards.size;
   }
@@ -124,6 +162,7 @@ export class SettingsAlerts {
     body.inert=!open||entry.originalInert;
     delete body.dataset.mhaAlertClosed;
     delete body.dataset.mhaAlertMoving;
+    entry.maintenance?.setOpen(open);
     const to=open?body.getBoundingClientRect().height:0;
     const settle=()=>{
       delete body.dataset.mhaAlertMoving;
@@ -146,6 +185,7 @@ export class SettingsAlerts {
     entry.labelObserver?.disconnect();
     entry.animation?.cancel();entry.animation=undefined;
     entry.button.remove();entry.icon.remove();
+    entry.maintenance?.dispose();delete entry.native.dataset.mhaAlertOriginal;
     delete entry.card.dataset.mhaAlert;
     delete entry.body.dataset.mhaAlertContent;
     delete entry.body.dataset.mhaAlertMoving;
@@ -156,5 +196,5 @@ export class SettingsAlerts {
     this.#cards.delete(entry.card);
   }
 
-  clear(){for(const entry of this.#cards.values())this.#remove(entry);for(const style of this.#styles.values())style.remove();this.#styles.clear();}
+  clear(){for(const entry of this.#cards.values())this.#remove(entry);for(const [parent,surface] of this.#groups){surface.remove();delete parent.dataset.mhaAlertGroup;}this.#groups.clear();for(const style of this.#styles.values())style.remove();this.#styles.clear();}
 }

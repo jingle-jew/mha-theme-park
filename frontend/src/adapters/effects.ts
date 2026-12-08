@@ -108,7 +108,7 @@ export class Effects {
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
     try {
-      const alerts=this.#settingsAlerts.apply(env.route.settings?watch.of("ha-config-dashboard"):new Set(),env.values,env.hass?.user?.id??"local",env.hass?.language??"en");
+      const alerts=this.#settingsAlerts.apply(env.route.settings?watch.of("ha-config-dashboard"):new Set(),env.values,env.hass?.user?.id??"local",env.hass?.language??"en",this.runtime.hass??env.hass);
       this.#presence("Alertes des paramètres",env.values["native.collapsibleAlerts"]===true,alerts>0);
     } catch {this.#settingsAlerts.clear();this.runtime.report("Alertes des paramètres","erreur");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
