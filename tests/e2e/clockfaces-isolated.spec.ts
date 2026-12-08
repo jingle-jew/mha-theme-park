@@ -149,7 +149,7 @@ test("global background transparency works on original, solid, gradient and imag
     }
   }
 });
-test("digital entry traces only digits and subsequent ticks animate only changed glyphs",async({page})=>{
+test("digital entry traces and fades digits once; subsequent ticks change instantly",async({page})=>{
   await page.clock.setFixedTime(new Date(2026,11,8,9,41,0));
   await page.goto(url);
   await page.waitForFunction(()=>!!window.clockLab);
@@ -169,7 +169,17 @@ test("digital entry traces only digits and subsequent ticks animate only changed
     return sum;
   };
   await glyphs.evaluateAll(els=>els.forEach(el=>el.getAnimations().forEach(a=>{a.pause();a.currentTime=0;})));
+  await expect(first).toHaveCSS("stroke-opacity","0");
   const initial=await pixels();
+  const fade=await first.evaluate(el=>{
+    for(const a of el.getAnimations())a.currentTime=150;
+    const s=getComputedStyle(el);
+    return {stroke:Number(s.strokeOpacity),fill:Number(s.fillOpacity)};
+  });
+  expect(fade.stroke).toBeGreaterThan(0);
+  expect(fade.stroke).toBeLessThan(.25);
+  expect(fade.fill).toBeGreaterThan(0);
+  expect(fade.fill).toBeLessThan(.1);
   // During the first third, fill must already progress while the outline
   // still has a nonzero dash offset.
   const early=await first.evaluate(el=>{
@@ -192,7 +202,7 @@ test("digital entry traces only digits and subsequent ticks animate only changed
   expect(filled).toBeGreaterThan(traced);
   await page.clock.setFixedTime(new Date(2026,11,8,9,42,0));
   await expect(clock.locator("[data-mha-digits]")).toHaveText("09:42");
-  expect(await animated()).toEqual(["4"]);
+  expect(await animated()).toEqual([]);
   await expect.poll(animated).toEqual([]);
   await page.evaluate(()=>window.clockLab.weather("sunny",14,"°C"));
   await expect(clock.locator("[data-mha-clock-weather=sunny]")).toContainText("14 °C");
@@ -206,17 +216,30 @@ test("Flip folds only the panel whose value changes, including midnight",async({
   await page.evaluate(()=>window.clockLab.open("flip"));
   const clock=page.locator("dialog[open] [data-mha-clockface=flip]");
   await expect.poll(()=>clock.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.evaluate(()=>{
+    // Pause each ephemeral overlay as soon as it is mounted; slow CI
+    // must not miss a real 640 ms transition between locator calls.
+    const root=document.querySelector("dialog[open] [data-mha-clockface=flip]")!;
+    const observer=new MutationObserver(()=>{
+      for(const el of root.querySelectorAll("[data-mha-flip-overlay]"))
+        for(const a of el.getAnimations({subtree:true}))
+          if(a.playState==="running")a.pause();
+    });
+    observer.observe(root,{childList:true,subtree:true});
+  });
   await page.clock.setFixedTime(new Date(2026,11,8,23,59,0));
   const overlay=clock.locator("[data-mha-flip-overlay]");
   await expect(overlay).toHaveCount(1);
   await expect(overlay).toHaveAttribute("data-mha-flip-overlay","minute");
   expect(await overlay.locator("text").allTextContents()).toEqual(["58","59","58","59"]);
   expect(await overlay.evaluate(el=>el.getAnimations({subtree:true}).length)).toBeGreaterThan(0);
+  await overlay.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish()));
   await expect(overlay).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2026,11,9,0,0,0));
   await expect(overlay).toHaveCount(2);
   await expect(clock.locator('[data-mha-flip-overlay="hour"]')).toHaveCount(1);
   await expect(clock.locator('[data-mha-flip-overlay="minute"]')).toHaveCount(1);
+  await overlay.evaluateAll(els=>els.forEach(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish())));
   await expect(overlay).toHaveCount(0);
   await expect(clock.locator('[data-mha-flip-panel="hour"] [data-mha-digits]')).toHaveText("00");
   await expect(clock.locator('[data-mha-flip-panel="minute"] [data-mha-digits]')).toHaveText("00");
@@ -323,4 +346,63 @@ test("animated layers cover the entire background at every sampled phase and aft
     }
     await page.keyboard.press("Escape");
   }
+});
+test("date and weather emerge in depth once per saver opening on every face",async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,8,9,41,0));
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  expect(await page.locator("#gallery").evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  const info=page.locator("dialog[open] [data-mha-depth]");
+  for(const face of clockfaces){
+    const result=await page.evaluate(face=>{
+      window.clockLab.open(face);
+      const groups=[...document.querySelectorAll("dialog[open] [data-mha-depth]")];
+      return groups.map(el=>{
+        const a=el.getAnimations()[0]!;
+        a.pause();a.currentTime=0;
+        const start=getComputedStyle(el);
+        const initial={scale:new DOMMatrix(start.transform).a,opacity:Number(start.opacity),filter:start.filter};
+        const delay=Number(a.effect!.getTiming().delay);
+        a.currentTime=delay+475;
+        const mid=getComputedStyle(el);
+        const middle={scale:new DOMMatrix(mid.transform).a,opacity:Number(mid.opacity),blur:parseFloat(mid.filter.replace("blur(",""))};
+        a.finish();
+        return {kind:el.getAttribute("data-mha-depth"),initial,middle,delay,final:getComputedStyle(el).opacity};
+      });
+    },face);
+    expect(result.map(r=>r.kind).sort()).toEqual(face==="stack"?["stack"]:["date","weather"]);
+    for(const r of result){
+      expect(r.initial.scale).toBeCloseTo(.65,3);
+      expect(r.initial.opacity).toBe(0);
+      expect(r.initial.filter).toBe("blur(2.5px)");
+      expect(r.middle.scale).toBeGreaterThan(.65);
+      expect(r.middle.scale).toBeLessThan(1);
+      expect(r.middle.opacity).toBeGreaterThan(0);
+      expect(r.middle.opacity).toBeLessThan(1);
+      expect(r.middle.blur).toBeLessThan(2.5);
+      expect(r.final).toBe("1");
+      expect(r.delay).toBe(r.kind==="weather"?250:100);
+    }
+    await page.keyboard.press("Escape");
+  }
+  await page.evaluate(()=>window.clockLab.open("liquid-glass"));
+  await expect.poll(()=>info.evaluateAll(els=>els.every(el=>el.getAnimations().length===0))).toBe(true);
+  await page.evaluate(()=>window.clockLab.weather("sunny",14,"°C"));
+  await expect(page.locator("dialog[open] [data-mha-clock-weather=sunny]")).toContainText("14 °C");
+  expect(await info.evaluateAll(els=>els.every(el=>el.getAnimations().length===0))).toBe(true);
+  await page.evaluate(()=>window.clockLab.weather("unavailable",0,"°C"));
+  await expect(info).toHaveCount(1);
+  await page.evaluate(()=>window.clockLab.weather("snowy",-8,"°C"));
+  await expect(info).toHaveCount(2);
+  expect(await info.evaluateAll(els=>els.every(el=>el.getAnimations().length===0))).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.evaluate(()=>window.clockLab.open("stack",{"screensaver.clockAnimated":false}));
+  await expect(info).toHaveCount(1);
+  expect(await info.evaluateAll(els=>els.every(el=>el.getAnimations().length===0))).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.evaluate(()=>window.clockLab.open("classic"));
+  await expect(info).toHaveCount(2);
+  expect(await info.evaluateAll(els=>els.every(el=>el.getAnimations().length===0))).toBe(true);
+  await page.keyboard.press("Escape");
 });

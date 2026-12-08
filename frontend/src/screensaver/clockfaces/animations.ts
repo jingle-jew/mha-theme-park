@@ -57,6 +57,7 @@ export class ClockMotion {
   #surfaceResize?:ResizeObserver;
   #serial=0;
   #enabled=false;
+  #metadataEntered=false;
   constructor(private values:Values){
     this.#enabled=clockMotionEnabled(values,this.#media.matches);
     this.#media.addEventListener("change",this.#preference);
@@ -117,6 +118,18 @@ export class ClockMotion {
   /** Called after Lit updates. The actual displayed glyphs are the state;
    * identical weather-only renders cannot restart animations. */
   update(root:HTMLElement){
+    // One entrance per modal, independent of the minute/weather refresh.
+    // A centered scale + defocus simulates travel in depth without 3D SVG
+    // transforms (which are less portable in WebKit).
+    if(!this.#metadataEntered){
+      this.#metadataEntered=true;
+      for(const info of root.querySelectorAll<HTMLElement|SVGElement>("[data-mha-depth]")){
+        this.#play(info,[
+          {transform:"scale(.65)",opacity:0,filter:"blur(2.5px)"},
+          {transform:"scale(1)",opacity:1,filter:"blur(0px)"},
+        ],{duration:950,delay:info.dataset.mhaDepth==="weather"?250:100,easing:ease,fill:"backwards"});
+      }
+    }
     const flip=faceOf(this.values)==="flip";
     const flipChanged=new Set<SVGGElement>();
     for(const panel of root.querySelectorAll<SVGGElement>("[data-mha-flip-panel]")){
@@ -132,15 +145,22 @@ export class ClockMotion {
         const key=text.dataset.mhaDigits+":"+glyph.dataset.mhaGlyph;
         const value=glyph.textContent??"",previous=this.#glyphs.get(key);
         this.#glyphs.set(key,value);
-        if(!this.#enabled||value===previous||!/[\p{N}]/u.test(value)||flip&&panel&&flipChanged.has(panel))continue;
+        if(previous!==undefined&&previous!==value){
+          // Do not replay the entrance when the time changes. Cancel any
+          // still-running entrance on the changed glyph.
+          this.#running.get(glyph)?.cancel();
+          continue;
+        }
+        if(!this.#enabled||previous!==undefined||!/[\p{N}]/u.test(value)||flip&&panel&&flipChanged.has(panel))continue;
         const fill=text.getAttribute("fill")??"currentColor",stroke=text.getAttribute("stroke")??fill;
         const outline=fill==="none",width=text.getAttribute("stroke-width")??"1";
         // Animate the font's own outline, not a substituted seven-segment font.
         // Trace and reveal the original fill concurrently, using one continuous
         // easing curve rather than a late, separate fill phase.
         this.#replace(glyph,[
-          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:400,strokeOpacity:1,fillOpacity:0,offset:0},
-          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:260,strokeOpacity:outline?1:.85,fillOpacity:.24,offset:.35},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:400,strokeOpacity:0,fillOpacity:0,offset:0},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:340,strokeOpacity:.24,fillOpacity:.06,offset:.15},
+          {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:260,strokeOpacity:.72,fillOpacity:.24,offset:.35},
           {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:100,strokeOpacity:outline?1:.45,fillOpacity:.70,offset:.75},
           {stroke,strokeWidth:width,strokeDasharray:"400 400",strokeDashoffset:0,strokeOpacity:outline?1:0,fillOpacity:1,offset:1},
         ],{duration:1150,delay:previous===undefined?Number(glyph.dataset.mhaGlyph)*65:0,easing:"ease-in-out",fill:"backwards"});
