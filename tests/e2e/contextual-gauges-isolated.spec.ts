@@ -54,13 +54,13 @@ test("native gauge context, family renderers, card immersion, motion and restore
 });
 
 
-test("graduated gauge uses native-scale width and a readable central value without clipping",async({page})=>{
+test("graduated gauge uses the shared viewport and a readable central value without clipping",async({page})=>{
  await page.goto(url);
  await page.waitForFunction(()=>!!(window as any).gaugeLab);
  const apply=(values:Record<string,unknown>)=>page.evaluate(v=>(window as any).gaugeLab.apply(v),values);
  const graphic=page.locator("#generic .mha-gauge");
  await apply({"gauges.style.generic":"graduated","gauges.minMax":true});
- await expect(graphic).toHaveAttribute("viewBox","0 0 200 175");
+ await expect(graphic).toHaveAttribute("viewBox","0 0 200 125");
  await expect(graphic.locator("line")).toHaveCount(33);
  const geometry=await graphic.evaluate((svg:SVGSVGElement)=>{
    const lines=[...svg.querySelectorAll("line")];
@@ -72,9 +72,9 @@ test("graduated gauge uses native-scale width and a readable central value witho
    });
    return {ratio:width/box.width,fits,font:Number(svg.querySelector("text")?.getAttribute("font-size"))};
  });
- expect(geometry.ratio).toBeGreaterThan(.86);
+ expect(geometry.ratio).toBeGreaterThan(.55);
  expect(geometry.fits).toBe(true);
- expect(geometry.font).toBeGreaterThanOrEqual(38);
+ expect(geometry.font).toBeGreaterThanOrEqual(26);
  const card=page.locator("#generic ha-card");
  const title=card.locator(".title");
  const titleBox=await title.boundingBox(),gaugeBox=await graphic.boundingBox();
@@ -84,4 +84,25 @@ test("graduated gauge uses native-scale width and a readable central value witho
  expect(titleBox!.y+titleBox!.height).toBeLessThanOrEqual(cardBox!.y+cardBox!.height);
  await apply({"gauges.style.generic":"ring"});
  await expect(graphic).toHaveAttribute("viewBox","0 0 200 125");
+});
+
+test("all contextual variants share the same fitted drawing slot in manually resized cards",async({page})=>{
+ await page.goto(url);await page.waitForFunction(()=>!!(window as any).gaugeLab);
+ const apply=(values:Record<string,unknown>)=>page.evaluate(v=>(window as any).gaugeLab.apply(v),values);
+ const variants={temperature:["thermometer","capsule","digital"],liquid:["immersion","tank","droplet"],battery:["battery","ring"],humidity:["droplet","ring"],generic:["graduated","ring","vertical-slider","horizontal-slider"]};
+ for(const [width,height] of [[220,220],[220,150],[160,135],[340,150],[340,300]]){
+  await page.evaluate(([w,h])=>{const grid=document.querySelector<HTMLElement>(".grid")!;grid.style.gridTemplateColumns="repeat(3,"+w+"px)";for(const card of grid.querySelectorAll<HTMLElement>("hui-gauge-card"))card.style.height=h+"px";},[width,height]);
+  for(let i=0;i<4;i++){
+   const values=Object.fromEntries(Object.entries(variants).map(([family,kinds])=>["gauges.style."+family,kinds[i%kinds.length]]));
+   await apply({...values,"gauges.minMax":true,"gauges.thickness":24});
+   const geometry=await page.locator("hui-gauge-card").evaluateAll(cards=>cards.map(card=>{
+    const root=card.shadowRoot!,host=root.querySelector("ha-gauge")!,svg=host.shadowRoot!.querySelector<SVGSVGElement>(".mha-gauge")!;
+    const title=root.querySelector(".title")!,r=svg.getBoundingClientRect(),t=title.getBoundingClientRect(),b=card.getBoundingClientRect();
+    const fit=Math.min(r.width/200,r.height/125);
+    return {id:card.id,viewBox:svg.getAttribute("viewBox"),w:r.width,h:r.height,fit,inside:r.top>=b.top-1&&r.bottom<=t.top+1&&t.bottom<=b.bottom+1};
+   }));
+   expect(geometry.every(g=>g.viewBox==="0 0 200 125"&&g.inside&&g.fit>0)).toBe(true);
+   for(const g of geometry){expect(g.w).toBeCloseTo(geometry[0]!.w,0);expect(g.h).toBeCloseTo(geometry[0]!.h,0);}
+  }
+ }
 });

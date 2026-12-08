@@ -4,7 +4,8 @@ import {temperature} from "./temperature";
 import {liquid,waveCss,waves} from "./liquid";
 import {battery} from "./battery";
 import {humidity} from "./humidity";
-import {rect,value,bounds} from "./primitives";
+import {rect,value,bounds,fitGaugeText} from "./primitives";
+import {gaugeViewBox} from "../layout";
 export {waveCss};
 // Reuse the animated paths when only the level or color changes.
 function preserveWave(root:SVGSVGElement,previous:SVGGElement|null){
@@ -16,15 +17,16 @@ function preserveWave(root:SVGSVGElement,previous:SVGGElement|null){
 }
 export function renderGauge(root:SVGSVGElement,m:GaugeModel,immersionForeground=false){
  const previous=root.querySelector<SVGGElement>(".mha-water-level");
- root.replaceChildren();root.setAttribute("viewBox","0 0 200 125");
+ root.replaceChildren();root.setAttribute("viewBox",gaugeViewBox);
  root.setAttribute("data-gauge-style",m.kind);
  root.setAttribute("data-gauge-family",m.family);
- if(immersionForeground){value(root,m,100,60,34);bounds(root,m);}
+ if(immersionForeground){value(root,m,100,60);bounds(root,m);}
  else if(["thermometer","capsule","digital"].includes(m.kind))temperature(root,m);
  else if(["immersion","tank","droplet"].includes(m.kind))(m.family==="humidity"?humidity:liquid)(root,m);
  else if(m.kind==="battery")battery(root,m);
  else generic(root,m);
  preserveWave(root,previous);
+ fitGaugeText(root);
 }
 export function renderImmersion(root:SVGSVGElement,m:GaugeModel){
  const existing=root.querySelector<SVGGElement>(".mha-water-level");
@@ -34,7 +36,7 @@ export function renderImmersion(root:SVGSVGElement,m:GaugeModel){
   return;
  }
  const previous=root.querySelector<SVGGElement>(".mha-water-level");
- root.replaceChildren();root.setAttribute("viewBox","0 0 200 125");root.setAttribute("preserveAspectRatio","none");
+ root.replaceChildren();root.setAttribute("viewBox",gaugeViewBox);root.setAttribute("preserveAspectRatio","none");
  waves(root,m,c=>rect(c,0,0,200,125,0,"white"),0,0,200,125,true);
  preserveWave(root,previous);
 }
