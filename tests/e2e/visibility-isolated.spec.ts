@@ -318,3 +318,18 @@ test("color preview is a native color input synchronized with RGB sliders and al
   await editor.getByRole("button",{name:"Apply",exact:true}).click();
   await expect.poll(async()=> (await read(page))["palette.primary"]?.value).toBe("#12345666");
 });
+
+test("chart color dialog can return to the active palette without resetting chart styles",async({page})=>{
+  await page.goto(url+"?page=charts&lang=en");
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await control(page,"module-suspension").check();
+  await control(page,"charts.color").click();
+  const editor=page.locator("mha-theme-park-editor");
+  await editor.locator("#native-color-picker").fill("#bb3344");
+  await editor.getByRole("button",{name:"Apply",exact:true}).click();
+  await expect.poll(async()=>(await read(page))["charts.color"]?.value).toBe("#bb3344");
+  await control(page,"charts.color").click();
+  await editor.getByRole("button",{name:"Follow palette",exact:true}).click();
+  await expect.poll(async()=>(await read(page))["charts.color"]).toBeUndefined();
+  await expect(control(page,"module-suspension")).toBeChecked();
+});

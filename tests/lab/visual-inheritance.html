@@ -9,16 +9,32 @@ class Chart extends HTMLElement {
  options={xAxis:{type:"time",splitLine:{show:false}},yAxis:{type:"value",splitLine:{show:true}},tooltip:{show:true}};
  _getSeries(){return this.data.map(s=>({...s}));}
  _createOptions(){return {...this.options};}
- async _setupChart(){const current={...this._createOptions(),series:this._getSeries()};this.chart={getOption:()=>current};}
+ async _setupChart(){if(this._loading)return;const current={...this._createOptions(),series:this._getSeries()};this.chart={getOption:()=>current};}
  connectedCallback(){void this._setupChart();}
 }
 customElements.define("ha-chart-base",Chart);
 const root=document.querySelector("#root"),chart=root.querySelector("ha-chart-base");
 const tokens=new ThemeTokens(),adapter=new NativeCharts(()=>{});
+const dialog=document.createElement("ha-more-info-dialog");root.append(dialog);
+const history=document.createElement("ha-more-info-history");dialog.attachShadow({mode:"open"}).append(history);
+const historyRoot=history.attachShadow({mode:"open"});
+const header=document.createElement("div");header.className="header";header.innerHTML='<div><div class="header-secondary">Native</div></div>';historyRoot.append(header);
+const stats=document.createElement("statistics-chart");historyRoot.append(stats);
+const info=document.createElement("ha-chart-base");info.style.cssText="display:block;width:400px;height:200px";stats.attachShadow({mode:"open"}).append(info);
+const raw=Array.from({length:24},(_,i)=>[i*3600000,10+i%4]);
+info.data=[
+ {type:"line",id:"sensor.temp-min",stack:"band-sensor.temp",color:"#bb334400",data:raw.map(([t,v])=>[t,v-2])},
+ {type:"line",id:"sensor.temp-mean",color:"#bb3344",lineStyle:{width:1.5},areaStyle:{color:"#bb33447f"},data:raw},
+ {type:"line",id:"sensor.temp-max",stack:"band-sensor.temp",color:"#bb334400",areaStyle:{color:"#bb33443f"},data:raw.map(([t,v])=>[t,4,v+2])}
+];
+info.options={xAxis:{type:"time",min:0,max:86400000},yAxis:{type:"value"},tooltip:{show:true}};
+await info._setupChart();
 let values={};
 window.visualLab={
- apply(v){values=v;tokens.apply(v);adapter.apply(new Set([chart]),v);},
- observed(){return observeVisuals(root,values);},
+ apply(v){values=v;tokens.apply(v);adapter.apply(new Set([chart,info]),v);},
+ info(){return info.chart.getOption();},
+ busy(v){info._loading=v;},
+ observed(){return observeVisuals(chart,values);},
  current(){return chart.chart.getOption();},
  source(){return chart.data;},
  async multi(){chart.data=[...chart.data,{type:"line",id:"other",color:"#ca8833",data:[[0,4],[10000,8]]}];await chart._setupChart();},

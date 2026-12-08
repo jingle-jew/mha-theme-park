@@ -543,5 +543,6 @@
   "ui.palette_already_saved": "This palette is already saved.",
   "ui.save_palette_title": "Save palette",
   "ui.palette_name": "Palette name",
-  "ui.open_native_color_picker": "Open native color picker"
+  "ui.open_native_color_picker": "Open native color picker",
+  "ui.follow_palette": "Follow palette"
 }

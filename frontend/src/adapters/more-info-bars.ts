@@ -11,6 +11,16 @@ const methods: Record<string,string> = {
 
 /** Strictly recognize the statistics band used by HA's more-info sensor history.
  * Never interpret arbitrary stacked charts as min/max statistics. */
+/** A min/mean/max band is one measured quantity, not three independent
+ * series. Only use this for a verified HA more-info statistics host. */
+export function isSingleStatisticBand(series:Series[]):boolean{
+  if(series.length<2||series.length>3||series.some(s=>s.type!=="line"||typeof s.id!=="string"))return false;
+  const ids=series.map(s=>String(s.id));
+  const base=ids[0]!.replace(/-(min|mean|max)$/,"");
+  if(new Set(ids).size!==ids.length||!ids.every(id=>["-min","-mean","-max"].some(suffix=>id===base+suffix)))return false;
+  return series.filter(s=>s.stack==="band-"+base).length===2&&series.every(s=>!s.stack||s.stack==="band-"+base);
+}
+
 export function moreInfoBand(series: Series[], values: Values, context: BarContext) {
   if (series.length !== 3 || series.some(s=>s.type!=="line" || !Array.isArray(s.data))) return;
   const mean = series.findIndex(s=>typeof s.id==="string" && s.id.endsWith("-mean"));

@@ -30,3 +30,31 @@ test("palette tokens and original chart inheritance survive changing styles and 
   await expect.poll(async()=>(await current()).series[0].lineStyle.color).toBe("#456789");
   expect(await page.evaluate(()=>(window as any).visualLab.source()[0].type)).toBe("line");
 });
+
+test("more-info stroke and fill update across palettes, including during native setup",async({page})=>{
+  await page.goto(url);
+  const apply=(values:Record<string,unknown>)=>page.evaluate(v=>(window as any).visualLab.apply(v),values);
+  const info=()=>page.evaluate(()=>(window as any).visualLab.info());
+  const green={"palette.accent":"#28785a","palette.primary":"#30694c"};
+  const rose={"palette.accent":"#ad4050","palette.primary":"#953448"};
+  const filled={"charts.style":"filled","charts.barInterval":"120","charts.fill":35};
+  await apply({...rose,...filled});
+  await expect.poll(async()=>(await info()).series[0].lineStyle.color).toBe("#ad4050");
+  expect((await info()).series).toHaveLength(1);
+  expect((await info()).series[0].areaStyle).toEqual({color:"#ad4050",opacity:.35});
+  await page.evaluate(()=> (window as any).visualLab.busy(true));
+  await apply({...green,...filled});
+  await page.evaluate(()=> (window as any).visualLab.busy(false));
+  await expect.poll(async()=>(await info()).series[0].lineStyle.color).toBe("#28785a");
+  expect((await info()).series[0].areaStyle.color).toBe("#28785a");
+  await apply({...green,...filled,"charts.color":"#842233"});
+  await expect.poll(async()=>(await info()).series[0].areaStyle.color).toBe("#842233");
+  await apply({...green,...filled});
+  await expect.poll(async()=>(await info()).series[0].areaStyle.color).toBe("#28785a");
+  await apply({...green,"charts.barInterval":"none"});
+  await expect.poll(async()=>(await info()).series.length).toBe(3);
+  const band=(await info()).series;
+  expect(band[0].lineStyle.color).toBe("#28785a00");
+  expect(band[1].lineStyle.color).toBe("#28785a");
+  expect(band[2].areaStyle.color).toBe("#28785a3f");
+});

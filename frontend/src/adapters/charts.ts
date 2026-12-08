@@ -1,6 +1,6 @@
 import type { Values } from "../registry";
 import { aggregationRequested, barPlan, barSpacing, type BarContext } from "./bar-aggregation";
-import { isMoreInfoStatistics, moreInfoBand, MoreInfoAggregationLabel } from "./more-info-bars";
+import { isMoreInfoStatistics, isSingleStatisticBand, moreInfoBand, MoreInfoAggregationLabel } from "./more-info-bars";
 
 type Options = Record<string, unknown>;
 type Series = Options;
@@ -12,6 +12,7 @@ type ChartHost = HTMLElement & {
   _getSeries(): Series[];
   _setupChart(): Promise<void>;
   chart?: { isDisposed?: () => boolean };
+  _loading?: boolean;
   selectMode?: string;
   zoomSlider?: "auto" | "always" | "never" | boolean;
   _hasZoomableXAxis?: () => boolean;
@@ -85,7 +86,37 @@ export function styleChartOptions(options: Options, values: Values, horizontal: 
   return result;
 }
 
-export function styleChartSeries(series: Series[], values: Values, horizontal: boolean, context?: BarContext): Series[] {
+// Native history/statistics series can specify a separate color for the
+// stroke, fill and border. Retain the alpha of statistic bands (including
+// fully transparent boundary lines) while replacing their base hue.
+function withNativeAlpha(color:string,previous:unknown):string{
+  if(typeof previous!=="string"||!/^#[0-9a-f]{8}$/i.test(previous)||!/^#[0-9a-f]{6}$/i.test(color))return color;
+  return color+previous.slice(-2);
+}
+function paintSeries(source:Series,output:Series,color:string,band:boolean,filled:boolean){
+  const line=record(output.lineStyle),item=record(output.itemStyle),area=record(output.areaStyle);
+  const hue=(previous:unknown)=>band?withNativeAlpha(color,previous):color;
+  const base=hue(source.color);
+  output.color=base;
+  output.itemStyle={...item,color:hue(item.color??source.color),...(item.borderColor!==undefined?{borderColor:hue(item.borderColor)}:{})};
+  if(output.type==="line"){
+    output.lineStyle={...line,color:hue(line.color??source.color)};
+    if(output.areaStyle!=null)output.areaStyle={...area,color:filled&&!band?color:withNativeAlpha(color,area.color)};
+  }
+  // HA's explicit emphasis styles must not reintroduce a previous hue.
+  for(const state of ["emphasis","select","blur"]){
+    const previous=record(output[state]);
+    if(!Object.keys(previous).length)continue;
+    const next={...previous};
+    for(const key of ["lineStyle","itemStyle","areaStyle"]){
+      const style=record(previous[key]);
+      if(style.color!==undefined||style.borderColor!==undefined)
+        next[key]={...style,...(style.color!==undefined?{color:hue(style.color)}:{}),...(style.borderColor!==undefined?{borderColor:hue(style.borderColor)}:{})};
+    }
+    output[state]=next;
+  }
+}
+export function styleChartSeries(series: Series[], values: Values, horizontal: boolean, context?: BarContext, singleStatisticBand=false): Series[] {
   const style = get(values, "style");
   const plan = aggregationRequested(values) ? barPlan(series, values, context) : undefined;
   return series.map((source,index) => {
@@ -123,12 +154,8 @@ export function styleChartSeries(series: Series[], values: Values, horizontal: b
       if (has(values, "lineWidth")) s.lineStyle = { ...record(s.lineStyle), width: get(values, "lineWidth") };
       if (has(values, "fill") && style !== "filled") s.areaStyle = { ...record(s.areaStyle), opacity: Number(get(values, "fill")) / 100 };
     }
-    const color = get(values, "color") ?? (series.length === 1 ? values["palette.accent"] ?? values["palette.primary"] : undefined);
-    if (typeof color === "string") {
-      s.color = color;
-      s.itemStyle = { ...record(s.itemStyle), color: s.color };
-      if (s.type === "line") s.lineStyle = { ...record(s.lineStyle), color: s.color };
-    }
+    const color = get(values, "color") ?? (series.length === 1 || singleStatisticBand ? values["palette.accent"] ?? values["palette.primary"] : undefined);
+    if (typeof color === "string")paintSeries(source,s,color,singleStatisticBand,style==="filled");
     return s;
   });
 }
@@ -148,6 +175,8 @@ interface Binding {
   patchedSeries: ChartHost["_getSeries"];
   horizontal(): boolean;
   pending: boolean;
+  retry?: number;
+  attempts: number;
   observer?: ResizeObserver;
   size?: string;
   aggregationLabel?: MoreInfoAggregationLabel;
@@ -190,7 +219,7 @@ export class NativeCharts {
           ownSeries: Object.getOwnPropertyDescriptor(host, "_getSeries"),
           ownZoom: Object.getOwnPropertyDescriptor(host, "_hasZoomableXAxis"),
           originalZoom: host._hasZoomableXAxis,
-          pending: false,
+          pending: false, attempts:0,
           aggregationLabel,
           horizontal: () => get(next.values, "style") === "horizontal-bars" &&
             (!!infoPlan(next.values,true) || supportsHorizontal(host.options ?? {}, host.data,
@@ -227,7 +256,7 @@ export class NativeCharts {
               return styled.map(s=>({...s,data:info.plan.data[0],...(s.type==="bar"?{barWidth:info.plan.width,barGap:"0%"}:{sampling:"none"})}));
             }
             return numericSeries(host.data) ? styleChartSeries(series, next.values, horizontal,
-              {axis:asArray(host.options?.xAxis)[0],pixels}) : series;
+              {axis:asArray(host.options?.xAxis)[0],pixels},moreInfo&&isSingleStatisticBand(series)) : series;
           },
         };
         if (next.originalZoom) next.patchedZoom = () => !next.horizontal() && next.originalZoom!.call(host);
@@ -246,7 +275,7 @@ export class NativeCharts {
           this.#refresh(next);
         } catch { this.#restore(next, false); this.#failed.add(host); fallback++; continue; }
       } else if (binding.signature !== signature) {
-        binding.values = resolved; binding.signature = signature; this.#refresh(binding);
+        binding.values = resolved; binding.signature = signature; binding.attempts=0; this.#refresh(binding);
       }
       if (get(values, "style") === "horizontal-bars" && !binding.horizontal()) fallback++;
       else count++;
@@ -254,7 +283,16 @@ export class NativeCharts {
     return { count, fallback };
   }
   #refresh(binding: Binding): void {
-    if (binding.pending || !binding.host.chart) return;
+    if(this.#bindings.get(binding.host)!==binding||!binding.host.isConnected||binding.pending)return;
+    // HA's _setupChart silently returns while another setup is in progress.
+    // A palette change during that window used to be permanently lost.
+    if(binding.host._loading||!binding.host.chart){
+      if(binding.retry===undefined&&binding.attempts++<100)
+        binding.retry=window.setTimeout(()=>{binding.retry=undefined;this.#refresh(binding);},50);
+      return;
+    }
+    if(binding.retry!==undefined){clearTimeout(binding.retry);binding.retry=undefined;}
+    binding.attempts=0;
     binding.pending = true;
     const signature = binding.signature;
     void Promise.resolve().then(() => binding.host._setupChart()).catch(() => {
@@ -269,6 +307,7 @@ export class NativeCharts {
   #size(host: ChartHost):string {return Math.round(host.clientWidth/24)+":"+Math.round(host.clientHeight/24);}
   #restore(binding: Binding, refresh = true): void {
     const host = binding.host;
+    if(binding.retry!==undefined)clearTimeout(binding.retry);
     binding.observer?.disconnect();
     binding.aggregationLabel?.clear();
     if (host._createOptions === binding.patchedOptions) {

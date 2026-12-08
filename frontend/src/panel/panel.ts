@@ -286,6 +286,7 @@ class ThemeParkEditor extends LitElement {
           @alpha-changed=${(event:CustomEvent<{value:number}>)=>change(formatHexColor(rgb,event.detail.value))}></mha-color-sliders>
       </div>`;
       actions=html`
+          ${state.key.split("@")[0]==="charts.color"?nativeButton(this.#ui,t("ui.follow_palette"),()=>{this.#set(state.key,state.def,undefined);this.#closeDialog();}):nothing}
           ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
           ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed){const next=formatHexColor(parseHexColor(state.raw)!.rgb,255);if(next!==this.#seed)this.#generatedPalette=undefined;this.#seed=next;}else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
       `;
