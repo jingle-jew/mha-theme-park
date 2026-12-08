@@ -173,25 +173,23 @@ export const panelStyles = css`
   .clockface-context { background:repeating-linear-gradient(0deg,transparent 0 12px,var(--divider-color,#aaa) 13px 14px,transparent 15px 27px),linear-gradient(90deg,var(--secondary-background-color,#ddd) 23%,var(--primary-background-color,#eee) 23%); }
   .clockface-backdrop { background-size:cover!important; background-position:center!important; }
   .clockface-sample > svg { position:relative; display:block; width:100%; height:100%; }
+  .preset { --preset-radius:var(--ha-button-border-radius,var(--ha-border-radius-lg,16px)); border-radius:var(--preset-radius); }
   ha-button.preset { width: 100%; min-width: 0; display: block; }
   ha-button.preset::part(base) { display: block; width: 100%; height: auto; padding: 0; }
-  ha-button.preset::part(label) { display: block; width: 100%; min-width: 0; white-space: normal; }
-  ha-button.preset:not(.palette-preset)[data-selected="true"]::part(base) { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  ha-button.preset::part(label) { display: block; width: 100%; min-width: 0; white-space: normal; padding:0; }
   .preset-name { display: block; padding: var(--ha-space-2, 8px); font-size: var(--ha-font-size-s, .86em); overflow-wrap: anywhere; }
-  ha-button.preset[data-selected="true"] .preset-name { color: var(--primary-color); }
+  ha-button.preset[data-selected="true"] .preset-name, button.preset[aria-pressed="true"] .preset-name { color: var(--primary-color); }
   /* Use the native base as the single rounded clipping and border surface.
      The slotted content is rectangular: inheriting its radius through the
      shadow label would round a different box and clip the selection ring. */
-  .palette-preset { --palette-radius:var(--ha-button-border-radius,var(--ha-border-radius-lg,16px)); border-radius:var(--palette-radius); }
-  ha-button.palette-preset::part(base), button.palette-preset {
-    overflow:hidden; border-radius:var(--palette-radius); box-sizing:border-box;
+  ha-button.preset::part(base), button.preset {
+    overflow:hidden; border-radius:var(--preset-radius); box-sizing:border-box;
     border:2px solid color-mix(in srgb,var(--primary-text-color) 16%,transparent);
   }
-  ha-button.palette-preset::part(label) { padding:0; }
-  button.palette-preset { width:100%;min-width:0;padding:0;background:none; }
+  button.preset { width:100%;min-width:0;padding:0;background:none; }
   .palette-tile { display:block;min-width:0;background:var(--tile-surface);color:var(--tile-text); }
-  ha-button.palette-preset[data-selected="true"]::part(base), button.palette-preset[aria-pressed="true"] { border-color:var(--primary-color); }
-  ha-button.palette-preset::part(base):focus-visible, button.palette-preset:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+  ha-button.preset[data-selected="true"]::part(base), button.preset[aria-pressed="true"] { border-color:var(--primary-color); }
+  ha-button.preset::part(base):focus-visible, button.preset:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
   ha-button.palette-preset[data-selected="true"] .preset-name, .palette-preset[aria-pressed="true"] .preset-name { color:var(--tile-ink); }
   .palette-tile .preset-name { padding:4px 6px 12px; }
   .palette-sample { display: flex; align-items: center; justify-content: center; height: 59px; padding-inline: 7px; background: transparent; }
@@ -277,8 +275,6 @@ export const panelStyles = css`
   :is(button,input,select,textarea) { font: inherit; color: inherit; max-width: 100%; min-width: 0; }
   button { cursor: pointer; min-height: 40px; }
   button:disabled { cursor: default; }
-  button.preset { width: 100%; padding: 0; overflow: hidden; }
-  button.preset[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   button.icon-button { min-width: 36px; min-height: 36px; padding: 0; }
   :is(input,select,textarea) { accent-color: var(--primary-color); }
   input:not([type="checkbox"]):not([type="color"]), select, textarea { width: 100%; }

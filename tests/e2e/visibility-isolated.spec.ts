@@ -21,6 +21,39 @@ const control=(page:Page,key:string)=>page.locator('mha-theme-park-editor [id="'
 const read=(page:Page)=>page.evaluate(()=>window.visibilityLab.read().entries);
 const navigate=(page:Page,id:string)=>page.evaluate(id=>window.visibilityLab.navigate(id),id);
 const choose=(page:Page,key:string,value:string)=>control(page,key).selectOption(value);
+for(const native of [false,true])test("rounded preview tiles share one clipping and selection surface ("+(native?"native parts":"fallback")+")",async({page},info)=>{
+  await page.goto(url+"?page=screensaver"+(native?"&nativePresets=1":""));
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await page.evaluate(()=>document.documentElement.style.setProperty("--ha-button-border-radius","28px"));
+  for(const module of ["screensaver","charts","gauges","palette"]){
+    await navigate(page,module);
+    const toggle=control(page,"module-suspension");
+    if(!(await toggle.isChecked()))await toggle.check();
+    const tiles=page.locator("mha-theme-park-editor "+(native?"ha-button.preset":"button.preset"));
+    const tile=tiles.nth(1);
+    const base=native?tile.locator('[part~="base"]'):tile;
+    await expect(base).toBeVisible();
+    await base.click();
+    await expect(tile).toHaveAttribute(native?"data-selected":"aria-pressed","true");
+    const primary=await tile.evaluate(el=>{const probe=document.createElement("span");probe.style.color="var(--primary-color)";el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;});
+    for(const radius of [0,16,28,80]){
+      await page.evaluate(r=>document.documentElement.style.setProperty("--ha-button-border-radius",r+"px"),radius);
+      await expect(base).toHaveCSS("border-top-left-radius",radius+"px");
+      await expect(base).toHaveCSS("border-top-width","2px");
+      await expect(base).toHaveCSS("border-top-style","solid");
+      await expect(base).toHaveCSS("border-top-color",primary);
+      await expect(base).toHaveCSS("overflow","hidden");
+    }
+    await page.evaluate(()=>document.documentElement.style.setProperty("--ha-button-border-radius","28px"));
+    await (native?tiles.first().locator('[part~="base"]'):tiles.first()).focus();
+    await page.keyboard.press("Tab");
+    await expect(base).toBeFocused();
+    await expect(base).toHaveCSS("outline-style","solid");
+    await expect(base).toHaveCSS("outline-width","2px");
+    await expect(base).toHaveCSS("outline-offset","2px");
+    await tile.screenshot({path:info.outputPath(module+"-rounded.png")});
+  }
+});
 test("suspended module only shows the switch; background preferences survive mode changes and suspension",async({page})=>{
   await page.goto(url+"?page=background");
   const module=control(page,"module-suspension");

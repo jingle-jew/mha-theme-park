@@ -6,6 +6,17 @@
 body{margin:0;font:16px system-ui;background:#f5f5f5;color:#222}
 </style>
 <script type="module">
+// Exercise native ::part clipping using the same exported base and label
+// contract as ha-button, while keeping the rest of the fixture lightweight.
+if(new URLSearchParams(location.search).has("nativePresets")){
+  const {LitElement,html,css}=await import("lit");
+  class NativeButton extends LitElement {
+    static properties={disabled:{type:Boolean},accessibleLabel:{},ariaPressed:{}};
+    static styles=css`:host{display:inline-block} button{font:inherit;color:inherit;background:transparent;cursor:pointer;border:none;overflow:visible} span{display:inline-block}`;
+    render(){return html`<button part="base" aria-label=${this.accessibleLabel||""} aria-pressed=${this.ariaPressed||"false"} ?disabled=${this.disabled}><span part="label"><slot></slot></span></button>`;}
+  }
+  customElements.define("ha-button",NativeButton);
+}
 // Model the native HA entity-picker's lazy shadow DOM and its top-label
 // default without starting a separate Home Assistant instance.
 if(new URLSearchParams(location.search).has("nativeWeather")){
