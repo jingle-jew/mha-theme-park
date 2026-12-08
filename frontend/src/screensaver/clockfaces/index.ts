@@ -125,6 +125,19 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
   const dateAt=(x:number,y:number,fill=accent)=>showDate?txt(x,y,11,500,fill,date):nothing;
   const weatherAt=(x:number,y:number,fill=accent)=>weather?svg`<g data-mha-clock-weather=${weather.condition} transform=${"translate("+x+" "+y+")"} color=${fill}><svg x="-26" y="-12" width="15" height="15" viewBox="0 0 24 24">${weatherIcon(weather.condition)}</svg><text x="-7" y="0" font-size="12" font-weight="500" fill=${fill}>${weather.temperature}</text></g>`:nothing;
   const meta=(y=145)=>svg`${dateAt(130,y)}${weatherAt(130,showDate?y+19:y)}`;
+  // A single intrinsically sized row keeps the date, separator and weather
+  // centered together, including when either optional value disappears.
+  const stackMeta=()=>showDate||weather?svg`<foreignObject x="5" y="169" width="250" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font:500 11px system-ui,sans-serif;color:${accent};">
+      <div data-mha-stack-info style="display:flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap;">
+        ${showDate?html`<span data-mha-stack-date style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${date}</span>`:nothing}
+        ${showDate&&weather?html`<span data-mha-stack-separator aria-hidden="true">·</span>`:nothing}
+        ${weather?html`<span data-mha-clock-weather=${weather.condition} style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="display:block;flex-shrink:0;">${weatherIcon(weather.condition)}</svg><span>${weather.temperature}</span>
+        </span>`:nothing}
+      </div>
+    </div>
+  </foreignObject>`:nothing;
   const periodAt=(y:number)=>period?txt(130,y,10,600,accent,period):nothing;
   const digital=(size:number,weight:number,y=113,fill=ink,font="system-ui")=>txt(130,y,size,weight,fill,time,font);
   const hand=(r:number,angle:number,width:number,color:string)=>{const [x,y]=polar(r,angle);return svg`<line x1="130" y1="82" x2=${x} y2=${y} stroke=${color} stroke-width=${width} stroke-linecap="round"/>`;};
@@ -136,7 +149,7 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
       case "air":return svg`${digital(82,200,111)}${periodAt(127)}${meta(145)}`;
       case "outline":return svg`<text x="130" y="108" font-size="78" font-weight="800" text-anchor="middle" letter-spacing="-4" fill="none" stroke=${ink} stroke-width="1.25">${time}</text><path d="M118 122h24" stroke=${accent}/>${periodAt(136)}${meta(151)}`;
       case "editorial":return svg`${dateAt(130,43)}${digital(77,400,112,ink,"Georgia,serif")}<path d="M35 132h190" stroke=${accent} opacity=".55"/>${periodAt(125)}${weatherAt(130,153)}`;
-      case "stack":return svg`${txt(weather?102:130,79,84,850,"url(#"+id+"-stack)",hour)}${txt(weather?102:130,151,84,850,accent,minute)}${period?txt(weather?195:130,weather?105:166,10,600,accent,period):nothing}${weather?weatherAt(195,68):nothing}${dateAt(130,181)}`;
+      case "stack":return svg`${txt(130,79,84,850,"url(#"+id+"-stack)",hour)}${txt(130,151,84,850,accent,minute)}${periodAt(164)}${stackMeta()}`;
       case "monolith":return svg`<text x="130" y="112" font-size="86" font-weight="900" letter-spacing="-5" text-anchor="middle" textLength="226" lengthAdjust="spacingAndGlyphs" fill=${ink}>${time}</text>${periodAt(126)}<rect x="49" y="135" width="162" height="24" rx="12" fill=${accent} opacity=".13"/>${dateAt(130,151,ink)}${weatherAt(130,178)}`;
       case "split":return svg`${!art?svg`<path d="M130 43v85" stroke=${accent} opacity=".6"/>`:nothing}${txt(65,114,76,300,art?base:ink,hour)}${txt(195,114,76,750,ink,minute)}${period?txt(195,129,10,500,ink,period):nothing}${dateAt(195,149,ink)}${weatherAt(195,171,ink)}`;
       case "aurora":return svg`<path d="M-20 150Q65 0 150 90T280 20" fill="none" stroke=${accent} stroke-width="38" opacity=${art?.13:0}/>${digital(82,750,113,"url(#"+id+"-fade)")}${periodAt(127)}${meta(144)}`;

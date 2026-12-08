@@ -28,7 +28,7 @@ test("all fifteen real clockfaces render on mobile and landscape and wake safely
       const clock=page.locator("dialog[open] [data-mha-clockface]");
       await expect(clock).toHaveAttribute("data-mha-clockface",id);
       await expect(clock).toHaveAttribute("aria-label",/8 °C/);
-      await expect(clock.locator("[data-mha-clock-weather=snowy] text")).toHaveText(/8 °C/);
+      await expect(clock.locator("[data-mha-clock-weather=snowy]")).toContainText(/8 °C/);
       const rect=await clock.boundingBox();
       expect(rect).not.toBeNull();
       expect(rect!.x).toBeGreaterThanOrEqual(0);
@@ -40,6 +40,43 @@ test("all fifteen real clockfaces render on mobile and landscape and wake safely
     }
   }
   expect(errors).toEqual([]);
+});
+test("Stack centers date and weather together under both digits",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  for(const viewport of [{width:390,height:844},{width:1280,height:840}]){
+    await page.setViewportSize(viewport);
+    for(const [date,weather] of [[true,true],[true,false],[false,true],[false,false]] as const){
+      await page.evaluate(({date,weather})=>window.clockLab.open("stack",{
+        "screensaver.clockDate":date,"screensaver.clockWeather":weather,"screensaver.clockSize":100
+      }),{date,weather});
+      const clock=page.locator("dialog[open] [data-mha-clockface=stack]");
+      const info=clock.locator("[data-mha-stack-info]");
+      await expect(clock.locator(":scope > text").nth(0)).toHaveAttribute("x","130");
+      await expect(clock.locator(":scope > text").nth(1)).toHaveAttribute("x","130");
+      await expect(clock.locator("[data-mha-stack-date]")).toHaveCount(date?1:0);
+      await expect(clock.locator("[data-mha-clock-weather]")).toHaveCount(weather?1:0);
+      await expect(clock.locator("[data-mha-stack-separator]")).toHaveCount(date&&weather?1:0);
+      if(date||weather){
+        const centered=async()=>{
+          const [face,row]=await Promise.all([clock.boundingBox(),info.boundingBox()]);
+          expect(face&&row).toBeTruthy();
+          expect(Math.abs((row!.x+row!.width/2)-(face!.x+face!.width/2))).toBeLessThan(1.5);
+        };
+        await centered();
+        if(weather){
+          await page.evaluate(()=>window.clockLab.weather("sunny",-123,"°C"));
+          await expect(info).toContainText("-123 °C");
+          await centered();
+          await page.evaluate(()=>window.clockLab.weather("unavailable",0,"°C"));
+          await expect(clock.locator("[data-mha-stack-separator]")).toHaveCount(0);
+          if(date)await centered();else await expect(info).toHaveCount(0);
+          await page.evaluate(()=>window.clockLab.weather("snowy",-8,"°C"));
+        }
+      }else await expect(info).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+  }
 });
 test("weather refreshes while the saver remains open and vanishes if unavailable",async({page})=>{
   await page.goto(url);
