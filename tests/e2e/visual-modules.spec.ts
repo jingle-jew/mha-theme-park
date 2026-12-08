@@ -105,7 +105,7 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await page.goto("/mha-theme-park");
     await page.locator('[data-mha-page="charts"]').click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Plein","Barres verticales","Barres horizontales"]);
-    await page.getByRole("button",{name:"Retour à MHA Theme Park",exact:true}).click();
+    await page.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
     await page.locator('[data-mha-page="gauges"]').click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Slider vertical","Slider horizontal"]);
     const demo=page.locator("#demo-gauge").getByRole("slider");

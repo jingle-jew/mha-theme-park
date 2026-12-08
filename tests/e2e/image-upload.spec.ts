@@ -37,7 +37,7 @@ test("native image upload persists dashboard and device backgrounds",async({page
     },Array.from(image));
     const device=()=>page.evaluate(()=>{const id=(document.querySelector("home-assistant") as any).hass.user.id;return JSON.parse(localStorage.getItem("mha-theme-park:v1:"+id)??"{}").entries??{};});
     await expect.poll(async()=> (await device())["screensaver.image"]?.value).toMatch(path);
-    await expect.poll(async()=> (await device())["screensaver.kind"]?.value).toBe("image");
+    await expect.poll(async()=> (await device())["screensaver.backgroundMode"]?.value).toBe("image");
     const saverUrl=(await device())["screensaver.image"].value;
     await page.reload();
     await expect(picker.locator("img")).toHaveAttribute("src",saverUrl);

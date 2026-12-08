@@ -1,5 +1,5 @@
 import type { Values } from "../registry";
-import { artistic, faceOf } from "../screensaver/clockfaces/model";
+import { backgroundMode, clockColorSource, gradientSource, faceOf } from "../screensaver/clockfaces/model";
 import { barMode } from "../adapters/bar-aggregation";
 
 export type VisibilityContext = {
@@ -12,8 +12,7 @@ const zero=(value:unknown)=>value===0||typeof value==="string"&&/^0(?:\.0+)?(?:p
  * Uncertain native states must not hide controls that can still take effect. */
 export function settingVisible(key:string,{values:v,native:n={}}:VisibilityContext):boolean {
   const clock=v["screensaver.clock"]!==false;
-  const art=clock&&artistic(v);
-  const saverKind=v["screensaver.kind"];
+  const saverKind=backgroundMode(v);
   const bgKind=v["background.kind"]??({"Couleur unie":"solid","Dégradé":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
   const floating=v["sidebar.floating"]===true;
   const notifications=v["sidebar.notificationsFloating"]===true;
@@ -22,11 +21,13 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
   switch(key){
     case "screensaver.clockWeatherEntity":return v["screensaver.clockWeather"]===true;
     case "screensaver.clockFormat":return !["dial","dot"].includes(faceOf(v));
-    case "screensaver.kind":return !art;
-    case "screensaver.color":return !art&&(saverKind==="solid"||saverKind==="gradient");
-    case "screensaver.end":return !art&&saverKind==="gradient";
-    case "screensaver.image":return !art&&saverKind==="image";
-    case "screensaver.blur":return art||saverKind==="image"||saverKind==="gradient";
+    case "screensaver.kind":case "screensaver.clockArt":return false;
+    case "screensaver.clockPalette":case "screensaver.clockColor":case "screensaver.clockAccent":return clockColorSource(v)==="custom";
+    case "screensaver.gradientSource":return saverKind==="gradient";
+    case "screensaver.color":return saverKind==="solid"||saverKind==="gradient"&&gradientSource(v)==="custom";
+    case "screensaver.end":return saverKind==="gradient"&&gradientSource(v)==="custom";
+    case "screensaver.image":return saverKind==="image";
+    case "screensaver.blur":return saverKind!=="original";
     case "background.color":return v["background.kind"]==="solid"||v["background.kind"]==="gradient";
     case "background.end":case "background.angle":return v["background.kind"]==="gradient";
     case "background.image":return v["background.kind"]==="image";

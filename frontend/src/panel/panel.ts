@@ -5,7 +5,7 @@ import { Draft } from "../draft";
 import { AutoSaveQueue } from "../autosave";
 import { isDashboard, navigate, type Hass } from "../ha";
 import { getDocument, resolveDevice, resolveDeviceRaw, deviceScope, sameKey, type DocumentKey } from "../preferences";
-import { definitions, setting, validValue, makeBackground, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
+import { definitions, setting, validValue, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
 import { moduleIds, moduleOf, modules, owns, suspensionKey, visualKeys, type ModuleId } from "../modules/registry";
 import { exportYaml, makePreset, parsePreset, planImport, type Preset, type TransferChange } from "../modules/transfer";
 import { cssNameForKey, validCssName } from "../advanced/validation";
@@ -13,7 +13,9 @@ import { cssCycles, directPreference, discoverVariables, mappedVariables, variab
 import { runtime } from "../runtime";
 import { inheritedAppearance } from "../adapters/inheritance";
 import type { ScreenSaver } from "../screensaver/saver";
-import { artistic, clockBackground, clockDefaults, clockPalette, clockfaces, faceOf, renderClockface } from "../screensaver/clockfaces";
+import { clockDefaults, clockPalette, clockfaces, faceOf, renderClockface, saverBackground } from "../screensaver/clockfaces";
+import { backgroundMode, clockColorSource, gradientSource, saverDim } from "../screensaver/clockfaces/model";
+import { saverTheme } from "../screensaver/theme";
 import { generatePalette, palettes } from "./palette";
 import { appearancePreview } from "./preview";
 import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
@@ -32,6 +34,10 @@ import { groups, pageFromPath, pageInfo, pageLink, pageModules, ownsPage, plainN
 const tabNames = { home: "Studio", transfer: "Importer / exporter", diagnostic: "Diagnostics" };
 
 const descriptions: Record<string, string> = {
+  "screensaver.backgroundMode": "Le fond original reprend le design du cadran. Les autres fonds sont indépendants.",
+  "screensaver.gradientSource": "La palette MHA active génère automatiquement le dégradé. Personnalisé conserve vos deux couleurs.",
+  "screensaver.clockColorSource": "Les couleurs du cadran peuvent suivre le thème MHA ou être personnalisées indépendamment du fond.",
+  "screensaver.blur": "Floute le fond et, s’il est translucide, l’interface Home Assistant derrière lui. Le cadran reste net.",
   "charts.barInterval": "Automatique adapte le nombre d’échantillons à la taille et à la période du graphique. Sans réglage, les courbes restent natives et les barres utilisent le mode automatique. Aucun désactive l’agrégation.",
   "charts.barMethod": "Moyenne des échantillons par défaut. La somme convient uniquement aux quantités additives par intervalle, pas aux températures, puissances instantanées ni compteurs cumulatifs.",
   "charts.barSpacing": "Espace entre les groupes de barres. Valeur par défaut : 30 %. Les données Recorder ne sont jamais modifiées.",
@@ -130,7 +136,7 @@ class ThemeParkEditor extends LitElement {
   #variableModified = false;
   #variableLimit = 60;
   #newVariable = "";
-  #exportName = "MHA Theme Park";
+  #exportName = "Theme Park";
   #exportModules = new Set<ModuleId>(moduleIds);
   #importModules = new Set<ModuleId>();
   #importText = "";
@@ -455,8 +461,10 @@ class ThemeParkEditor extends LitElement {
       const { ScreenSaver } = await import("../screensaver/saver");
       if (!this.isConnected) return;
       this.#saver ??= new ScreenSaver();
-      const values = {...clockDefaults,"screensaver.clock":true,...Object.fromEntries(Object.entries(draft.document.entries).map(([key, entry]) => [key, entry.value]))};
-      if (!this.#saver.open(values, () => undefined, true)) throw Error();
+      const mode=this.#mode||runtime.mode;
+      const board=this.#previewDashboard||this.#dashboards()[0]?.[0];
+      const values={...clockDefaults,"screensaver.clock":true,...resolveDevice(draft.document,board,mode)};
+      if (!this.#saver.open(values, () => undefined, true,mode)) throw Error();
     } catch {
       this.#notice = "Cette fenêtre ne peut pas afficher l’aperçu de la veille.";
       this.requestUpdate();
@@ -650,7 +658,7 @@ class ThemeParkEditor extends LitElement {
     const effectiveValues = resolveDevice(profile, preferredBoard || undefined, mode);
     const storedValues = resolveDeviceRaw(profile, preferredBoard || undefined, mode);
     const values = {...effectiveValues,...Object.fromEntries(Object.entries(storedValues).filter(([key])=>ownsPage(tab,key)&&!key.startsWith("module.")))};
-    const saverValues:Values={...clockDefaults,"screensaver.clock":true,...values};
+    const saverValues:Values=tab==="screensaver"?saverTheme({...clockDefaults,"screensaver.clock":true,...values},mode,runtime.mode):values;
     const stateKey = suspensionKey(tab);
     const moduleSuspended = storedValues[stateKey] === true;
     const moduleTitle = moduleSuspended ? "Activer ce module" : "Désactiver ce module";
@@ -677,10 +685,12 @@ class ThemeParkEditor extends LitElement {
       const general = profile.entries[key];
       const resettable = !!def.modes && !this.#mode && (!!profile.entries[`${key}@light`] || !!profile.entries[`${key}@dark`]);
       const fallbackValues={...saverValues};delete fallbackValues[key];
-      const clockInherited:Value|undefined=key==="screensaver.clockArt"?artistic(fallbackValues):
+      const clockInherited:Value|undefined=key==="screensaver.backgroundMode"?backgroundMode(fallbackValues):
+        key==="screensaver.clockColorSource"?clockColorSource(fallbackValues):
+        key==="screensaver.gradientSource"?gradientSource(fallbackValues):
         key==="screensaver.clockColor"?clockPalette(fallbackValues)[1]:
         key==="screensaver.clockAccent"?clockPalette(fallbackValues)[2]:
-        key==="screensaver.dim"?artistic(saverValues)&&saverValues["screensaver.clock"]===true?0:78:clockDefaults[key];
+        key==="screensaver.dim"?saverDim(fallbackValues):clockDefaults[key];
       const inheritedValue = clockInherited!==undefined?formatted(clockInherited,def):def.modes && general && this.#mode ? formatted(general.value, def) :
         resettable ? formatted(values[key], def) : key === "native.calendar" && !profile.entries[entryKey] && values[key] !== undefined ? formatted(values[key], def) : this.#inherit(key, def, inherited, native);
       const imageScope=JSON.stringify([profile.owner,profile.dashboard,entryKey,hass?.user?.id]);
@@ -690,10 +700,11 @@ class ThemeParkEditor extends LitElement {
         setImage:(value,uploaded)=>{
           if(!sameKey(this.#draft().document,profile)||this.#tab!==tab)return;
           this.#set(entryKey,def,value);
-          if(uploaded&&value){const kind=key.replace(/\.image$/,".kind");if(definitions[kind])this.#set(kind,definitions[kind]!,"image");}
+          if(uploaded&&value){const kind=key==="screensaver.image"?"screensaver.backgroundMode":key.replace(/\.image$/,".kind");if(definitions[kind])this.#set(kind,definitions[kind]!,"image");}
         },
         openColor:def.type==="color"?()=>{this.#dialog={kind:"color",key:entryKey,def,raw:String(profile.entries[entryKey]?.value??""),inherited:inheritedValue};this.requestUpdate();}:undefined,
-        id: entryKey, entry: profile.entries[entryKey], def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
+        id: entryKey, entry: key==="screensaver.backgroundMode"&&saverValues["screensaver.clock"]===false&&profile.entries[entryKey]?.value==="original"?undefined:profile.entries[entryKey],
+        def: key==="screensaver.backgroundMode"&&saverValues["screensaver.clock"]===false?{...def,choices:def.choices?.filter(choice=>choice!=="original")}:def, inherited: inheritedValue, raw: this.#errors.get(entryKey),
         description: descriptions[key], resettable, dashboards: board,
         set: (value) => this.#set(entryKey, def, value),
         invalid: (raw) => { this.#errors.set(entryKey, raw); this.requestUpdate(); },
@@ -705,13 +716,13 @@ class ThemeParkEditor extends LitElement {
       <h3>Cadrans</h3><p class="description">Quinze designs · aperçu à l’heure actuelle. La palette et le fond artistique peuvent être personnalisés.</p>
       <div class="visual-catalog clock-catalog">${clockfaces.map(([id,label])=>{
         const sample:Values={...saverValues,"screensaver.clockStyle":id};
-        const art=artistic(sample);
-        const bg=art?clockBackground(sample):makeBackground(sample["screensaver.kind"],sample["screensaver.color"],sample["screensaver.end"],sample["screensaver.image"])??"#111214";
-        const dim=Number(profile.entries["screensaver.dim"]?.value??(art?0:78));
-        const blur=parseFloat(String(sample["screensaver.blur"]??0))/4;
+        if(!profile.entries["screensaver.dim"])delete sample["screensaver.dim"];
+        const bg=saverBackground(sample);
+        const blur=bg.blur/4,backdrop=bg.backdropBlur/4;
         return presetButton(this.#ui,label,html`<div class="clockface-sample">
-          <span class="clockface-backdrop" style=${styleMap({background:bg,filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
-          <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+dim+"%)"})}></span>
+          ${bg.translucent?html`<span class="clockface-context" style=${styleMap({filter:"blur("+backdrop+"px)",inset:-Math.ceil(backdrop*3)+"px"})}></span>`:nothing}
+          <span class="clockface-backdrop" style=${styleMap({background:bg.background,filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
+          <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+bg.dim+"%)"})}></span>
           ${renderClockface(sample,new Date(),hass)}
         </div><span class="preset-name">${label}</span>`,faceOf(saverValues)===id,()=>this.#set("screensaver.clockStyle",definitions["screensaver.clockStyle"]!,id));
       })}</div>
@@ -843,7 +854,7 @@ class ThemeParkEditor extends LitElement {
       const dirty = drafts.get(keyOf(key))?.dirtyFor(entry => ownsPage(id, entry));
       return dirty ? "Brouillon" : suspended ? "Suspendu" : partial ? "Partiellement actif" : count ? `${count} réglage(s) personnalisé(s)` : undefined;
     };
-    return html`<div class="native-library" aria-label="Sections de MHA Theme Park">
+    return html`<div class="native-library" aria-label="Sections de Theme Park">
       ${groups.map(group => {
         const rows=group.pages.filter(id=>!configTab(id)||availableModules().includes(id)).map(id=>this.#link(id,configTab(id)?status(id):undefined));
         const list=this.#ui.available("ha-list-nav") ? html`<ha-list-nav .ariaLabel=${group.label}>${rows}</ha-list-nav>` : html`<nav class="native-list-fallback" aria-label=${group.label}>${rows}</nav>`;
@@ -855,10 +866,10 @@ class ThemeParkEditor extends LitElement {
   protected render() {
     const tab = this.#tab;
     const draft = this.#draft();
-    const title = tab === "home" ? "MHA Theme Park" : tabName(tab);
-    const back = this.#ui.available("ha-icon-button") ? html`<ha-icon-button slot="navigationIcon" .label=${"Retour à MHA Theme Park"} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</ha-icon-button>` :
-      html`<button slot="navigationIcon" aria-label="Retour à MHA Theme Park" @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</button>`;
-    const content=html`<main aria-label="Réglages de MHA Theme Park" class=${tab==="home"?"native-home":""}>
+    const title = tab === "home" ? "Theme Park" : tabName(tab);
+    const back = this.#ui.available("ha-icon-button") ? html`<ha-icon-button slot="navigationIcon" .label=${"Retour à Theme Park"} @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</ha-icon-button>` :
+      html`<button slot="navigationIcon" aria-label="Retour à Theme Park" @click=${()=>this.#changeTab("home")}>${glyph("mdi:arrow-left")}</button>`;
+    const content=html`<main aria-label="Réglages de Theme Park" class=${tab==="home"?"native-home":""}>
         ${configTab(tab) ? html`<p class="page-description">${pageInfo(tab).description}</p>` : nothing}
         ${autosave.failures.filter(f=>f!==draft||tab==="home"||tab==="diagnostic").map(f=>html`<ha-alert alert-type="warning">Une sauvegarde est en attente pour sur cet appareil.
           ${nativeButton(this.#ui,"Réessayer",()=>void autosave.retry(f))}

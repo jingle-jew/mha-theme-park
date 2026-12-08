@@ -2,6 +2,7 @@ import {test,expect} from "@playwright/test";
 import {createServer,type ViteDevServer} from "vite";
 import type {AddressInfo} from "node:net";
 import type {Values} from "../../frontend/src/registry";
+import {PNG} from "pngjs";
 const clockfaces=["classic","air","outline","editorial","stack","monolith","split","aurora","dial","dot","flip","orbit","eclipse","horizon","liquid-glass"];
 declare global {
   interface Window {
@@ -66,5 +67,28 @@ test("date, size, opacity, art and position are adjustable",async({page})=>{
   await expect(dialog.locator("[data-mha-saver-background]")).toHaveCSS("background-color","rgb(18, 52, 86)");
   await expect(dialog.locator("time")).toHaveCSS("align-self","start");
   expect((await clock.boundingBox())!.width).toBeLessThan(500);
+  await page.keyboard.press("Escape");
+});
+test("translucent solid backdrop blurs the real page without filtering the clock",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  await page.evaluate(()=>{
+    const pattern=document.createElement("div");
+    pattern.style.cssText="position:fixed;inset:0;background:repeating-linear-gradient(90deg,#000 0 8px,#fff 8px 16px);z-index:1000";
+    document.body.append(pattern);
+    window.clockLab.open("classic",{"screensaver.backgroundMode":"solid","screensaver.color":"#33445540","screensaver.blur":"0px","screensaver.dim":0});
+  });
+  const contrast=async()=>{
+    const png=PNG.sync.read(await page.screenshot({clip:{x:20,y:20,width:128,height:8}}));
+    const red=Array.from({length:128},(_,x)=>png.data[x*4]!);
+    return Math.max(...red)-Math.min(...red);
+  };
+  const sharp=await contrast();
+  await page.evaluate(()=>window.clockLab.open("classic",{"screensaver.backgroundMode":"solid","screensaver.color":"#33445540","screensaver.blur":"16px","screensaver.dim":0}));
+  const dialog=page.locator("dialog[open]");
+  expect(await dialog.evaluate(el=>getComputedStyle(el,"::backdrop").backdropFilter)).toBe("blur(16px)");
+  await expect(dialog.locator("time")).toHaveCSS("filter","none");
+  expect(sharp).toBeGreaterThan(100);
+  expect(await contrast()).toBeLessThan(sharp/2);
   await page.keyboard.press("Escape");
 });

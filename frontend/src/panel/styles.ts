@@ -170,7 +170,8 @@ export const panelStyles = css`
   .clock-gallery { padding-block: 12px; }
   .clock-gallery h3 { margin: 0; font-size: 1rem; }
   .clockface-sample { display:block; position:relative; overflow:hidden; isolation:isolate; width:100%; aspect-ratio:26/19; }
-  .clockface-backdrop,.clockface-veil { position:absolute; inset:0; pointer-events:none; }
+  .clockface-context,.clockface-backdrop,.clockface-veil { position:absolute; inset:0; pointer-events:none; }
+  .clockface-context { background:repeating-linear-gradient(0deg,transparent 0 12px,var(--divider-color,#aaa) 13px 14px,transparent 15px 27px),linear-gradient(90deg,var(--secondary-background-color,#ddd) 23%,var(--primary-background-color,#eee) 23%); }
   .clockface-backdrop { background-size:cover!important; background-position:center!important; }
   .clockface-sample > svg { position:relative; display:block; width:100%; height:100%; }
   ha-button.preset { width: 100%; min-width: 0; display: block; }

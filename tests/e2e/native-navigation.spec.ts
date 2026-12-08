@@ -2,7 +2,7 @@ import {swatch,chooseColor,expectSwatch} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 const item=(page:Page,id:string)=>page.locator(`[data-mha-page="${id}"]`);
-const back=(page:Page)=>page.getByRole("button",{name:"Retour à MHA Theme Park",exact:true});
+const back=(page:Page)=>page.getByRole("button",{name:"Retour à Theme Park",exact:true});
 const editor=(page:Page)=>page.locator("mha-theme-park-editor");
 const title=(page:Page,name:string)=>editor(page).getByRole("heading",{name,exact:true,level:1});
 test.beforeEach(async({page})=>{
@@ -11,7 +11,7 @@ test.beforeEach(async({page})=>{
 });
 test("native categorized home, history and direct routes",async({page})=>{
   await page.goto("/mha-theme-park");
-  await expect(title(page,"MHA Theme Park")).toBeVisible();
+  await expect(title(page,"Theme Park")).toBeVisible();
   await expect(editor(page).locator("ha-list-nav")).toHaveCount(4);
   await expect(editor(page).locator("ha-list-item-button")).toHaveCount(15);
   await expect(item(page,"charts")).toBeVisible();
@@ -19,20 +19,20 @@ test("native categorized home, history and direct routes",async({page})=>{
   await expect(page).toHaveURL(/\/mha-theme-park\/charts$/);
   await expect(title(page,"Graphiques")).toBeVisible();
   await page.goBack();
-  await expect(title(page,"MHA Theme Park")).toBeVisible();
+  await expect(title(page,"Theme Park")).toBeVisible();
   await page.goForward();
   await expect(title(page,"Graphiques")).toBeVisible();
   await page.reload();
   await expect(title(page,"Graphiques")).toBeVisible();
   await back(page).click();
-  await expect(title(page,"MHA Theme Park")).toBeVisible();
+  await expect(title(page,"Theme Park")).toBeVisible();
   await item(page,"portee").click();
   await expect(page).toHaveURL(/\/mha-theme-park\/scope$/);
   await expect(title(page,"Portée")).toBeVisible();
   await page.goto("/mha-theme-park/gauges");
   await expect(title(page,"Jauges")).toBeVisible();
   await page.goto("/mha-theme-park/unknown");
-  await expect(title(page,"MHA Theme Park")).toBeVisible();
+  await expect(title(page,"Theme Park")).toBeVisible();
 });
 test("module draft survives native navigation without saving",async({page})=>{
   const auth=await login(),ws=await connect(auth);

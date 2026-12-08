@@ -2,7 +2,9 @@ import { html, svg, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { Hass } from "../../ha";
 import { definitions, validValue, type Values } from "../../registry";
-import { artistic, faceOf, type Clockface } from "./model";
+import { artistic, backgroundMode, clockColorSource, gradientSource, faceOf, saverDim, type Clockface } from "./model";
+import { automaticGradient, mhaColors, translucentColor } from "../theme";
+import { makeBackground } from "../../registry";
 export { artistic, faceOf, clockfaces } from "./model";
 export type { Clockface } from "./model";
 type Palette = readonly [string,string,string];
@@ -29,26 +31,43 @@ export const clockDefaults: Values = {
 export function clockPalette(values:Values):Palette {
   const face=faceOf(values);
   const selected=values["screensaver.clockPalette"];
-  const palette=typeof selected==="string"&&Object.hasOwn(palettes,selected)?palettes[selected]!:colors[face];
+  const source=clockColorSource(values);
+  const mha=mhaColors(values);
+  if(source==="mha")return [mha.surface,mha.primary,mha.accent];
+  const palette=source==="custom"&&typeof selected==="string"&&Object.hasOwn(palettes,selected)?palettes[selected]!:colors[face];
   const custom=(key:string,fallback:string)=>{
     const value=values[key];
-    return typeof value==="string"&&validValue(definitions[key]!,value)?value:fallback;
+    return source==="custom"&&typeof value==="string"&&validValue(definitions[key]!,value)?value:fallback;
   };
-  const darkInk=!artistic(values)&&["editorial","dot","horizon"].includes(face)&&(!selected||selected==="auto");
+  const darkInk=!artistic(values)&&["editorial","dot","horizon"].includes(face)&&(source==="original"||!selected||selected==="auto");
   return [palette[0],custom("screensaver.clockColor",darkInk?"#f6f6f8":palette[1]),custom("screensaver.clockAccent",darkInk?"#b9c7d3":palette[2])];
 }
 export function clockBackground(values:Values):string {
   const [base,ink,accent]=clockPalette(values);
+  const useMha=clockColorSource(values)==="mha";
+  const {secondary,primary}=mhaColors(values);
   switch(faceOf(values)){
-    case "air":return "linear-gradient(155deg,"+base+",#101619)";
+    case "air":return "linear-gradient(155deg,"+base+","+(useMha?secondary:"#101619")+")";
     case "split":return "linear-gradient(90deg,"+ink+" 50%,"+base+" 50%)";
-    case "aurora":return "radial-gradient(ellipse at 20% 15%,#376489,transparent 62%),radial-gradient(ellipse at 85% 65%,color-mix(in srgb,"+accent+" 44%,transparent),transparent 65%),"+base;
-    case "dial":return "radial-gradient(circle,#292b30,"+base+")";
-    case "liquid-glass":return "radial-gradient(ellipse at 85% 10%,"+accent+",transparent 57%),radial-gradient(ellipse at 5% 90%,#96bfd4,transparent 60%),"+base;
+    case "aurora":return "radial-gradient(ellipse at 20% 15%,"+(useMha?primary:"#376489")+",transparent 62%),radial-gradient(ellipse at 85% 65%,color-mix(in srgb,"+accent+" 44%,transparent),transparent 65%),"+base;
+    case "dial":return "radial-gradient(circle,"+(useMha?secondary:"#292b30")+","+base+")";
+    case "liquid-glass":return "radial-gradient(ellipse at 85% 10%,"+accent+",transparent 57%),radial-gradient(ellipse at 5% 90%,"+(useMha?primary:"#96bfd4")+",transparent 60%),"+base;
     case "stack":return "radial-gradient(circle at 90% 0%,color-mix(in srgb,"+accent+" 12%,transparent),transparent 52%),"+base;
-    case "horizon":return "radial-gradient(ellipse at 28% 150%,#483344 0 49%,transparent 49.5%),radial-gradient(ellipse at 83% 155%,"+accent+" 0 60%,transparent 60.5%),radial-gradient(ellipse at 15% 145%,#b97063 0 57%,transparent 57.5%),radial-gradient(circle at 83% 19%,#f8d397 0 19%,transparent 19.5%),"+base;
+    case "horizon":return "radial-gradient(ellipse at 28% 150%,"+(useMha?secondary:"#483344")+" 0 49%,transparent 49.5%),radial-gradient(ellipse at 83% 155%,"+accent+" 0 60%,transparent 60.5%),radial-gradient(ellipse at 15% 145%,"+(useMha?primary:"#b97063")+" 0 57%,transparent 57.5%),radial-gradient(circle at 83% 19%,"+(useMha?ink:"#f8d397")+" 0 19%,transparent 19.5%),"+base;
     default:return base;
   }
+}
+/** A single composition shared by gallery, full preview and idle screen. */
+export function saverBackground(values:Values) {
+  const mode=backgroundMode(values);
+  const automatic=mode==="gradient"&&gradientSource(values)==="mha";
+  const background=mode==="original"?clockBackground(values):automatic?automaticGradient(values):
+    makeBackground(mode,values["screensaver.color"],values["screensaver.end"],values["screensaver.image"])??"transparent";
+  const raw=values["screensaver.blur"];
+  const blur=(mode!=="original"||values["screensaver.backgroundMode"]===undefined)&&typeof raw==="string"&&/^\d+(?:\.\d+)?px$/.test(raw)?Math.min(32,Math.max(0,parseFloat(raw))):0;
+  const backdrop=mode==="solid"?translucentColor(values["screensaver.color"]):
+    mode==="gradient"&&(automatic?Object.values(mhaColors(values)).some(translucentColor):translucentColor(values["screensaver.color"])||translucentColor(values["screensaver.end"]));
+  return {mode,background,blur,backdropBlur:backdrop?blur:0,dim:saverDim(values),translucent:backdrop||background==="transparent"};
 }
 export function clockTime(now:Date,values:Values,locale?:string) {
   const format=values["screensaver.clockFormat"];

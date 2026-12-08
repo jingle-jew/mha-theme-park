@@ -1,7 +1,8 @@
-import { makeBackground, type Values } from "../registry";
+import type { Mode, Values } from "../registry";
 import { render } from "lit";
 import { currentHass } from "../ha";
-import { artistic, clockBackground, faceOf, renderClockface } from "./clockfaces";
+import { faceOf, renderClockface, saverBackground } from "./clockfaces";
+import { saverTheme } from "./theme";
 
 export class ScreenSaver {
   #dialog?: HTMLDialogElement;
@@ -9,17 +10,22 @@ export class ScreenSaver {
 
   get active(): boolean { return this.#dialog?.open === true; }
 
-  open(values: Values, close: () => void, preview = false): boolean {
+  open(values: Values, close: () => void, preview = false, mode:Mode=currentHass()?.themes?.darkMode?"dark":"light"): boolean {
     this.close();
     if (typeof HTMLDialogElement.prototype.showModal !== "function") return false;
     const dialog = document.createElement("dialog");
     dialog.dataset.mhaOwned = "";
     dialog.dataset.mhaSaver = preview ? "preview" : "active";
     dialog.setAttribute("aria-label", preview ? "Aperçu de la veille" : "Écran de veille");
-    const base = makeBackground(values["screensaver.kind"], values["screensaver.color"], values["screensaver.end"], values["screensaver.image"]);
-    const art=values["screensaver.clock"]===true&&artistic(values);
-    const dim = typeof values["screensaver.dim"] === "number" ? values["screensaver.dim"] : art?0:78;
+    const themed=saverTheme(values,mode,currentHass()?.themes?.darkMode===undefined?mode:currentHass()?.themes?.darkMode?"dark":"light");
+    const {background:paint,blur,backdropBlur,dim}=saverBackground(themed);
     dialog.style.cssText = "box-sizing:border-box;position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:none;overflow:hidden;background:transparent;color:white;";
+    // The modal is in the top layer. Its native backdrop is the layer that
+    // actually samples Home Assistant behind it, not the clock or image.
+    const backdropStyle=document.createElement("style");
+    const backdropFilter=backdropBlur>0?"blur("+backdropBlur+"px)":"none";
+    backdropStyle.textContent="dialog[data-mha-saver="+dialog.dataset.mhaSaver+"]::backdrop{background:transparent!important;backdrop-filter:"+backdropFilter+"!important;-webkit-backdrop-filter:"+backdropFilter+"!important}";
+    dialog.append(backdropStyle);
     const button = document.createElement("button");
     button.type = "button";
     button.autofocus = true;
@@ -31,14 +37,11 @@ export class ScreenSaver {
     const background = document.createElement("span");
     background.dataset.mhaSaverBackground = "";
     background.setAttribute("aria-hidden", "true");
-    const rawBlur = values["screensaver.blur"];
-    const blur = typeof rawBlur === "string" && /^\d+(?:\.\d+)?px$/.test(rawBlur)
-      ? Math.min(32, Math.max(0, parseFloat(rawBlur))) : 0;
     background.style.cssText = "position:absolute;pointer-events:none;background-size:cover;background-position:center;";
     background.style.inset = `${-Math.ceil(blur * 3)}px`;
-    if (base) background.style.backgroundImage = values["screensaver.kind"] === "solid" ? "none" : base;
-    if (base && values["screensaver.kind"] === "solid") background.style.backgroundColor = base;
-    if (art) {background.style.background = clockBackground(values);background.style.backgroundSize="cover";background.style.backgroundPosition="center";}
+    background.style.background=paint;
+    background.style.backgroundSize="cover";
+    background.style.backgroundPosition="center";
     if (blur > 0) background.style.filter = `blur(${blur}px)`;
     button.append(background);
     const veil = document.createElement("span");
@@ -56,7 +59,7 @@ export class ScreenSaver {
       const update = () => {
         const now = new Date();
         clock.dateTime = now.toISOString();
-        render(renderClockface(values,now,currentHass(),preview?"preview":"active"),clock);
+        render(renderClockface(themed,now,currentHass(),preview?"preview":"active"),clock);
         if(values["screensaver.clockOled"]===true){
           const phase=Math.floor(now.getTime()/60000)%9;
           clock.style.transform="translate("+((phase%3)-1)*6+"px,"+(Math.floor(phase/3)-1)*6+"px)";

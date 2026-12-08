@@ -2,12 +2,12 @@
   "config": {
     "step": {
       "user": {
-        "title": "MHA Theme Park",
+        "title": "Theme Park",
         "description": "Add an editor for optional customizations to your Home Assistant frontend."
       }
     },
     "abort": {
-      "already_configured": "MHA Theme Park is already installed."
+      "already_configured": "Theme Park is already installed."
     }
   }
 }

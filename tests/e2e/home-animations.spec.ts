@@ -43,7 +43,7 @@ test("home rows share native settings motion and respect animation preferences",
     for(const child of children)await expect(child).toHaveCSS("transform","none");
     await row.click();
     await expect(page).toHaveURL(/\/mha-theme-park\/palette$/);
-    await page.getByRole("button",{name:"Retour à MHA Theme Park",exact:true}).click();
+    await page.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
     await expect(row).toBeVisible();
   }finally{await put(old?.entries??{});ws.close();}
 });

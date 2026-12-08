@@ -32,7 +32,7 @@ class PanelLoader extends HTMLElement {
       this.style.minWidth = "0";
       this.replaceChildren(this.#panel);
     } catch {
-      this.textContent = "Le panneau MHA Theme Park n’a pas pu se charger. Ajoutez ?mha_safe=1 à l’adresse pour reprendre la main.";
+      this.textContent = "Le panneau Theme Park n’a pas pu se charger. Ajoutez ?mha_safe=1 à l’adresse pour reprendre la main.";
     }
   }
 }

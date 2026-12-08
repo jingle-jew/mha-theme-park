@@ -47,7 +47,7 @@ export class ScreenSaverController {
     if(document.querySelector("dialog[data-mha-saver=preview][open]")){this.#activity();return;}
     const remaining=this.#idleDelay-(Date.now()-this.#lastActivity);
     if(remaining>0){this.#idle=window.setTimeout(this.#sleep,remaining);return;}
-    if(!this.saver.open(this.#env.values,this.#activity)){this.#failed=true;this.#activity();}
+    if(!this.saver.open(this.#env.values,this.#activity,false,this.#env.mode)){this.#failed=true;this.#activity();}
     this.changed();
   };
   #navigation=()=>{this.saver.close();this.#activity();};

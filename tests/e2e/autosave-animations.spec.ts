@@ -53,7 +53,7 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await saved("module.cards.suspended",false);
     await setVisualSlider(slider,40);
     // Internal navigation must flush a pending value.
-    await editor.getByRole("button",{name:"Retour à MHA Theme Park",exact:true}).click();
+    await editor.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
     await saved("cards.opacity",60);
     await page.goto("/mha-theme-park/screensaver");
     await expect(toggle).toBeVisible();if(!await toggle.evaluate((e:any)=>e.checked))await toggle.click();

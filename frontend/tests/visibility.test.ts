@@ -8,10 +8,10 @@ describe("contextual settings",()=>{
     for(const kind of ["solid","gradient","image"]){
       for(const prefix of ["background","screensaver"]){
         const v={[prefix+".kind"]:kind};
-        expect(visible(prefix+".color",v)).toBe(kind!=="image");
-        expect(visible(prefix+".end",v)).toBe(kind==="gradient");
+        expect(visible(prefix+".color",v)).toBe(kind==="solid"||prefix==="background"&&kind==="gradient");
+        expect(visible(prefix+".end",v)).toBe(prefix==="background"&&kind==="gradient");
         expect(visible(prefix+".image",v)).toBe(kind==="image");
-        expect(visible(prefix+".blur",v)).toBe(kind!=="solid");
+        expect(visible(prefix+".blur",v)).toBe(prefix==="screensaver"||kind!=="solid");
         expect(visible(prefix+".dim",v)).toBe(true);
       }
     }
@@ -23,6 +23,7 @@ describe("contextual settings",()=>{
   it("respects clock, artistic background, format and weather dependencies",()=>{
     const v={"screensaver.kind":"image","screensaver.clockStyle":"horizon"};
     expect(visible("screensaver.kind",v)).toBe(false);
+    expect(visible("screensaver.backgroundMode",v)).toBe(true);
     expect(visible("screensaver.image",v)).toBe(false);
     expect(visible("screensaver.image",{...v,"screensaver.clockArt":false})).toBe(true);
     expect(visible("screensaver.image",{...v,"screensaver.clock":false})).toBe(true);
@@ -31,6 +32,12 @@ describe("contextual settings",()=>{
     expect(visible("screensaver.clockWeatherEntity")).toBe(false);
     expect(visible("screensaver.clockWeatherEntity",{"screensaver.clockWeather":true})).toBe(true);
     expect(visible("screensaver.clockWeatherEntity",{"screensaver.clockWeather":true,"screensaver.clock":false})).toBe(false);
+    expect(visible("screensaver.blur",{"screensaver.backgroundMode":"solid"})).toBe(true);
+    expect(visible("screensaver.blur",{"screensaver.backgroundMode":"original"})).toBe(false);
+    expect(visible("screensaver.color",{"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"mha"})).toBe(false);
+    expect(visible("screensaver.end",{"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"custom"})).toBe(true);
+    expect(visible("screensaver.clockColor",{"screensaver.clockColorSource":"mha"})).toBe(false);
+    expect(visible("screensaver.clockColor",{"screensaver.clockColorSource":"custom"})).toBe(true);
   });
   it("handles frame, sidebar, header, tabs and card dependencies",()=>{
     expect(visible("frame.margin")).toBe(false);

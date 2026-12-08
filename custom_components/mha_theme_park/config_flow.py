@@ -3,7 +3,7 @@
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 
-from .const import DOMAIN
+from .const import DOMAIN, NAME
 
 
 class ThemeParkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -16,5 +16,5 @@ class ThemeParkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         if user_input is not None:
-            return self.async_create_entry(title="MHA Theme Park", data={})
+            return self.async_create_entry(title=NAME, data={})
         return self.async_show_form(step_id="user")

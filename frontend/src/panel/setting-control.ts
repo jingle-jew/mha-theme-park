@@ -11,6 +11,7 @@ import { type Definition, type Entry, type Value, validValue } from "../registry
 
 export const choiceNames: Record<string, string> = {
   graphite:"Graphite",pastel:"Pastel",forest:"Forêt",ocean:"Océan",cream:"Crème",sunset:"Coucher de soleil",
+  original:"Original",mha:"Palette MHA automatique",custom:"Personnalisé",
   top:"Haut",center:"Centre",bottom:"Bas","12":"12 h","24":"24 h",
   left: "Gauche", right: "Droite", native: "Natif", outline: "Contour", filled: "Rempli", soft: "Soft", none: "Aucun", lifted: "Marquée", "neumorphism-in": "Neumorphism In", "neumorphism-out": "Neumorphism Out",
   underline: "Souligné", pills: "Pills remplies", hidden: "Masqué", name: "Nom", icon: "Icône",
@@ -111,7 +112,7 @@ function editor(control: Control): TemplateResult {
     return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Oui",changed:next=>control.set(next)});
   }
   if(def.type==="enum") {
-    const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="charts.barInterval";
+    const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="charts.barInterval"||id==="screensaver.backgroundMode"||id==="screensaver.gradientSource"||id==="screensaver.clockColorSource";
     const defaultLabel=entry?"Par défaut":explicitParent&&control.inherited?"Hérité : "+control.inherited:control.inherited||"Non déterminé";
     const choices=[{value:"__mha_inherited__",label:defaultLabel},...(def.choices??[])
       .map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?"Soleil (sun.sun)":choiceNames[choice]??choice}))

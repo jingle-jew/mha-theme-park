@@ -1,6 +1,6 @@
 {
   "domain": "mha_theme_park",
-  "name": "MHA Theme Park",
+  "name": "Theme Park",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],

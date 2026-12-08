@@ -49,7 +49,7 @@ async function openTab(page: Page, name: string) {
   if (!id) throw Error("Unknown module " + name);
   if (new URL(page.url()).pathname === pagePath(id)) return;
   if (new URL(page.url()).pathname !== pagePath("home")) {
-    await page.getByRole("button", { name: "Retour à MHA Theme Park", exact: true }).click();
+    await page.getByRole("button", { name: "Retour à Theme Park", exact: true }).click();
   }
   await tab(page,name).click();
   await expect(page).toHaveURL(url => url.pathname === pagePath(id));
@@ -80,7 +80,7 @@ async function waitDashboard(page: Page): Promise<void> {
 
 async function openPanel(page: Page): Promise<void> {
   await page.goto("/mha-theme-park");
-  await expect(page.getByRole("heading", { name: "MHA Theme Park" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Theme Park" })).toBeVisible();
   await expect(tab(page, "Cartes")).toBeVisible();
 }
 

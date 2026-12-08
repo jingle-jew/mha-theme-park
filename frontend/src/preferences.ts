@@ -1,7 +1,7 @@
 import type { Hass } from "./ha";
 import { dashboardPattern, definitions, setting, sanitizeEntries, migrateScreensaverEntries, type Entries, type Mode, type Values } from "./registry";
 import { moduleIds, moduleOf, suspensionKey } from "./modules/registry";
-import { artistic } from "./screensaver/clockfaces/model";
+import { saverDim } from "./screensaver/clockfaces/model";
 
 export type Owner = "shared" | "personal" | "device";
 export interface DocumentKey { owner: Owner; dashboard: string }
@@ -78,7 +78,7 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
   if(result[suspensionKey("screensaver")]===false){
     result["screensaver.delay"] ??= 120;
     result["screensaver.clock"] ??= true;
-    result["screensaver.dim"] ??= result["screensaver.clock"]===true&&artistic(result)?0:78;
+    result["screensaver.dim"] ??= saverDim(result);
   }
   return result;
 }

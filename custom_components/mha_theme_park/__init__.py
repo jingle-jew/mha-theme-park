@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.hass_dict import HassKey
 
 from . import websocket
-from .const import DOMAIN, PANEL_PATH
+from .const import DOMAIN, NAME, PANEL_PATH
 from .preferences import Preferences
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -56,7 +56,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         frontend_url_path=PANEL_PATH,
         webcomponent_name="mha-theme-park-panel",
-        sidebar_title="MHA Theme Park",
+        sidebar_title=NAME,
         sidebar_icon="mdi:tune-variant",
         module_url=url,
         config_panel_domain="mha_theme_park",
@@ -66,6 +66,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.add_extra_js_url(hass, url)
     entry.async_on_unload(partial(frontend.remove_extra_js_url, hass, url))
     entry.async_on_unload(partial(frontend.async_remove_panel, hass, PANEL_PATH))
+    # Refresh the former default title, but never overwrite a custom name.
+    if entry.title == "MHA Theme Park":
+        hass.config_entries.async_update_entry(entry, title=NAME)
     return True
 
 

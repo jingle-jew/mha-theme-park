@@ -1,13 +1,41 @@
 import {describe,expect,it} from "vitest";
 import type {Hass} from "../src/ha";
 import {definitions,validValue,sanitizeEntries} from "../src/registry";
-import {artistic,clockBackground,clockfaces,clockPalette,clockTime,clockWeather,faceOf,renderClockface} from "../src/screensaver/clockfaces";
+import {artistic,clockBackground,clockfaces,clockPalette,clockTime,clockWeather,faceOf,renderClockface,saverBackground} from "../src/screensaver/clockfaces";
+import {backgroundMode,clockColorSource,gradientSource} from "../src/screensaver/clockfaces/model";
+import {saverTheme} from "../src/screensaver/theme";
 import {resolveDevice,type PreferenceDocument} from "../src/preferences";
 
 const now=new Date(2026,11,8,9,41);
 const weatherValues={"screensaver.clockWeather":true,"screensaver.clockWeatherEntity":"weather.home"};
 const hass=(state:string,temperature:unknown,unit:unknown):Pick<Hass,"language"|"states">=>({language:"fr-CA",states:{"weather.home":{entity_id:"weather.home",state,attributes:{temperature,temperature_unit:unit}}}});
 describe("screensaver clockfaces",()=>{
+  it("keeps legacy preferences and separates explicit background and color sources",()=>{
+    const legacy={"screensaver.clockStyle":"horizon","screensaver.clockArt":false,"screensaver.kind":"image","screensaver.clockColor":"#123456","screensaver.color":"#123456","screensaver.end":"#abcdef"};
+    expect(backgroundMode(legacy)).toBe("image");
+    expect(gradientSource(legacy)).toBe("custom");
+    expect(clockColorSource(legacy)).toBe("custom");
+    expect(backgroundMode({...legacy,"screensaver.backgroundMode":"original"})).toBe("original");
+    expect(backgroundMode({...legacy,"screensaver.backgroundMode":"original","screensaver.clock":false})).toBe("image");
+    expect(clockPalette({...legacy,"screensaver.clockColorSource":"original"})[1]).not.toBe("#123456");
+    expect(clockPalette({...legacy,"screensaver.clockColorSource":"custom"})[1]).toBe("#123456");
+  });
+  it("uses MHA palette for automatic gradients and respects mode and custom overrides",()=>{
+    const values={"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"mha","screensaver.clockColorSource":"mha","palette.primary":"#7867a9"};
+    const light=saverTheme(values,"light"),dark=saverTheme(values,"dark");
+    expect(saverBackground(light).background).toContain("#7867a9");
+    expect(saverBackground(light).background).not.toBe(saverBackground(dark).background);
+    expect(clockPalette(light)[1]).toBe("#7867a9");
+    expect(saverBackground({...light,"screensaver.gradientSource":"custom","screensaver.color":"#123456","screensaver.end":"#abcdef"}).background).toBe("linear-gradient(135deg, #123456, #abcdef)");
+  });
+  it("blurs the backdrop only for translucent custom backgrounds",()=>{
+    const v={"screensaver.backgroundMode":"solid","screensaver.blur":"16px"};
+    expect(saverBackground({...v,"screensaver.color":"#12345680"})).toMatchObject({blur:16,backdropBlur:16,dim:0});
+    expect(saverBackground({...v,"screensaver.color":"#123456"})).toMatchObject({blur:16,backdropBlur:0});
+    expect(saverBackground({...v,"screensaver.backgroundMode":"gradient","screensaver.gradientSource":"custom","screensaver.color":"#12345680","screensaver.end":"#abcdef"})).toMatchObject({blur:16,backdropBlur:16});
+    expect(saverBackground({...v,"screensaver.backgroundMode":"image","screensaver.image":"/local/photo.jpg"})).toMatchObject({blur:16,backdropBlur:0});
+    expect(saverBackground({...v,"screensaver.backgroundMode":"original"})).toMatchObject({blur:0,backdropBlur:0});
+  });
   it("registers all fifteen distinct renderers and valid artistic backgrounds",()=>{
     expect(clockfaces).toHaveLength(15);
     expect(new Set(clockfaces.map(([id])=>id)).size).toBe(15);

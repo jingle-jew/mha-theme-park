@@ -58,7 +58,7 @@ test("native transfer validates pasted and local JSON and prepares only drafts",
     await button(page,"Préparer les brouillons").click();
     await expect(editor(page).getByText("Import préparé dans les brouillons.",{exact:false})).toBeVisible();
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
-    await editor(page).getByRole("button",{name:"Retour à MHA Theme Park"}).click();
+    await editor(page).getByRole("button",{name:"Retour à Theme Park"}).click();
     await editor(page).locator('[data-mha-page="palette"]').click();
     await expectSwatch(page,"palette.primary","#345678");
     await button(page,"Annuler").click();

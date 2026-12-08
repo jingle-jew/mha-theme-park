@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "MHA Theme Park",
+        "title": "Theme Park",
         "description": "Add an editor for optional customizations to your Home Assistant frontend."
       }
     },
