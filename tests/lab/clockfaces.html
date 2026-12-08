@@ -21,6 +21,13 @@ for(const [id] of clockfaces){
 }
 window.clockLab={
   open:(id,options={})=>saver.open({...base,"screensaver.clockStyle":id,...options},()=>{},true),
+  openReady:async(id,options={})=>{
+    if(!window.clockLab.open(id,options))return false;
+    const dialog=document.querySelector("dialog[data-mha-saver][open]");
+    if(dialog.dataset.mhaSaverReady===undefined)
+      await new Promise(resolve=>dialog.addEventListener("mha-saver-ready",resolve,{once:true}));
+    return true;
+  },
   close:()=>saver.close(),
   weather:(state,temperature,unit)=>{hassHost.hass.states["weather.home"]={entity_id:"weather.home",state,attributes:{temperature,temperature_unit:unit}};}
 };

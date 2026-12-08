@@ -9,6 +9,7 @@ export class ScreenSaver {
   #dialog?: HTMLDialogElement;
   #clock?: number;
   #motion?: ClockMotion;
+  #cancelEntrance?: ()=>void;
 
   get active(): boolean { return this.#dialog?.open === true; }
 
@@ -26,7 +27,11 @@ export class ScreenSaver {
     // actually samples Home Assistant behind it, not the clock or image.
     const backdropStyle=document.createElement("style");
     const backdropFilter=backdropBlur>0?"blur("+backdropBlur+"px)":"none";
-    backdropStyle.textContent="dialog[data-mha-saver="+dialog.dataset.mhaSaver+"]::backdrop{background:transparent!important;backdrop-filter:"+backdropFilter+"!important;-webkit-backdrop-filter:"+backdropFilter+"!important}";
+    const backdropSelector="dialog[data-mha-saver="+dialog.dataset.mhaSaver+"]";
+    const entranceDuration=600;
+    backdropStyle.textContent=backdropSelector+"::backdrop{background:transparent!important;backdrop-filter:"+backdropFilter+";-webkit-backdrop-filter:"+backdropFilter+"}"+
+      (backdropBlur>0?"@keyframes mha-saver-backdrop-in{from{backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px)}to{backdrop-filter:"+backdropFilter+";-webkit-backdrop-filter:"+backdropFilter+"}}"+
+      backdropSelector+"[data-mha-saver-entering]::backdrop{animation:mha-saver-backdrop-in "+entranceDuration+"ms ease-in-out both}":"");
     dialog.append(backdropStyle);
     const button = document.createElement("button");
     button.type = "button";
@@ -50,8 +55,10 @@ export class ScreenSaver {
     const motion=new ClockMotion(themed);
     this.#motion=motion;
     const veil = document.createElement("span");
+    veil.dataset.mhaSaverVeil="";
     veil.setAttribute("aria-hidden", "true");
     veil.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / ${dim}%);pointer-events:none`;
+    let startClock=()=>{};
     if (values["screensaver.clock"] === true) {
       const clock = document.createElement("time");
       const size=typeof values["screensaver.clockSize"]==="number"?values["screensaver.clockSize"]:80;
@@ -71,10 +78,11 @@ export class ScreenSaver {
           clock.style.transform="translate("+((phase%3)-1)*6+"px,"+(Math.floor(phase/3)-1)*6+"px)";
         }
       };
-      // Render after the modal is visible so entry animations begin on screen.
-      this.#clock = window.setInterval(update, faceOf(values)==="dial"||themed["screensaver.clockAnimated"]!==false?1000:5000);
       veil.append(clock);
-      dialog.addEventListener("mha-saver-open",update,{once:true});
+      startClock=()=>{
+        update();
+        this.#clock = window.setInterval(update, faceOf(values)==="dial"||themed["screensaver.clockAnimated"]!==false?1000:5000);
+      };
     }
     button.append(veil);
     dialog.append(button);
@@ -100,7 +108,56 @@ export class ScreenSaver {
     try {
       dialog.showModal();
       motion.mountBackground(background,paint);
-      dialog.dispatchEvent(new Event("mha-saver-open"));
+      // Do not mount any clock artwork or start its update loop until the
+      // background has arrived. Its first render uses the current time.
+      const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+      const ready=()=>{
+        if(this.#dialog!==dialog||!dialog.open||dialog.dataset.mhaSaverReady!==undefined)return;
+        startClock();
+        dialog.dataset.mhaSaverReady="";
+        dialog.dispatchEvent(new Event("mha-saver-ready"));
+      };
+      if(themed["screensaver.clockAnimated"]!==false&&!media.matches&&typeof background.animate==="function"){
+        const animations:Animation[]=[];
+        let settled=false;
+        const cleanup=()=>{
+          media.removeEventListener("change",preference);
+          delete dialog.dataset.mhaSaverEntering;
+          for(const animation of animations)animation.cancel();
+        };
+        const complete=()=>{
+          if(settled)return;
+          settled=true;cleanup();
+          this.#cancelEntrance=undefined;
+          ready();
+        };
+        const preference=()=>{if(media.matches)complete();};
+        this.#cancelEntrance=()=>{settled=true;cleanup();};
+        try{
+          dialog.dataset.mhaSaverEntering="";
+          const timing={duration:entranceDuration,easing:"ease-in-out",fill:"both"} as const;
+          animations.push(background.animate([
+            {opacity:0,filter:"blur(0px)"},
+            {opacity,filter:blur>0?"blur("+blur+"px)":"blur(0px)"},
+          ],timing));
+          animations.push(veil.animate([
+            {backgroundColor:"rgb(0 0 0 / 0%)"},
+            {backgroundColor:"rgb(0 0 0 / "+dim+"%)"},
+          ],timing));
+          // Flush the pseudo-element style so supporting engines expose its
+          // CSS animation. On other engines the two real layers provide the
+          // same duration/easing and frame-aligned completion barrier.
+          if(backdropBlur>0){
+            getComputedStyle(dialog,"::backdrop").animationName;
+            for(const animation of dialog.getAnimations({subtree:true})){
+              if("animationName" in animation&&animation.animationName==="mha-saver-backdrop-in")
+                animations.push(animation);
+            }
+          }
+          media.addEventListener("change",preference);
+          void Promise.all(animations.map(animation=>animation.finished)).then(complete,complete);
+        }catch{complete();}
+      }else ready();
       button.focus({ preventScroll: true });
       return true;
     } catch {
@@ -110,6 +167,8 @@ export class ScreenSaver {
   }
 
   close(): void {
+    this.#cancelEntrance?.();
+    this.#cancelEntrance=undefined;
     clearInterval(this.#clock);
     this.#clock = undefined;
     this.#motion?.dispose();
