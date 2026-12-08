@@ -128,6 +128,7 @@ test("Stack centers date and weather together under both digits",async({page})=>
       }),{date,weather});
       const clock=page.locator("dialog[open] [data-mha-clockface=stack]");
       const info=clock.locator("[data-mha-stack-info]");
+      await expect(clock.locator("foreignObject")).toHaveCount(0);
       await expect(clock.locator(":scope > text").nth(0)).toHaveAttribute("x","130");
       await expect(clock.locator(":scope > text").nth(1)).toHaveAttribute("x","130");
       await expect(clock.locator("[data-mha-stack-date]")).toHaveCount(date?1:0);
@@ -150,6 +151,48 @@ test("Stack centers date and weather together under both digits",async({page})=>
           await page.evaluate(()=>window.clockLab.weather("snowy",-8,"°C"));
         }
       }else await expect(info).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+test("Horizon and Split metadata use the clock axes and Stack stays anchored throughout the depth animation",async({page})=>{
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.clockLab);
+  for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+    await page.setViewportSize(viewport);
+    for(const face of ["horizon","split","stack"]){
+      const result=await page.evaluate(async face=>{
+        await window.clockLab.openReady(face);
+        const root=document.querySelector<SVGSVGElement>("dialog[open] [data-mha-clockface]")!;
+        const rect=root.getBoundingClientRect();
+        return [...root.querySelectorAll<SVGGElement>("[data-mha-depth]")].map(el=>{
+          const a=el.getAnimations()[0]!;
+          a.pause();
+          const delay=Number(a.effect!.getTiming().delay);
+          const row=el.querySelector<SVGGElement>("[data-mha-info-row]")??el;
+          const samples=[];
+          for(const phase of [0,.125,.25,.5,.75,1]){
+            a.currentTime=delay+950*phase;
+            const r=row.getBoundingClientRect();
+            samples.push({x:(r.x+r.width/2-rect.x)/rect.width*260,y:(r.y+r.height/2-rect.y)/rect.height*190});
+          }
+          return {kind:el.dataset.mhaDepth,samples,foreign:!!el.querySelector("foreignObject"),fill:el.querySelector("text")?.getAttribute("fill")};
+        });
+      },face);
+      expect(result).toHaveLength(face==="stack"?1:2);
+      for(const row of result){
+        expect(row.foreign).toBe(false);
+        const expectedX=face==="split"?(row.kind==="date"?65:195):130;
+        for(const sample of row.samples){
+          expect(Math.abs(sample.x-expectedX)).toBeLessThan(1.5);
+          expect(Math.abs(sample.y-row.samples.at(-1)!.y)).toBeLessThan(2);
+        }
+        if(face==="split")expect(row.fill).toBe(row.kind==="date"?"#252a37":"#ded8cf");
+      }
+      if(face==="split"){
+        const [date,weather]=result;
+        expect(Math.abs(date!.samples.at(-1)!.y-weather!.samples.at(-1)!.y)).toBeLessThan(3);
+      }
       await page.keyboard.press("Escape");
     }
   }

@@ -1,5 +1,6 @@
 import { html, svg, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
+import { ref } from "lit/directives/ref.js";
 import type { Hass } from "../../ha";
 import { definitions, validValue, type Values } from "../../registry";
 import { artistic, backgroundMode, clockColorSource, gradientSource, faceOf, saverDim, type Clockface } from "./model";
@@ -134,19 +135,39 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
     return animate?depth("weather",content):content;
   };
   const meta=(y=145)=>svg`${dateAt(130,y)}${weatherAt(130,showDate?y+19:y)}`;
-  // A single intrinsically sized row keeps the date, separator and weather
-  // centered together, including when either optional value disappears.
-  const stackMeta=()=>showDate||weather?svg`<foreignObject x="5" y="169" width="250" height="20">
-    <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font:500 11px system-ui,sans-serif;color:${accent};">
-      <div data-mha-stack-info data-mha-depth="stack" style="display:flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap;transform-origin:center;">
-        ${showDate?html`<span data-mha-stack-date style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${date}</span>`:nothing}
-        ${showDate&&weather?html`<span data-mha-stack-separator aria-hidden="true">·</span>`:nothing}
-        ${weather?html`<span data-mha-clock-weather=${weather.condition} style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="display:block;flex-shrink:0;">${weatherIcon(weather.condition)}</svg><span>${weather.temperature}</span>
-        </span>`:nothing}
-      </div>
-    </div>
-  </foreignObject>`:nothing;
+  // Pure SVG: WebKit can detach a composited HTML child of foreignObject
+  // from its SVG coordinates while animating. Measure vector text instead,
+  // keeping layout transforms on a different group from the depth effect.
+  const infoRow=(kind:"stack"|"date"|"weather",x:number,y:number,fill:string,maxWidth:number,withDate:boolean,withWeather:boolean)=>{
+    if(!withDate&&!withWeather)return nothing;
+    const arrange=(node:Element|undefined)=>{
+      if(!node)return;
+      // Lit refs run during rendering; measure the completed row before paint.
+      queueMicrotask(()=>{
+        if(!node.isConnected)return;
+        const parts=Array.from(node.children) as SVGGraphicsElement[];
+        if(!parts.length||parts.some(part=>typeof part.getBBox!=="function"))return;
+        const boxes=parts.map(part=>part.getBBox());
+        const gap=kind==="stack"?6:0;
+        const width=boxes.reduce((sum,box)=>sum+box.width,0)+gap*(parts.length-1);
+        if(!width||!Number.isFinite(width))return;
+        let cursor=-width/2;
+        parts.forEach((part,i)=>{
+          const box=boxes[i]!;
+          part.setAttribute("transform","translate("+(cursor-box.x)+" 0)");
+          cursor+=box.width+gap;
+        });
+        node.setAttribute("transform","scale("+Math.min(1,maxWidth/width)+")");
+      });
+    };
+    return svg`<g transform=${"translate("+x+" "+y+")"}>${depth(kind,svg`
+      <g data-mha-stack-info=${kind==="stack"?"":nothing} data-mha-info-row=${kind} ${ref(arrange)}>
+        ${withDate?svg`<g><text data-mha-stack-date=${kind==="stack"?"":nothing} font-size="11" font-weight="500" fill=${fill}>${date}</text></g>`:nothing}
+        ${withDate&&withWeather?svg`<g><text data-mha-stack-separator="" aria-hidden="true" font-size="11" font-weight="500" fill=${fill}>·</text></g>`:nothing}
+        ${withWeather&&weather?svg`<g data-mha-clock-weather=${weather.condition} color=${fill}><svg x="0" y="-12" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">${weatherIcon(weather.condition)}</svg><text x="18" y="0" font-size=${kind==="stack"?11:12} font-weight="500" fill=${fill}>${weather.temperature}</text></g>`:nothing}
+      </g>`)}</g>`;
+  };
+  const stackMeta=()=>infoRow("stack",130,181,accent,250,showDate,!!weather);
   const periodAt=(y:number)=>period?txt(130,y,10,600,accent,period):nothing;
   const digital=(size:number,weight:number,y=113,fill=ink,font="system-ui")=>txt(130,y,size,weight,fill,time,font);
   const hand=(r:number,angle:number,width:number,color:string)=>svg`<g transform="translate(130 82)"><g data-mha-hand=${r} data-angle=${angle*180/Math.PI} transform=${"rotate("+angle*180/Math.PI+")"}><line x1="0" y1="0" x2="0" y2=${-r} stroke=${color} stroke-width=${width} stroke-linecap="round"/></g></g>`;
@@ -160,14 +181,14 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
       case "editorial":return svg`${dateAt(130,43)}${digital(77,400,112,ink,"Georgia,serif")}<path d="M35 132h190" stroke=${accent} opacity=".55"/>${periodAt(125)}${weatherAt(130,153)}`;
       case "stack":return svg`${txt(130,79,84,850,"url(#"+id+"-stack)",hour)}${txt(130,151,84,850,accent,minute)}${periodAt(164)}${stackMeta()}`;
       case "monolith":return svg`<text data-mha-digits="monolith" x="130" y="112" font-size="86" font-weight="900" letter-spacing="-5" text-anchor="middle" textLength="226" lengthAdjust="spacingAndGlyphs" fill=${ink}>${glyphs(time)}</text>${periodAt(126)}${showDate?depth("date",svg`<rect x="49" y="135" width="162" height="24" rx="12" fill=${accent} opacity=".13"/>${dateAt(130,151,ink,false)}`):svg`<rect x="49" y="135" width="162" height="24" rx="12" fill=${accent} opacity=".13"/>`}${weatherAt(130,178)}`;
-      case "split":return svg`${!art?svg`<path d="M130 43v85" stroke=${accent} opacity=".6"/>`:nothing}${txt(65,114,76,300,art?base:ink,hour)}${txt(195,114,76,750,ink,minute)}${period?txt(195,129,10,500,ink,period):nothing}${dateAt(195,149,ink)}${weatherAt(195,171,ink)}`;
+      case "split":return svg`${!art?svg`<path d="M130 43v85" stroke=${accent} opacity=".6"/>`:nothing}${txt(65,114,76,300,art?base:ink,hour)}${txt(195,114,76,750,ink,minute)}${period?txt(195,129,10,500,ink,period):nothing}${infoRow("date",65,149,art?base:ink,118,showDate,false)}${infoRow("weather",195,149,ink,118,false,!!weather)}`;
       case "aurora":return svg`<path d="M-20 150Q65 0 150 90T280 20" fill="none" stroke=${accent} stroke-width="38" opacity=${art?.13:0}/>${digital(82,750,113,"url(#"+id+"-fade)")}${periodAt(127)}${meta(144)}`;
       case "dial":return svg`<circle cx="130" cy="82" r="67" stroke=${ink} stroke-opacity=".12" fill="none"/>${Array.from({length:60},(_,i)=>{const [x1,y1]=polar(60,i*Math.PI/30),[x2,y2]=polar(i%5===0?51:57,i*Math.PI/30);return svg`<line x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${ink} opacity=${i%5===0?.9:.25} stroke-width=${i%5===0?1.8:.65}/>`;})}${txt(130,48,7,500,accent,"MHA")}${weatherAt(130,122,ink)}${hand(36,ha,4.5,ink)}${hand(51,ma,2.5,ink)}${hand(53,now.getSeconds()*Math.PI/30,1.2,accent)}<circle cx="130" cy="82" r="3" fill=${accent}/>${dateAt(130,173,ink)}`;
       case "dot":return svg`<circle cx="130" cy="82" r="69" fill=${ink} opacity=".075"/>${[0,3,6,9].map(i=>{const [cx,cy]=polar(59,i*Math.PI/6);return svg`<circle cx=${cx} cy=${cy} r="3" fill=${accent}/>`;})}${weatherAt(130,52,ink)}${hand(33,ha,14,ink)}${hand(49,ma,8,accent)}<circle cx="130" cy="82" r="5" fill=${ink}/>${dateAt(130,173,ink)}`;
       case "flip":return svg`${[24,134].map((x,i)=>svg`<g data-mha-flip-panel=${i===0?"hour":"minute"}><rect x=${x} y="29" width="102" height="111" rx="16" fill=${ink} fill-opacity=".10" stroke=${accent} stroke-opacity=".3"/>${txt(x+51,112,73,700,ink,i===0?hour:minute)}<path d=${"M"+x+" 85h102"} stroke=${base} stroke-width="2"/><path d=${"M"+(x+4)+" 79v12m94-12v12"} stroke=${accent} stroke-width="2" stroke-linecap="round"/></g>`)}${periodAt(151)}${meta(165)}`;
       case "orbit":return svg`${ring(67,(now.getHours()%12+now.getMinutes()/60)/12,ink,8)}${ring(54,now.getMinutes()/60,accent,5)}${txt(130,86,35,650,ink,time)}${periodAt(99)}${weatherAt(130,117,accent)}${dateAt(130,173,ink)}`;
       case "eclipse":return svg`<circle cx="130" cy="91" r="77" fill="none" stroke=${"url(#"+id+"-eclipse)"} stroke-width="5"/>${digital(57,300,104)}${periodAt(118)}${dateAt(130,137)}${weatherAt(130,153)}`;
-      case "horizon":return svg`<g data-mha-horizon-ink style=${art&&clockColorSource(values)==="original"?"filter:drop-shadow(0 0 1.2px #35222c) drop-shadow(0 1px 1.5px #35222c)":nothing}>${txt(119,87,69,650,ink,time)}${period?txt(222,88,10,600,ink,period):nothing}${dateAt(103,108,ink)}${weatherAt(108,128,ink)}</g>`;
+      case "horizon":return svg`<g data-mha-horizon-ink style=${art&&clockColorSource(values)==="original"?"filter:drop-shadow(0 0 1.2px #35222c) drop-shadow(0 1px 1.5px #35222c)":nothing}>${txt(130,87,69,650,ink,time)}${period?txt(243,88,10,600,ink,period):nothing}${dateAt(130,108,ink)}${infoRow("weather",130,128,ink,250,false,!!weather)}</g>`;
       case "liquid-glass":return svg`<rect x="17" y="20" width="226" height="151" rx="28" fill=${"url(#"+id+"-panel)"} stroke=${ink} stroke-opacity=".30"/>${dateAt(130,47,ink)}${digital(76,650,114,"url(#"+id+"-fade)")}${periodAt(128)}${weather?depth("weather",svg`<rect x="83" y="135" width="94" height="25" rx="13" fill=${ink} fill-opacity=".12" stroke=${ink} stroke-opacity=".18"/>${weatherAt(130,152,ink,false)}`):svg`<rect x="112" y="150" width="36" height="2" rx="1" fill=${ink} opacity=".4"/>`}`;
     }
   };
