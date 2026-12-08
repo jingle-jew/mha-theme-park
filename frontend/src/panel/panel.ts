@@ -17,7 +17,7 @@ import type { ScreenSaver } from "../screensaver/saver";
 import { clockDefaults, clockPalette, clockfaces, faceOf, renderClockface, saverBackground } from "../screensaver/clockfaces";
 import { backgroundMode, clockColorSource, gradientSource, saverDim } from "../screensaver/clockfaces/model";
 import { saverTheme } from "../screensaver/theme";
-import { generatePalette, palettes } from "./palette";
+import { generatePalette, palettes, readPaletteLibrary, writePaletteLibrary, paletteLibraryKey, samePalette, nextPaletteId, type SavedPalette } from "./palette";
 import { appearancePreview } from "./preview";
 import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
 import { controlRow, formatted } from "./setting-control";
@@ -130,7 +130,42 @@ class ThemeParkEditor extends LitElement {
     this.#sliderDraft=undefined;
   };
   #seed = "#6d8e7a";
-  #seedExpanded = false;
+  #generatedPalette?: Omit<SavedPalette,"id"|"name">;
+  #paletteActor?: string;
+  #savedPalettes:SavedPalette[]=[];
+  #paletteError=false;
+  #paletteStorageChanged=(event:StorageEvent)=>{
+    if(this.#paletteActor&&(event.key===null||event.key===paletteLibraryKey(this.#paletteActor)))this.#loadPalettes();
+  };
+  #loadPalettes(){
+    try{this.#savedPalettes=this.#paletteActor?readPaletteLibrary(this.#paletteActor):[];this.#paletteError=false;}
+    catch{this.#savedPalettes=[];this.#paletteError=true;}
+    this.requestUpdate();
+  }
+  #editPalettes(actor:string,edit:(items:SavedPalette[])=>SavedPalette[]):boolean{
+    if(actor!==this.#paletteActor||actor!==(this.hass??runtime.hass)?.user?.id)return false;
+    try{
+      const items=readPaletteLibrary(actor);
+      const next=edit(items);
+      writePaletteLibrary(actor,next);
+      this.#savedPalettes=next;this.#paletteError=false;this.requestUpdate();return true;
+    }catch{this.#paletteError=true;this.requestUpdate();return false;}
+  }
+  #saveGenerated(){
+    const generated=this.#generatedPalette,actor=this.#paletteActor;
+    if(!actor||!generated)return;
+    if(this.#editPalettes(actor,items=>{
+      if(items.some(item=>samePalette(item,generated)))return items;
+      let index=1;
+      while(items.some(item=>item.name===t("ui.custom_palette_number",{count:index})))index++;
+      return [...items,{...generated,id:nextPaletteId(items),name:t("ui.custom_palette_number",{count:index})}];
+    }))this.#generatedPalette=undefined;
+  }
+  #managePalette(preset:SavedPalette){
+    if(!this.#paletteActor)return;
+    this.#dialog={kind:"palette",id:preset.id,actor:this.#paletteActor,name:preset.name,original:preset.name};
+    this.requestUpdate();
+  }
   #previewDashboard = "";
   #demoGauge = 74;
   #variables?: VariableInfo[];
@@ -152,7 +187,8 @@ class ThemeParkEditor extends LitElement {
   #unsubscribeLanguage?: ()=>void;
   #yamlExpanded = false;
   #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string; seed?:boolean} |
-    {kind:"confirm"; title:string; message:string; action:()=>void};
+    {kind:"confirm"; title:string; message:string; action:()=>void} |
+    {kind:"palette";id:string;actor:string;name:string;original:string};
   #closeDialog = () => { this.#dialog=undefined;this.requestUpdate(); };
 
   #confirm(title:string,message:string,action:()=>void) {
@@ -168,6 +204,20 @@ class ThemeParkEditor extends LitElement {
       actions=html`
         ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
         ${nativeButton(this.#ui,t("ui.confirm"),()=>{this.#closeDialog();state.action();},false,true)}
+      `;
+    }else if(state?.kind==="palette"){
+      title=t("ui.manage_palette",{name:state.original});
+      content=html`<div class="special-dialog">
+        ${nativeInput(this.#ui,{id:"saved-palette-name",label:t("ui.name"),value:state.name,changed:value=>{state.name=value.slice(0,80);this.requestUpdate();}})}
+        ${this.#paletteError?alert(this.#ui,t("ui.palette_storage_error"),"error"):nothing}
+      </div>`;
+      actions=html`
+        ${nativeButton(this.#ui,t("ui.delete_palette"),()=>this.#confirm(t("ui.delete_palette"),t("ui.delete_palette_confirm",{name:state.original}),()=>this.#editPalettes(state.actor,items=>items.filter(item=>item.id!==state.id))))}
+        ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
+        ${nativeButton(this.#ui,t("ui.save_palette"),()=>{
+          const name=state.name.trim();
+          if(name&&this.#editPalettes(state.actor,items=>items.map(item=>item.id===state.id?{...item,name}:item)))this.#closeDialog();
+        },!state.name.trim()||state.name.trim()===state.original,true)}
       `;
     }else if(state?.kind==="color"){
       title=settingLabel(state.key,state.def.label);
@@ -195,7 +245,7 @@ class ThemeParkEditor extends LitElement {
       </div>`;
       actions=html`
           ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
-          ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed)this.#seed=formatHexColor(parseHexColor(state.raw)!.rgb,255);else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
+          ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed){const next=formatHexColor(parseHexColor(state.raw)!.rgb,255);if(next!==this.#seed)this.#generatedPalette=undefined;this.#seed=next;}else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
       `;
 
     }
@@ -213,6 +263,7 @@ class ThemeParkEditor extends LitElement {
     runtime.addEventListener("effects", this.#runtimeChanged);
     window.addEventListener("location-changed", this.#routeChanged);
     window.addEventListener("popstate", this.#routeChanged);
+    window.addEventListener("storage",this.#paletteStorageChanged);
     this.addEventListener("pointerdown",this.#beginSlider,true);
     window.addEventListener("pointerup",this.#endSlider,true);
     window.addEventListener("pointercancel",this.#endSlider,true);
@@ -227,6 +278,7 @@ class ThemeParkEditor extends LitElement {
     runtime.removeEventListener("effects", this.#runtimeChanged);
     window.removeEventListener("location-changed", this.#routeChanged);
     window.removeEventListener("popstate", this.#routeChanged);
+    window.removeEventListener("storage",this.#paletteStorageChanged);
     this.#saver?.close();
     this.removeEventListener("pointerdown",this.#beginSlider,true);
     window.removeEventListener("pointerup",this.#endSlider,true);
@@ -237,7 +289,11 @@ class ThemeParkEditor extends LitElement {
   protected willUpdate(): void {
     const lang=(this.hass??runtime.hass)?.language;
     if(lang)setLanguage(lang);
-    const id = this.hass?.user?.id;
+    const id = (this.hass??runtime.hass)?.user?.id;
+    if(id!==this.#paletteActor){
+      this.#paletteActor=id;this.#generatedPalette=undefined;this.#seed="#6d8e7a";
+      this.#loadPalettes();
+    }
     if (id && id !== lastActor) {
       if (lastActor !== undefined) {
         autosave.clear();
@@ -506,6 +562,7 @@ class ThemeParkEditor extends LitElement {
     if (!keys.length && ![...this.#errors.keys()].some(matches)) return nothing;
     return cardAction(this.#ui,label,()=>this.#confirm(label,t("ui.settings_in_this_section_will_be_reset"),()=>{
       draft.reset(keys);
+      if(groups.includes("Palette"))this.#generatedPalette=undefined;
       if (groups.includes("État du module") && configTab(this.#tab)) {
         const key = suspensionKey(module??this.#tab);
         draft.edit(key,{value:true,apply:"frontend"});
@@ -535,18 +592,32 @@ class ThemeParkEditor extends LitElement {
           <div class="native-mode-select">${nativeSelect(this.#ui,{id:"palette-mode",label:t("ui.color_mode"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div>
         </div>
         <div class="preset-grid">
-          ${palettes.map(preset => {
+          ${[...palettes,...this.#savedPalettes].map((preset:Omit<SavedPalette,"id">|SavedPalette) => {
+            const custom="id" in preset;
+            const name=custom?preset.name:text(preset.name);
             const colors=preset[mode];
             const sample=styleMap({"--tile-surface":String(colors["palette.background"]),"--tile-card":String(colors["palette.card"]),"--tile-ink":String(colors["palette.primary"]),"--tile-accent":String(colors["palette.accent"]),"--tile-text":String(colors["palette.text"])});
-            return presetButton(this.#ui,text(preset.name),html`<span class="palette-tile" style=${sample}><span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i></span><span class="preset-name">${text(preset.name)}</span></span>`,selected(colors),()=>apply(preset.light,preset.dark),"preset palette-preset");
+            const tile=presetButton(this.#ui,name,html`<span class="palette-tile" style=${sample}><span class="palette-sample" aria-hidden="true"><i></i><i></i><i></i></span><span class="preset-name">${name}</span></span>`,selected(colors),()=>{this.#generatedPalette=undefined;apply(preset.light,preset.dark);this.requestUpdate();},"preset palette-preset");
+            return custom?html`<div class="saved-palette" data-saved-palette=${preset.id}>${tile}
+              <button type="button" class="palette-manage" aria-label=${t("ui.manage_palette",{name})} title=${t("ui.manage_palette",{name})} @click=${()=>this.#managePalette(preset)}>${glyph("mdi:dots-vertical")}</button>
+            </div>`:tile;
           })}
         </div>
-        ${expansion(this.#ui,t("ui.create_from_a_color"),html`<div class="seed-row">
-          <span>${t("ui.seed_color")}</span><button type="button" id="palette-seed" class="visual-color-swatch" aria-label=${t("ui.seed_color")}
-          @click=${()=>{this.#dialog={kind:"color",key:"palette-seed",def:{...definitions["palette.primary"]!,label:t("ui.seed_color")},raw:this.#seed,inherited:this.#seed,seed:true};this.requestUpdate();}}>
-          <span style=${styleMap({backgroundColor:this.#seed})}></span></button>
-          ${nativeButton(this.#ui,t("ui.generate_palette"),()=>{const light=generatePalette(this.#seed,"light"),dark=generatePalette(this.#seed,"dark");if(light&&dark)apply(light,dark);})}
-        </div>`,this.#seedExpanded,value=>{this.#seedExpanded=value;this.requestUpdate();})}
+        <div class="palette-generator">
+          <h3>${t("ui.create_from_a_color")}</h3>
+          <div class="seed-row">
+            <span>${t("ui.seed_color")}</span><button type="button" id="palette-seed" class="visual-color-swatch" aria-label=${t("ui.seed_color")}
+            @click=${()=>{this.#dialog={kind:"color",key:"palette-seed",def:{...definitions["palette.primary"]!,label:t("ui.seed_color")},raw:this.#seed,inherited:this.#seed,seed:true};this.requestUpdate();}}>
+            <span style=${styleMap({backgroundColor:this.#seed})}></span></button>
+            ${nativeButton(this.#ui,t("ui.generate_palette"),()=>{
+              const light=generatePalette(this.#seed,"light"),dark=generatePalette(this.#seed,"dark");
+              if(light&&dark){this.#generatedPalette={seed:this.#seed,light,dark};apply(light,dark);this.requestUpdate();}
+            })}
+            ${this.#generatedPalette&&!this.#savedPalettes.some(item=>samePalette(item,this.#generatedPalette!))?nativeButton(this.#ui,t("ui.save_palette"),()=>this.#saveGenerated(),!this.#paletteActor,true):nothing}
+          </div>
+          ${this.#generatedPalette&&this.#savedPalettes.some(item=>samePalette(item,this.#generatedPalette!))?html`<small role="status">${t("ui.palette_already_saved")}</small>`:nothing}
+          ${this.#paletteError?alert(this.#ui,t("ui.palette_storage_error"),"error"):nothing}
+        </div>
 
       `,this.#resetGroups(draft,["Palette"],t("ui.reset_palette")))} </section>`;
   }

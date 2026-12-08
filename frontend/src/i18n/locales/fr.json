@@ -533,5 +533,12 @@
   "ui.unknown_module": "Module inconnu :",
   "ui.registry": "Registre MHA",
   "ui.aggregate_demo": "24 h · {count} {kind} · intervalle {minutes} min (simulation)",
-  "ui.preview": "Aperçu"
+  "ui.preview": "Aperçu",
+  "ui.save_palette": "Enregistrer",
+  "ui.custom_palette_number": "Palette {count}",
+  "ui.manage_palette": "Gérer la palette {name}",
+  "ui.delete_palette": "Supprimer la palette",
+  "ui.delete_palette_confirm": "Supprimer « {name} » de la bibliothèque ? Les couleurs actives ne seront pas modifiées.",
+  "ui.palette_storage_error": "Impossible d’accéder à la bibliothèque de palettes. Vérifiez le stockage local du navigateur.",
+  "ui.palette_already_saved": "Cette palette est déjà enregistrée."
 }

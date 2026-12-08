@@ -533,5 +533,12 @@
   "ui.unknown_module": "Unknown module:",
   "ui.registry": "MHA registry",
   "ui.aggregate_demo": "24 hr · {count} {kind} · {minutes} min interval (simulation)",
-  "ui.preview": "Preview"
+  "ui.preview": "Preview",
+  "ui.save_palette": "Save",
+  "ui.custom_palette_number": "Palette {count}",
+  "ui.manage_palette": "Manage palette {name}",
+  "ui.delete_palette": "Delete palette",
+  "ui.delete_palette_confirm": "Delete “{name}” from the library? Active colors will not change.",
+  "ui.palette_storage_error": "Unable to access the palette library. Check local browser storage.",
+  "ui.palette_already_saved": "This palette is already saved."
 }

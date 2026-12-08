@@ -164,6 +164,13 @@ export const panelStyles = css`
   .variable-swatch { display: inline-block; width: 24px; height: 24px; border: 1px solid var(--divider-color); border-radius: var(--ha-border-radius-sm, 4px); }
 
   /* Preview tiles: the native button still owns its visual interaction states. */
+  .palette-generator {display:grid;gap:var(--ha-space-2,8px);padding-top:var(--ha-space-3,12px);border-top:1px solid var(--divider-color);}
+  .palette-generator h3 {font-size:var(--ha-font-size-m,14px);font-weight:600;margin:0;}
+  .saved-palette {position:relative;min-width:0;}
+  .palette-manage {position:absolute;inset-inline-end:4px;top:4px;z-index:1;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--card-background-color) 86%,transparent);color:var(--primary-text-color);cursor:pointer;}
+  .palette-manage ha-icon {--mdc-icon-size:18px;}
+  .palette-manage:hover {background:var(--card-background-color);}
+  .palette-manage:focus-visible {outline:2px solid var(--primary-color);outline-offset:1px;}
   .preset-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--ha-space-2, 8px); }
   .visual-catalog { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ha-space-2, 8px); }
   .clock-catalog { grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); }
