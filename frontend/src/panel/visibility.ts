@@ -1,3 +1,4 @@
+import { families,styleFor } from "../adapters/gauges/classification";
 import type { Values } from "../registry";
 import { backgroundMode, clockColorSource, gradientSource, faceOf } from "../screensaver/clockfaces/model";
 import { barMode } from "../adapters/bar-aggregation";
@@ -48,7 +49,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
       // An unset interval can be activated by setting a method. Keep that
       // entry point available, including for native curves.
       return v["charts.barInterval"]!=="none";
-    case "gauges.ticks":return v["gauges.style"]==="graduated";
+    case "gauges.ticks":return families.some(f=>["graduated","thermometer","tank"].includes(styleFor(f,v)));
     // Thickness, bounds, threshold colors and fallback color also affect
     // the native gauge or the slider variants; never hide those.
     case "cards.border":return !zero(v["cards.borderWidth"]??n["cards.borderWidth"]);

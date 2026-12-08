@@ -1,3 +1,4 @@
+import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyle } from "../adapters/gauges/classification";
 import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
 import { html, LitElement, nothing } from "lit";
@@ -20,7 +21,7 @@ import { backgroundMode, clockColorSource, gradientSource, saverDim } from "../s
 import { saverTheme } from "../screensaver/theme";
 import { generatePalette, palettes, readPaletteLibrary, writePaletteLibrary, paletteLibraryKey, samePalette, nextPaletteId, type SavedPalette } from "./palette";
 import { appearancePreview } from "./preview";
-import { chartStyles, gaugeStyles, chartPreview, gaugePreview } from "./visual-previews";
+import { chartStyles, chartPreview, gaugePreview } from "./visual-previews";
 import { controlRow, formatted } from "./setting-control";
 import { settingVisible } from "./visibility";
 import { panelStyles } from "./styles";
@@ -184,6 +185,9 @@ class ThemeParkEditor extends LitElement {
   }
   #previewDashboard = "";
   #demoGauge = 74;
+  #gaugeFamily:Family="temperature";
+  #gaugeExceptionEntity="";
+  #gaugeExceptionFamily:Family="generic";
   #variables?: VariableInfo[];
   #variableSearch = "";
   #variableOrigin = "";
@@ -771,6 +775,16 @@ class ThemeParkEditor extends LitElement {
     `,this.#resetGroups(draft,["Avancé"],t("ui.reset_css_variables")))}</section>`;
   }
 
+  #gaugeStyleName(id:GaugeStyle):string {
+    switch(id){
+      case "thermometer":return t("ui.gauge_thermometer");case "capsule":return t("ui.gauge_capsule");
+      case "digital":return t("ui.gauge_digital");case "immersion":return t("ui.gauge_immersion");
+      case "tank":return t("ui.gauge_tank");case "droplet":return t("ui.gauge_droplet");
+      case "battery":return t("ui.gauge_battery");case "ring":return t("ui.gauge_ring");
+      case "native":return text("Natif");case "graduated":return text("Graduée");
+      case "vertical-slider":return text("Slider vertical");case "horizontal-slider":return text("Slider horizontal");
+    }
+  }
   #settings(tab: ConfigTab, draft: Draft) {
     const profile = draft.documentFor(matchesTab(tab));
     const board = this.#dashboards();
@@ -800,15 +814,19 @@ class ThemeParkEditor extends LitElement {
       }
       native["charts.color"]=defaults["charts.color"]??"";
     }
+    if(tab==="gauges"&&!moduleSuspended){
+      native["gauges.ticks"]="Oui";native["gauges.minMax"]="Non";native["gauges.thresholdColors"]="Oui";
+      native["gauges.thickness"]=styleFor(this.#gaugeFamily,values)==="native"?"12":"20";native["gauges.animateLiquid"]="Oui";
+      native["gauges.color"]=defaults["gauges.color"]??"";
+    }
     // Observations are presentation only. Never feed them into the preference
     // resolver or save them with the draft.
     const visualDefaults: Values = {};
     for(const [key,raw] of Object.entries(native)){
       const def=definitions[key];
-      if(!def||!key.startsWith("charts.")&&!key.startsWith("gauges.")||raw==="Variable"||
-        key==="gauges.thickness"&&effectiveValues["gauges.style"]!==undefined&&effectiveValues["gauges.style"]!=="native")continue;
+      if(!def||!key.startsWith("charts.")&&!key.startsWith("gauges.")||raw==="Variable")continue;
       const value=def.type==="boolean"?raw==="Oui"?true:raw==="Non"?false:undefined:
-        def.type==="number"?Number(raw):def.type==="color"?displayColor(raw):raw;
+        def.type==="number"?parseFloat(raw):def.type==="color"?displayColor(raw):raw;
       if(value!==undefined&&(def.type==="color"&&displayColor(raw)||validValue(def,value)))visualDefaults[key]=value;
     }
     const visualPreviewValues={...visualDefaults,...effectiveValues};
@@ -864,7 +882,7 @@ class ThemeParkEditor extends LitElement {
     </div>`;
     const fields = (group: string, exclude?: string) => Object.entries(definitions)
       .filter(([key, def]) => ownsPage(tab, key) && def.group === group && key !== exclude &&
-        !["charts.style", "gauges.style","screensaver.clockStyle"].includes(key) &&
+        !["charts.style", "gauges.style","gauges.exceptions","screensaver.clockStyle"].includes(key) && !key.startsWith("gauges.style.") &&
         settingVisible(key,visibility))
       .map(([key, def]) => field(key, def));
     const saverFields=(keys:readonly string[])=>keys.filter(key=>settingVisible(key,visibility)).map(key=>field(key,definitions[key]!));
@@ -901,6 +919,27 @@ class ThemeParkEditor extends LitElement {
         ${suspended?nothing:html`<div class="native-settings">${modules[id].groups.map(group=>fields(group))}</div>`}
       `,suspended?nothing:this.#resetGroups(draft,[...modules[id].groups,"État du module"],id==="header"?t("ui.reset_header"):t("ui.reset_tabs"),id))}</section>`;
     };
+    const familyLabel=(f:Family)=>settingLabel(familyKey(f),f);
+    const exceptionMap=(values["gauges.exceptions"]&&typeof values["gauges.exceptions"]==="object"&&!Array.isArray(values["gauges.exceptions"])?values["gauges.exceptions"]:{}) as Record<string,string>;
+    const setException=(id:string,f?:Family)=>{
+      const next={...exceptionMap};if(f)next[id]=f;else delete next[id];
+      this.#set("gauges.exceptions",definitions["gauges.exceptions"]!,Object.keys(next).length?next:undefined);
+    };
+    const gaugeGallery=()=>html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
+      <h2>${t("ui.visualization_style")}</h2><p class="description">${t("ui.gauge_family_description")}</p>
+      ${nativeSelect(this.#ui,{id:"gauge-family",label:t("ui.gauge_family"),value:this.#gaugeFamily,choices:families.map(value=>({value,label:familyLabel(value)})),changed:value=>{this.#gaugeFamily=value as Family;this.requestUpdate();}})}
+      <div class="visual-catalog gauge-catalog">${(catalog[this.#gaugeFamily] as readonly GaugeStyle[]).map(id=>presetButton(this.#ui,this.#gaugeStyleName(id),html`${gaugePreview(id,visualPreviewValues,65,this.#gaugeFamily)}<span class="preset-name">${this.#gaugeStyleName(id)}</span>`,styleFor(this.#gaugeFamily,values)===id,()=>this.#set(familyKey(this.#gaugeFamily),definitions[familyKey(this.#gaugeFamily)]!,id)))}</div>
+      ${!(catalog[this.#gaugeFamily] as readonly string[]).includes(styleFor(this.#gaugeFamily,values))?html`<small>${t("ui.gauge_legacy")} : ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,values))}</small>`:nothing}
+    `)}</section>
+    <section class="module-section" aria-label=${t("setting.gauges.exceptions")}>${this.#moduleCard(html`
+      <h2>${t("setting.gauges.exceptions")}</h2><p class="description">${t("ui.gauge_exceptions_description")}</p>
+      <div class="gauge-exceptions">
+      ${Object.entries(exceptionMap).map(([id,f])=>html`<div class="gauge-exception-row"><span>${id}</span>${nativeSelect(this.#ui,{id:"gauge-exception-"+id,label:t("ui.gauge_family"),value:f,choices:families.map(value=>({value,label:familyLabel(value)})),changed:value=>setException(id,value as Family)})}${nativeButton(this.#ui,t("ui.gauge_remove_exception"),()=>setException(id))}</div>`)}
+      ${nativeSelect(this.#ui,{id:"gauge-exception-entity",label:t("ui.gauge_entity"),value:this.#gaugeExceptionEntity,choices:[{value:"",label:t("ui.gauge_entity")},...Object.values(hass?.states??{}).filter(s=>s.entity_id.startsWith("sensor.")||s.entity_id.startsWith("number.")||s.entity_id.startsWith("input_number.")||s.entity_id.startsWith("counter.")).filter(s=>!Object.hasOwn(exceptionMap,s.entity_id)).sort((a,b)=>a.entity_id.localeCompare(b.entity_id)).map(s=>({value:s.entity_id,label:String(s.attributes.friendly_name??s.entity_id)+" · "+s.entity_id}))],changed:value=>{this.#gaugeExceptionEntity=value;const state=hass?.states[value];this.#gaugeExceptionFamily=classify({entity:value,attributes:state?.attributes});this.requestUpdate();}})}
+      ${nativeSelect(this.#ui,{id:"gauge-exception-family",label:t("ui.gauge_family"),value:this.#gaugeExceptionFamily,choices:families.map(value=>({value,label:familyLabel(value)})),changed:value=>{this.#gaugeExceptionFamily=value as Family;this.requestUpdate();}})}
+      ${nativeButton(this.#ui,t("ui.gauge_add_exception"),()=>{if(this.#gaugeExceptionEntity){setException(this.#gaugeExceptionEntity,this.#gaugeExceptionFamily);this.#gaugeExceptionEntity="";this.requestUpdate();}},!this.#gaugeExceptionEntity||Object.keys(exceptionMap).length>=50,true)}
+      </div>
+    `)}</section>`;
     const shortcuts = (path:string,name:string)=>cardAction(this.#ui,name,()=>this.#startPreview(draft,path),!this.#canPreview(path));
     return html`<div class="layout" ?data-module-inactive=${!activePage}>
       <div class="settings-column">
@@ -912,21 +951,20 @@ class ThemeParkEditor extends LitElement {
         </div>${tab==="screensaver"&&!moduleSuspended?html`<div class="native-settings">${saverFields(["screensaver.delay","screensaver.clockOled"])}</div>`:nothing}`)}</section>`}
         ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
         ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
-        ${!moduleSuspended&&(tab==="charts"||tab==="gauges")?html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
-          <h2>${t("ui.visualization_style")}</h2><p class="description">${tab==="charts"?t("ui.chart_module_defaults_description"):t("ui.without_overrides_home_assistant_components_retain_their_native_appearance_previews_use_demonstration_data")}</p>
-          <div class="visual-catalog">${(tab==="charts"?chartStyles:gaugeStyles).map(([id,label])=>presetButton(this.#ui,text(label),html`${tab==="charts"?chartPreview(id):gaugePreview(id)}<span class="preset-name">${text(label)}</span>`,(values[tab+".style"]??"native")===id,()=>this.#set(tab+".style",definitions[tab+".style"]!,id)))}</div>
-        `)}</section>`:nothing}
+        ${!moduleSuspended&&tab==="charts"?html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
+          <h2>${t("ui.visualization_style")}</h2><p class="description">${t("ui.chart_module_defaults_description")}</p>
+          <div class="visual-catalog">${chartStyles.map(([id,label])=>presetButton(this.#ui,text(label),html`${chartPreview(id)}<span class="preset-name">${text(label)}</span>`,(values["charts.style"]??"native")===id,()=>this.#set("charts.style",definitions["charts.style"]!,id)))}</div>
+        `)}</section>`:!moduleSuspended&&tab==="gauges"?gaugeGallery():nothing}
         ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):modules[tab].groups.map(group=>groupSection(group,group==="Palette"?t("ui.individual_colors"):group==="Formes"?t("ui.individual_radii"):group))}
         ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"État du module"],t("ui.reset_this_module"));return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
       </div>
       <aside class="preview" aria-label=${t("ui.preview_and_saving")}>${activePage?html`<section class="module-section preview-content" aria-label=${t("ui.settings_preview")}>${this.#moduleCard(html`
         <div class="section-title"><h2>${tab==="screensaver"?t("ui.screensaver_preview"):t("ui.preview")}</h2>${tab!=="screensaver"?html`<small>${t("ui.example")} ${mode==="dark"?t("ui.dark"):t("ui.light")}</small>`:nothing}</div>
         ${tab==="charts"?html`<div class="visual-live"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`:
-          tab==="gauges"?html`<div class="visual-live"><small>${t("ui.living_room_humidity_demo")}</small>${gaugePreview(String(effectiveValues["gauges.style"]??"native"),visualPreviewValues,this.#demoGauge)}
-          <span>${t("ui.demo_value")} ${this.#demoGauge}%</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.demo_value_valeur_de_demonstration"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
+          tab==="gauges"?html`<div class="visual-live"><small>${familyLabel(this.#gaugeFamily)} · ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,effectiveValues))}</small>${gaugePreview(styleFor(this.#gaugeFamily,effectiveValues),visualPreviewValues,this.#demoGauge,this.#gaugeFamily,true)}
+          <span>${t("ui.gauge_demo")}</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.gauge_demo"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`:
           tab!=="screensaver"?appearancePreview(effectiveValues,mode,runtime.mode):nothing}
         <div class="try">
-          ${tab==="gauges"?html`<small>${Object.keys(observed).some(key=>key.startsWith(tab+"."))?t("ui.native_values_last_observed_view_of_the_test_dashboard"):t("ui.native_values_not_observed_visit_the_test_dashboard_then_return")}</small>`:nothing}
           ${tab==="screensaver"?html`<p class="description">${t("ui.the_screensaver_activates_throughout_home_assistant_after_the_inactivity_delay_no_panels_are_hidden_settings_remain_specific_to_this_browser")}</p>`:html`
             ${nativeSelect(this.#ui,{id:"preview-dashboard",label:t("ui.test_dashboard"),value:preferredBoard,choices:board.map(([value,label])=>({value,label})),changed:value=>{this.#previewDashboard=value;this.requestUpdate();}})}
           `}

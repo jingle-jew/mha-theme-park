@@ -56,7 +56,7 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
       const entry = applicable(specific) ? specific : applicable(general) ? general : undefined;
       if (!entry) continue;
       const previous = result[id];
-      if ((definition.type === "icons" || definition.type === "colors") && typeof previous === "object" && typeof entry.value === "object") {
+      if ((definition.type === "icons" || definition.type === "colors" || definition.type === "gauge-families") && typeof previous === "object" && typeof entry.value === "object") {
         result[id] = { ...previous, ...entry.value };
       } else {
         result[id] = entry.value;

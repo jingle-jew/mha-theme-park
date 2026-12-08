@@ -105,6 +105,17 @@ def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
             and all(valid_dashboard(item) for item in value)
             and len(set(value)) == len(value)
         )
+    if kind == "gauge-families":
+        return (
+            isinstance(value, dict) and len(value) <= 50
+            and all(
+                isinstance(key, str) and len(key) <= 150
+                and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+(?:\.[a-z0-9_]+)?", key)
+                and isinstance(item, str)
+                and item in ("temperature", "liquid", "battery", "humidity", "generic")
+                for key, item in value.items()
+            )
+        )
     if kind in ("icons", "colors"):
         return (
             isinstance(value, dict)

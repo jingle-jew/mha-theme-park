@@ -5,7 +5,7 @@ export type Application = "dashboards" | "frontend";
 export type Definition = {
   label: string;
   group: string;
-  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "time" | "sensor" | "weather" | "css";
+  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "gauge-families" | "time" | "sensor" | "weather" | "css";
   application?: Application;
   interfaceWide?: true;
   device?: true;
@@ -79,6 +79,11 @@ export function validValue(def: Definition, value: unknown): value is Value {
     case "weather": return typeof value === "string" && /^weather\.[a-z0-9_]{1,100}$/.test(value) && !value.includes("\n");
     case "dashboards": return Array.isArray(value) && value.length <= 100 && new Set(value).size === value.length &&
       value.every((item) => typeof item === "string" && dashboardPattern.test(item) && !item.includes("\n"));
+    case "gauge-families":
+      return !!value && typeof value === "object" && !Array.isArray(value) &&
+        Object.entries(value).length <= 50 && Object.entries(value).every(([key, family]) =>
+          /^[a-z0-9_]+\.[a-z0-9_]+(?:\.[a-z0-9_]+)?$/.test(key) && key.length<=150 &&
+          typeof family==="string" && ["temperature","liquid","battery","humidity","generic"].includes(family));
     case "icons":
     case "colors":
       return !!value && typeof value === "object" && !Array.isArray(value) &&

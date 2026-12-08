@@ -1,10 +1,14 @@
 import { t } from "../i18n";
 import { html, svg, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { demoModel } from "../adapters/gauges/model";
+import { renderGauge, waveCss } from "../adapters/gauges/renderers";
+import type { Family,GaugeStyle } from "../adapters/gauges/classification";
 import type { Values } from "../registry";
 import { aggregationRequested, barPlan } from "../adapters/bar-aggregation";
 
 export const chartStyles = [["native","Natif"],["filled","Plein"],["vertical-bars","Barres verticales"],["horizontal-bars","Barres horizontales"]] as const;
-export const gaugeStyles = [["native","Natif"],["graduated","Graduée"],["vertical-slider","Slider vertical"],["horizontal-slider","Slider horizontal"]] as const;
+
 const points=[20,22,21,25,23,27,25,28];
 export function chartPreview(kind: string, values: Values = {}, demo = false) {
   const color=String(values["charts.color"] ?? (kind==="native"?"var(--primary-color)":"var(--accent-color,var(--primary-color))"));
@@ -34,20 +38,19 @@ export function chartPreview(kind: string, values: Values = {}, demo = false) {
     ${values["charts.axisY"]!==false?svg`<path d="M30 25V112" stroke="var(--divider-color)"/><g fill="var(--secondary-text-color)" font-size="9"><text x="5" y="29">${horizontal?"00h":"28°"}</text><text x="5" y="112">${horizontal?"18h":"16°"}</text></g>`:nothing}
   </svg>${plan?html`<small>${t("ui.aggregate_demo",{count:plan.data[0]!.length,kind:bars?t("ui.bars"):t("ui.points"),minutes:plan.minutes})}</small>`:nothing}`;
 }
-export function gaugePreview(kind: string, values: Values = {}, value = 74) {
-  const fraction=value/100;
-  const active=String(values["gauges.color"]??(values["gauges.thresholdColors"]===true&&value>=70?"var(--warning-color)":"var(--primary-color)"));
-  const track="var(--divider-color)";
-  const width=Number(values["gauges.thickness"]??12);
-  const text=(x:number,y:number)=>svg`<text x=${x} y=${y} font-size="22" fill="var(--primary-text-color)" text-anchor="middle" dominant-baseline="middle">${value}%</text>`;
-  return html`<svg viewBox="0 0 200 125" class="visual-sample" aria-hidden="true">
-    ${kind==="native"?svg`<path d="M45 90 A55 55 0 0 1 155 90" stroke=${track} stroke-width=${width} fill="none"/>
-      <path d="M45 90 A55 55 0 0 1 155 90" pathLength="100" stroke-dasharray=${value+" 100"} stroke=${active} stroke-width=${width} fill="none"/>${text(100,76)}`:kind==="graduated"?svg`
-      ${Array.from({length:33},(_,i)=>{const a=(135+i*270/32)*Math.PI/180, r=47,l=values["gauges.ticks"]!==false&&i%8===0?15:10;return svg`<line x1=${100+Math.cos(a)*(r-l)} y1=${60+Math.sin(a)*(r-l)} x2=${100+Math.cos(a)*r} y2=${60+Math.sin(a)*r} stroke=${value>0&&i/32<=fraction?active:track} stroke-width=${Math.max(2,Math.min(7,width/3))} stroke-linecap="round"/>`;})}${text(100,60)}`:kind==="vertical-slider"?svg`
-      <rect x="56" y="10" width=${width} height="98" rx=${width/2} fill=${track}/>
-      <rect x="56" y=${108-98*fraction} width=${width} height=${98*fraction} rx=${Math.min(width/2,49*fraction)} fill=${active}/>${text(135,59)}`:svg`
-      <rect x="15" y="76" width="170" height=${width} rx=${width/2} fill=${track}/>
-      <rect x="15" y="76" width=${170*fraction} height=${width} rx=${Math.min(width/2,85*fraction)} fill=${active}/>${text(100,43)}`}
-    ${values["gauges.minMax"]===true?svg`<g fill="var(--secondary-text-color)" font-size="10"><text x="15" y="120">0%</text><text x="185" y="120" text-anchor="end">100%</text></g>`:nothing}
-  </svg>`;
+// Both real cards and the editor use exactly the same SVG renderer.
+export function gaugePreview(kind: string, values: Values = {}, value = 74, family:Family="generic",animate=false) {
+ const m=demoModel(kind as GaugeStyle,family,value,values,animate);
+ let observer:IntersectionObserver|undefined;
+ return html`<svg class="visual-sample gauge-sample" aria-hidden="true" ${ref(element=>{
+  if(!(element instanceof SVGSVGElement)){observer?.disconnect();return;}
+  const signature=JSON.stringify(m);
+  if(element.dataset.mhaPreview!==signature){
+   element.dataset.mhaPreview=signature;renderGauge(element,m);
+   const style=document.createElementNS("http://www.w3.org/2000/svg","style");style.textContent=waveCss;element.prepend(style);
+  }
+  if(m.animated&&typeof IntersectionObserver!=="undefined"){
+   observer=new IntersectionObserver(entries=>element.toggleAttribute("data-mha-wave-active",!!entries[0]?.isIntersecting));observer.observe(element);
+  }else element.removeAttribute("data-mha-wave-active");
+ })}></svg>`;
 }

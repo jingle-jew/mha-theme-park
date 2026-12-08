@@ -230,6 +230,7 @@ export const panelStyles = css`
   .seed-row ha-input { max-width: 64px; }
   .visual-sample { display: block; width: 100%; max-height: 220px; }
   .visual-catalog .visual-sample { padding: 8px; background: var(--secondary-background-color); }
+  .gauge-exceptions {display:grid;gap:12px;} .gauge-exception-row {display:grid;gap:8px;padding:8px 0;border-bottom:1px solid var(--divider-color);} .gauge-exception-row span {overflow-wrap:anywhere;}
   .visual-live strong { font-size: var(--ha-font-size-3xl, 1.8em); }
   .sample-stage {
     background: color-mix(in srgb, var(--sample-surface) 86%, var(--sample-text));

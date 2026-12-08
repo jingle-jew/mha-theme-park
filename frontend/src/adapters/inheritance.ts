@@ -132,6 +132,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["charts.barMethod"] = "Moyenne";
       result["charts.barSpacing"] = "30";
       if(values["charts.style"]==="filled")result["charts.fill"]="24";
+      result["gauges.color"]=css("color",chosen(["palette.primary"],"var(--primary-color)"));
       if(values["gauges.style"]==="graduated"){
         result["gauges.ticks"]="Oui";
         result["gauges.thickness"]="12px";

@@ -113,7 +113,7 @@ export class Effects {
     } catch {this.#settingsAlerts.clear();this.runtime.report("Alertes des paramètres","erreur");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
     const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
-    const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values);
+    const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values, this.runtime.hass??env.hass);
     this.runtime.report("Graphiques", !chartRequested(env.values) ? "inactif" : charts.count ? "actif" : charts.fallback ? "repli natif" : "cible absente");
     this.runtime.report("Jauges", !gaugeRequested(env.values) ? "inactif" : gauges.count ? "actif" : gauges.fallback ? "repli natif" : "cible absente");
     const enabled = Object.values(flags).some(Boolean);

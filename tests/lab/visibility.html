@@ -45,7 +45,7 @@ if(new URLSearchParams(location.search).has("nativeWeather")){
 }
 customElements.define("home-assistant",class extends HTMLElement{});
 const host=document.createElement("home-assistant");
-host.hass={user:{id:"visibility-lab",name:"Lab",is_admin:true},language:"fr-CA",themes:{darkMode:false},panels:{lovelace:{component_name:"lovelace",url_path:"lovelace",title:"Dashboard"}},states:{},connection:{addEventListener(){},removeEventListener(){}}};
+host.hass={user:{id:"visibility-lab",name:"Lab",is_admin:true},language:"fr-CA",themes:{darkMode:false},panels:{lovelace:{component_name:"lovelace",url_path:"lovelace",title:"Dashboard"}},states:{"sensor.fuel_level":{entity_id:"sensor.fuel_level",state:"65",attributes:{friendly_name:"Fuel level",unit_of_measurement:"%"}}},connection:{addEventListener(){},removeEventListener(){}}};
 document.body.append(host);
 const key="mha-theme-park:v2:visibility-lab";
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({revision:1,enabled:true,entries:{}}));

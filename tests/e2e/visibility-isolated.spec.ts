@@ -363,3 +363,30 @@ test("active charts use deterministic controls and reset to defaults without dis
   await enabled.uncheck();
   await expect(setting(page,"charts.grid")).toHaveCount(0);
 });
+
+test("gauge family styles and manual exceptions are independently saved and rendered",async({page})=>{
+ await page.goto(url+"?page=gauges&lang=en");
+ await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+ await control(page,"module-suspension").check();
+ const editor=page.locator("mha-theme-park-editor");
+ await expect(control(page,"gauge-family")).toHaveValue("temperature");
+ await editor.getByRole("button",{name:"Thermometer",exact:true}).click();
+ await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","thermometer");
+ await control(page,"gauge-family").selectOption("liquid");
+ await editor.getByRole("button",{name:"Immersion",exact:true}).click();
+ await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","immersion");
+ await control(page,"gauge-exception-entity").selectOption("sensor.fuel_level");
+ await control(page,"gauge-exception-family").selectOption("liquid");
+ await editor.getByRole("button",{name:"Add exception",exact:true}).click();
+ await expect.poll(async()=>(await read(page))["gauges.exceptions"]?.value).toEqual({"sensor.fuel_level":"liquid"});
+ expect((await read(page))["gauges.style.temperature"]?.value).toBe("thermometer");
+ expect((await read(page))["gauges.style.liquid"]?.value).toBe("immersion");
+ await control(page,"gauge-family").selectOption("temperature");
+ await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","thermometer");
+ await page.evaluate(()=>window.visibilityLab.language("fr-CA"));
+ await expect(editor.getByRole("button",{name:"Thermomètre",exact:true})).toBeVisible();
+ await editor.getByRole("button",{name:"Supprimer l’exception",exact:true}).click();
+ await expect.poll(async()=>(await read(page))["gauges.exceptions"]).toBeUndefined();
+ await control(page,"module-suspension").uncheck();
+ await expect(control(page,"gauge-family")).toHaveCount(0);
+});

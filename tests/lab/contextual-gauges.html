@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><style>:root{--primary-color:#28785a;--primary-text-color:#172b23;--secondary-text-color:#52635c;--card-background-color:#f4fbf7;--divider-color:#cadbd4}body{font-family:system-ui}.grid{display:grid;grid-template-columns:repeat(3,220px);gap:12px}</style>
+<div class="grid" id="cards"></div>
+<script type="module">
+import {NativeGauges} from "../../frontend/src/adapters/gauges";
+class Gauge extends HTMLElement{
+ min=0;max=100;value=65;valueText="65 %";label="";
+ constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<svg class="gauge" viewBox="0 0 200 125"><path class="value" stroke="blue" d="M20 100Q100 0 180 100"/></svg><svg class="text"><text>Native</text></svg>';}
+ updated(){}
+}
+customElements.define("ha-gauge",Gauge);
+customElements.define("ha-card",class extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<style>:host{display:flex;background:var(--card-background-color);border-radius:24px;overflow:hidden;height:100%;padding:12px;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:center}</style><slot></slot>'; }});
+class Card extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<ha-card tabindex="0"><ha-gauge style="display:block;width:100%;max-width:250px"></ha-gauge><p class="title">Sample entity</p></ha-card>';}}
+customElements.define("hui-gauge-card",Card);
+const attributes={temperature:{device_class:"temperature",unit_of_measurement:"°C"},liquid:{device_class:"volume_storage",unit_of_measurement:"L",state_class:"measurement"},battery:{device_class:"battery",unit_of_measurement:"%"},humidity:{device_class:"humidity",unit_of_measurement:"%"},generic:{device_class:"water",state_class:"total_increasing",unit_of_measurement:"L"}};
+const cards={},gauges={},adapter=new NativeGauges();let clicks=0;
+for(const [family,attr] of Object.entries(attributes)){
+ const card=document.createElement("hui-gauge-card");card.id=family;card.style.height="220px";cards[family]=card;card._config={entity:"sensor."+family};card.hass={states:{["sensor."+family]:{state:"65",attributes:attr}}};
+ const gauge=card.shadowRoot.querySelector("ha-gauge");gauges[family]=gauge;
+ if(family==="temperature"){gauge.min=-20;gauge.max=40;gauge.value=18.2;gauge.valueText="18,2 °C";}
+ else gauge.valueText="65 "+attr.unit_of_measurement;
+ card.shadowRoot.querySelector("ha-card").addEventListener("click",()=>clicks++);
+ document.querySelector("#cards").append(card);
+}
+window.gaugeLab={apply(values){return adapter.apply(new Set(Object.values(gauges)),values);},level(family,value){const g=gauges[family];g.value=value;g.valueText=value+" L";g.updated();},clicks(){return clicks},hide(family){cards[family].style.display="none"},show(family){cards[family].style.display=""},classify(family,device_class){cards[family].hass.states["sensor."+family].attributes.device_class=device_class;gauges[family].updated();}};
+</script>
