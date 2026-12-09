@@ -3,10 +3,10 @@ import {definitions,validValue} from "../src/registry";
 import {visualRange} from "../src/panel/visual-values";
 import {rgbToHsl,hslToRgb,alphaToTransparency,transparencyToAlpha} from "../src/panel/native/color-editor";
 describe("visual numeric controls",()=>{
-  it("uses five percent increments for blur and transparency only",()=>{
+  it("uses five percent increments for blur and opacity only",()=>{
     for(const [key,def] of Object.entries(definitions)){
       if((def.type!=="length"&&def.type!=="number")||def.min===undefined||def.max===undefined)continue;
-      const percent=(def.type==="length"&&/blur$/i.test(key))||/opacity$/i.test(key)||key==="charts.fill";
+      const percent=(def.type==="length"&&/blur$/i.test(key))||/opacity$/i.test(key)||key==="charts.fill"||key==="screensaver.backgroundTransparency";
       expect(visualRange(key,def,def.min).step,key).toBe(percent||["screensaver.clockSize","screensaver.backgroundTransparency","screensaver.dim"].includes(key)?5:key==="charts.lineWidth"?.5:1);
       if(percent){
         const range=visualRange(key,def,def.min);
@@ -18,7 +18,7 @@ describe("visual numeric controls",()=>{
       }
     }
   });
-  it("preserves the stored units and inverts opacity",()=>{
+  it("preserves the stored units and keeps opacity direct and inverts only legacy background transparency",()=>{
     for(const [key,def] of Object.entries(definitions)){
       if(def.type!=="length"&&def.type!=="number")continue;
       const range=visualRange(key,def,def.type==="length"?def.min+"px":def.min);
@@ -26,14 +26,16 @@ describe("visual numeric controls",()=>{
       expect(validValue(def,range.store(range.max))).toBe(true);
       expect(Number.isInteger(parseFloat(String(range.store((range.min+range.max)/2)))*(key==="charts.lineWidth"?2:1))).toBe(true);
     }
+    expect(visualRange("screensaver.backgroundTransparency",definitions["screensaver.backgroundTransparency"]!,35).value).toBe(65);
+    expect(visualRange("screensaver.backgroundTransparency",definitions["screensaver.backgroundTransparency"]!,undefined).value).toBe(100);
     expect(visualRange("cards.blur",definitions["cards.blur"]!,"16px").value).toBe(50);
     expect(visualRange("cards.blur",definitions["cards.blur"]!,"0px").store(50)).toBe("16px");
     expect(visualRange("screensaver.blur",definitions["screensaver.blur"]!,"0px").store(50)).toBe("16px");
     expect(visualRange("screensaver.blur",definitions["screensaver.blur"]!,"32px").value).toBe(100);
-    expect(visualRange("screensaver.backgroundTransparency",definitions["screensaver.backgroundTransparency"]!,35).store(70)).toBe(70);
-    expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).value).toBe(75);
-    expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).store(100)).toBe(0);
-    expect(visualRange("charts.fill",definitions["charts.fill"]!,100).store(25)).toBe(75);
+    expect(visualRange("screensaver.backgroundTransparency",definitions["screensaver.backgroundTransparency"]!,35).store(70)).toBe(30);
+    expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).value).toBe(25);
+    expect(visualRange("cards.opacity",definitions["cards.opacity"]!,25).store(100)).toBe(100);
+    expect(visualRange("charts.fill",definitions["charts.fill"]!,100).store(25)).toBe(25);
   });
   it("does not pretend unresolved values are inherited numbers",()=>{
     expect(visualRange("cards.blur",definitions["cards.blur"]!,"saturate(1.2) blur(4px)").known).toBe(false);

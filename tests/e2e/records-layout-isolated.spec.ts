@@ -14,6 +14,8 @@ for(const type of ["history","logbook"]){
     const pane=page.locator("ha-filter-pane"),toolbar=page.locator(".toolbar"),outer=page.locator(".top-app-bar-fixed-adjust");
     const scroller=page.locator(type==="history"?".results":"lit-virtualizer");
     const outerBox=await outer.boundingBox(),paneBox=await pane.boundingBox(),toolbarBox=await toolbar.boundingBox();
+    const columnBox=await page.locator(".content-column").boundingBox();
+    expect(paneBox!.x).toBeGreaterThan(columnBox!.x+columnBox!.width);
     expect(paneBox!.y).toBeGreaterThanOrEqual(outerBox!.y);
     expect(outerBox!.y+outerBox!.height-(paneBox!.y+paneBox!.height)).toBeCloseTo(14,0);
     expect(await outer.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeLessThanOrEqual(1);
@@ -52,9 +54,11 @@ for(const type of ["history","logbook"]){
   await page.setViewportSize({width:390,height:660});
   await page.evaluate(type=>(window as any).recordsLab.mount(type,false,true),type);
   await expect(page.locator("ha-filter-pane")).toHaveCSS("display","contents");
+  await expect(page.locator("ha-filter-pane")).toHaveCSS("order","0");
   expect(await page.locator(".top-app-bar-fixed-adjust").evaluate(e=>e.scrollHeight-e.clientHeight)).toBeLessThanOrEqual(1);
   await page.evaluate(type=>(window as any).recordsLab.mount(type,false,false,false),type);
   await expect(page.locator(".top-app-bar-fixed-adjust")).toHaveCSS("overflow-y","auto");
+  await expect(page.locator("ha-filter-pane")).toHaveCSS("order","0");
  });
 }
 
@@ -76,10 +80,34 @@ for(const type of ["history","logbook"])test(type+" uses the native action slot,
  await expect(picker.getByRole("button")).toBeDisabled();
  await page.evaluate(()=> (window as any).recordsLab.update({showSources:false,loading:false}));
  await expect(toolbar.locator("ha-filter-pane-chip")).toBeVisible();
+ await expect(page.locator("ha-filter-pane")).toHaveCount(0);
+ const closedWidth=(await page.locator(".content-column").boundingBox())!.width;
+ await page.evaluate(()=> (window as any).recordsLab.update({showSources:true}));
+ await expect(toolbar.locator("ha-filter-pane-chip[data-mha-sources-trigger]")).toHaveCount(1);
+ const paneBox=(await page.locator("ha-filter-pane").boundingBox())!;
+ const columnBox=(await page.locator(".content-column").boundingBox())!;
+ expect(columnBox.width).toBeCloseTo(closedWidth,0);
+ expect(paneBox.x).toBeGreaterThan(columnBox.x);
+ expect(paneBox.x+paneBox.width).toBeLessThanOrEqual(columnBox.x+columnBox.width+1);
+ await page.locator("#inside").click();
+ await expect(page.locator("ha-filter-pane")).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(page.locator("ha-filter-pane")).toHaveCount(0);
+ await toolbar.locator("ha-filter-pane-chip").click();
+ await expect(page.locator("ha-filter-pane[data-mha-sources-floating]")).toBeVisible();
+ await page.mouse.click(columnBox.x+10,columnBox.y+20);
+ await expect(page.locator("ha-filter-pane")).toHaveCount(0);
+ await toolbar.locator("ha-filter-pane-chip").click();
+ await expect(page.locator("ha-filter-pane[data-mha-sources-floating]")).toBeVisible();
+ await toolbar.locator("ha-filter-pane-chip[data-mha-sources-trigger]").click();
+ await expect(page.locator("ha-filter-pane")).toHaveCount(0);
+ await toolbar.locator("ha-filter-pane-chip").click();
+ await expect(page.locator("ha-filter-pane[data-mha-sources-floating]")).toBeVisible();
  await expect(picker).toHaveCount(1);
  await page.setViewportSize({width:390,height:660});
  await expect(toolbar.locator("ha-date-range-nav")).toBeVisible();
  await expect(toolbar).not.toHaveAttribute("slot","actionItems");
+ await expect(page.locator("ha-filter-pane[data-mha-sources-floating]")).toHaveCount(0);
  await expect(picker).toHaveAttribute("data-test-identity","original");
  await page.setViewportSize({width:1280,height:800});
  await expect(toolbar).toHaveAttribute("slot","actionItems");
@@ -87,4 +115,5 @@ for(const type of ["history","logbook"])test(type+" uses the native action slot,
  await expect(toolbar.locator("ha-date-range-nav")).toBeVisible();
  await expect(picker).toHaveCount(1);
  await expect(picker).toHaveAttribute("data-test-identity","original");
+ await expect(page.locator("[data-mha-sources-floating],[data-mha-sources-trigger]")).toHaveCount(0);
 });

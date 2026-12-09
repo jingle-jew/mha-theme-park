@@ -52,9 +52,32 @@ const panel = `
     background: var(--mha-records-surface);
     box-shadow: var(--mha-records-shadow);
   }
+  /* Keep native filter bindings and the narrow drawer intact. */
+  :host(:not([narrow])) .main > ha-filter-pane:not([narrow]) {
+    order: 1;
+    margin-inline: 0;
+  }
+  .main:has(> ha-filter-pane[data-mha-sources-floating]) { position:relative; }
+  .main > ha-filter-pane[data-mha-sources-floating]:not([narrow]) {
+    position:absolute; z-index:3; top:0; left:var(--mha-sources-left,0px);
+    width:min(400px,100%); height:auto; max-height:100%; align-self:auto;
+    border-radius:var(--ha-card-border-radius,18px);
+    box-shadow:var(--ha-box-shadow-l,0 8px 24px #0003);
+    backdrop-filter:var(--mha-sources-blur,none);
+    -webkit-backdrop-filter:var(--mha-sources-blur,none);
+    animation:mha-sources-enter var(--ha-animation-duration-normal,180ms) ease-out;
+  }
+  @keyframes mha-sources-enter { from { opacity:0; translate:0 -4px; } to { opacity:1; translate:0 0; } }
+  @media (prefers-reduced-motion:reduce) { ha-filter-pane[data-mha-sources-floating] { animation:none; } }
   :host([narrow]) .content { padding: 6px 10px 10px; }
   :host([narrow]) .toolbar { padding-inline: 10px; }
 `;
+
+function recordsPopoverBlur(values:Values):string {
+  const blur=values["cards.blur"];
+  return typeof blur==="string" && /^\d+(?:\.\d+)?px$/.test(blur) && parseFloat(blur)>0
+    ? `:host { --mha-sources-blur:blur(${blur}); }` : "";
+}
 
 const history = `
   .results, :host([narrow]) .results {
@@ -337,11 +360,11 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
         .divider { display:none!important; }
       ` : "";
     case "ha-panel-history":
-      return values["native.history"] === true ? panel + history : "";
+      return values["native.history"] === true ? panel + recordsPopoverBlur(values) + history : "";
     case "state-history-charts":
       return values["native.history"] === true && acrossShadow(host, "ha-panel-history") ? chartGroups : "";
     case "ha-panel-logbook":
-      return values["native.activity"] === true ? panel + activity : "";
+      return values["native.activity"] === true ? panel + recordsPopoverBlur(values) + activity : "";
     case "ha-logbook-renderer":
       return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityFeed : "";
     case "ha-logbook-entry":

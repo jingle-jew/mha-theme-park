@@ -343,7 +343,7 @@ test("active charts use deterministic controls and reset to defaults without dis
   for(const key of ["points","smooth"])await expect(control(page,"charts."+key)).not.toBeChecked();
   for(const key of ["grid","axisX","axisY","tooltip","points","smooth"])await expect(setting(page,"charts."+key)).toHaveAttribute("data-control-type","boolean");
   await expect(setting(page,"charts.lineWidth").locator("output")).toHaveText("1.5");
-  await expect(setting(page,"charts.fill").locator("output")).toHaveText("100 %");
+  await expect(setting(page,"charts.fill").locator("output")).toHaveText("0 %");
   await expect(control(page,"charts.barInterval").locator("option:checked")).toHaveText("Automatic");
   await expect(control(page,"charts.barMethod").locator("option:checked")).toHaveText("Mean");
   await expect(page.locator("mha-theme-park-editor [data-inheritance=unknown]")).toHaveCount(0);
@@ -352,13 +352,13 @@ test("active charts use deterministic controls and reset to defaults without dis
   await control(page,"charts.points").check();
   await expect.poll(async()=>(await read(page))["charts.points"]?.value).toBe(true);
   await page.getByRole("button",{name:"Filled",exact:true}).click();
-  await expect(setting(page,"charts.fill").locator("output")).toHaveText("76 %");
+  await expect(setting(page,"charts.fill").locator("output")).toHaveText("24 %");
   await page.getByRole("button",{name:"Reset this module",exact:true}).click();
   await page.getByRole("button",{name:"Confirm",exact:true}).click();
   await expect(enabled).toBeChecked();
   await expect(control(page,"charts.grid")).toBeChecked();
   await expect(control(page,"charts.points")).not.toBeChecked();
-  await expect(setting(page,"charts.fill").locator("output")).toHaveText("100 %");
+  await expect(setting(page,"charts.fill").locator("output")).toHaveText("0 %");
   await expect.poll(async()=>await read(page)).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
   await enabled.uncheck();
   await expect(setting(page,"charts.grid")).toHaveCount(0);

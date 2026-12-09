@@ -49,12 +49,12 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await page.waitForTimeout(450);
     expect((await personal()).entries["cards.opacity"]).toBeUndefined();
     await page.evaluate(()=>window.dispatchEvent(new PointerEvent("pointerup",{pointerId:4})));
-    await saved("cards.opacity",65);
+    await saved("cards.opacity",35);
     await saved("module.cards.suspended",false);
     await setVisualSlider(slider,40);
     // Internal navigation must flush a pending value.
     await editor.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
-    await saved("cards.opacity",60);
+    await saved("cards.opacity",40);
     await page.goto("/mha-theme-park/screensaver");
     await expect(toggle).toBeVisible();if(!await toggle.evaluate((e:any)=>e.checked))await toggle.click();
     await expect(status).toHaveText("Modifications enregistrées");

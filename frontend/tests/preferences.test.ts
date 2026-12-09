@@ -70,8 +70,24 @@ describe("differential preferences", () => {
     expect(headerAppearance({ "header.color": "#112233", "header.opacity": 0 }, false, true).color).toBe("transparent");
     expect(headerAppearance({ "header.sameAsPage": false }, true, false).band).toBe("var(--mha-header-inherited-bg,var(--app-header-background-color,var(--primary-color)))");
     expect(headerAppearance({ "header.sameAsPage": true }, true, false).color).toBe("var(--primary-background-color)");
-    expect(headerAppearance({ "header.sameAsPage": true }, true, true).color).toBe("transparent");
+    expect(headerAppearance({ "header.sameAsPage": true }, true, true).color).toBe("var(--primary-background-color)");
     expect(headerAppearance({ "header.sameAsPage": true, "header.blur": "6px" }, true, true)).toMatchObject({ bandBlur: "blur(6px)", extend: true });
+  });
+
+  it("honors header opacity independently of page matching and floating sidebar", () => {
+    for (const floating of [false,true]) for (const dashboard of [false,true]) {
+      const prefs = {"header.sameAsPage":true,"header.color":"#123456","sidebar.floating":floating};
+      const paint = "var(--primary-background-color)";
+      for (const opacity of [0,25,50,75,100]) {
+        const color = opacity === 0 ? "transparent" : opacity === 100 ? paint : `color-mix(in srgb,${paint} ${opacity}%,transparent)`;
+        expect(headerAppearance({...prefs,"header.opacity":opacity},floating,dashboard)).toMatchObject({color,band:color});
+      }
+    }
+    expect(headerAppearance({"header.sameAsPage":true,"background.kind":"solid","background.color":"#abc","header.opacity":100},true,true).color).toBe("#abc");
+    for (const kind of ["gradient","image"]) {
+      expect(headerAppearance({"header.sameAsPage":true,"background.kind":kind,"header.opacity":50},true,true).color).toBe("color-mix(in srgb,var(--primary-background-color) 50%,transparent)");
+    }
+    expect(headerAppearance({"sidebar.floating":true,"header.opacity":100},true,true).color).toBe("var(--primary-background-color)");
   });
 
   it("merges maps per individual image or series key", () => {

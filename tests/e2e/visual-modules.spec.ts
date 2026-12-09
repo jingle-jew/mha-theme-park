@@ -206,7 +206,7 @@ test("native observations and unknown settings never materialize overrides on mo
     await expect(field("charts.axisX")).toHaveAttribute("data-inheritance","inherited");
     await expect.poll(()=>field("charts.axisX").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
     await expect(field("charts.lineWidth").locator("output")).toHaveText("1.5");
-    await expect(field("charts.fill").locator("output")).toHaveText("100 %");
+    await expect(field("charts.fill").locator("output")).toHaveText("0 %");
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
     await navigate("/mha-theme-park/gauges");
     await chooseBoard();

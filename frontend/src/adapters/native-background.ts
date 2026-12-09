@@ -78,7 +78,8 @@ export class NativeBackgroundHeader {
   #frame = 0;
 
   apply(dashboard: HTMLElement | undefined, values: Values): void {
-    const eligible = values["sidebar.floating"] === true &&
+    // Sample wallpaper contrast only when the header actually exposes it.
+    const eligible = values["header.opacity"] === 0 && values["sidebar.floating"] === true &&
       (values["header.sameAsPage"] === true || usesFloatingHeaderBackground(values)) && values["background.kind"] === undefined;
     const root = eligible ? dashboard?.shadowRoot : undefined;
     const background = root?.querySelector<ViewBackground>("hui-view-background");

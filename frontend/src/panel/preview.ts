@@ -25,7 +25,9 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
   const page = makeBackground(values["background.kind"], values["background.color"], values["background.end"], values["background.image"], values["background.angle"]);
   const opacity = values["cards.opacity"];
   const sidebar = token(values, "sidebar.color", token(values,"palette.secondaryBackground",card));
-  const header = values["header.sameAsPage"]===true?surface:token(values,"header.color",surface);
+  const samePage = values["header.sameAsPage"] === true || (values["sidebar.floating"] === true && values["header.sameAsPage"] !== false && values["header.color"] === undefined);
+  const header = samePage ? (values["background.kind"] === "solid" ? token(values,"background.color",surface) : surface) : token(values,"header.color",surface);
+  const headerOpacity = values["header.opacity"];
   const frameMargin = values["frame.enabled"] === true ? token(values, "frame.margin", "14px") : "0px";
   const frameRadius = values["frame.enabled"] === true ? automaticFrameRadius(values) : "0px";
   const full = {
@@ -46,7 +48,8 @@ export function appearancePreview(values: Values, mode: Mode, inheritedMode: Mod
     "--sample-card-shadow": surfaceShadow(values["cards.shadow"],card,opacity) ?? "none",
     "--sample-sidebar-shadow": surfaceShadow(values[values["sidebar.floating"]===true?"sidebar.floatingShadow":"sidebar.shadow"],sidebar,values["sidebar.opacity"]) ?? "none",
     "--sample-header-shadow": surfaceShadow(values["header.shadow"],header,values["header.opacity"]) ?? "none",
-    "--sample-header": header,
+    "--sample-header": typeof headerOpacity === "number" ? `color-mix(in srgb,${header} ${headerOpacity}%,transparent)` : header,
+    "--sample-header-blur": typeof values["header.blur"] === "string" ? `blur(${values["header.blur"]})` : "none",
     "--sample-frame-gap": `calc(${frameMargin} * .55)`,
     "--sample-sidebar-gap": `calc(${sidebarFloatingGap} * .64)`,
     "--sample-sidebar-radius": `calc(${values["sidebar.radius"] ?? sidebarRadius} * .64)`,

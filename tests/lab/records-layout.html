@@ -13,6 +13,12 @@ class AppBar extends HTMLElement{constructor(){super();this.attachShadow({mode:"
 customElements.define("ha-top-app-bar-fixed",AppBar);
 class Pane extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<style>:host{display:flex;flex-direction:column;flex:0 0 var(--ha-filter-pane-width,340px);width:var(--ha-filter-pane-width,340px);box-sizing:border-box;overflow:hidden}:host([narrow]){display:contents}.header{height:56px;flex-shrink:0}.content{flex:1;min-height:0;overflow-y:auto}:host([narrow]) .content,:host([narrow]) .header{display:none}</style><div class="header">Sources</div><div class="content"><slot></slot></div>';}}
 customElements.define("ha-filter-pane",Pane);
+class Chip extends LitElement{
+ static properties={label:{type:String},active:{type:Boolean},disabled:{type:Boolean}};
+ constructor(){super();this.label="Sources";this.active=false;this.disabled=false;}
+ render(){return html`<button ?disabled=${this.disabled}>${this.label}</button>`;}
+}
+customElements.define("ha-filter-pane-chip",Chip);
 class Renderer extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<style>:host{display:block;height:100%}.container,lit-virtualizer{height:100%}lit-virtualizer{display:block;overflow:auto;contain:size layout}</style><div class="container"><lit-virtualizer>'+Array.from({length:60},(_,i)=>'<div style="height:73px">Entry '+i+'</div>').join("")+'</lit-virtualizer></div>';}}
 customElements.define("ha-logbook-renderer",Renderer);
 class Logbook extends HTMLElement{constructor(){super();this.attachShadow({mode:"open"}).innerHTML='<style>:host{display:block;height:100%}</style><ha-logbook-renderer virtualize></ha-logbook-renderer>';}}
@@ -25,7 +31,7 @@ customElements.define("ha-date-range-nav",Picker);
 class Records extends LitElement{
  static properties={start:{type:Number},end:{type:Number},showSources:{type:Boolean},narrow:{type:Boolean,reflect:true},loading:{type:Boolean}};
  constructor(){super();this.start=1;this.end=4;this.showSources=true;this.narrow=false;this.loading=false;}
- render(){const history=this.localName==="ha-panel-history";return html`<style>${base}</style><ha-top-app-bar-fixed ?narrow=${this.narrow}><ha-dropdown slot="actionItems">Menu</ha-dropdown><div class="content"><div class="main">${this.showSources?html`<ha-filter-pane ?narrow=${this.narrow}><div id="filters" style="height:180px">Filter controls</div></ha-filter-pane>`:null}<div class="content-column"><div class="toolbar">${!this.showSources||this.narrow?html`<ha-filter-pane-chip>Sources</ha-filter-pane-chip>`:null}<ha-date-range-nav .startDate=${this.start} .endDate=${this.end} .disabled=${this.loading} @value-changed=${e=>{this.start=e.detail.value.startDate;this.end=e.detail.value.endDate;}}></ha-date-range-nav></div>${history?html`<div class="results">${Array.from({length:20},(_,i)=>html`<div style="height:180px">Graph ${i}</div>`)}</div>`:html`<ha-logbook virtualize></ha-logbook>`}</div></div></div></ha-top-app-bar-fixed>`;}
+ render(){const history=this.localName==="ha-panel-history";return html`<style>${base}</style><ha-top-app-bar-fixed ?narrow=${this.narrow}><ha-dropdown slot="actionItems">Menu</ha-dropdown><div class="content"><div class="main">${this.showSources?html`<ha-filter-pane ?narrow=${this.narrow} .label=${"Sources"} @close-filter-pane=${()=>this.showSources=false}><div id="filters" style="height:180px">Filter controls <button id="inside">Inside</button></div></ha-filter-pane>`:null}<div class="content-column"><div class="toolbar">${!this.showSources||this.narrow?html`<ha-filter-pane-chip @click=${()=>this.showSources=!this.showSources}>Sources</ha-filter-pane-chip>`:null}<ha-date-range-nav .startDate=${this.start} .endDate=${this.end} .disabled=${this.loading} @value-changed=${e=>{this.start=e.detail.value.startDate;this.end=e.detail.value.endDate;}}></ha-date-range-nav></div>${history?html`<div class="results">${Array.from({length:20},(_,i)=>html`<div style="height:180px">Graph ${i}</div>`)}</div>`:html`<ha-logbook virtualize></ha-logbook>`}</div></div></div></ha-top-app-bar-fixed>`;}
 }
 customElements.define("ha-panel-history",class extends Records{});
 customElements.define("ha-panel-logbook",class extends Records{});

@@ -284,7 +284,7 @@ test("editor displays native appearance and preserves inherited zero and false v
     expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
     await write(shared, { "cards.opacity": setting(0), "cards.blur": setting("0px"),
       "cards.color": setting("transparent"), "shape.cards": setting("0px"), "header.divider": setting(false) });
-    await expect(opacity).toHaveAttribute("aria-valuenow","100");
+    await expect(opacity).toHaveAttribute("aria-valuenow","0");
     await expect(blur).toHaveAttribute("aria-valuenow","0");
     await expectSwatch(page,"cards.color","transparent");
     await openTab(page, "Mise en forme");
@@ -293,21 +293,21 @@ test("editor displays native appearance and preserves inherited zero and false v
     await setVisualSlider(opacity,25);
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-    await page.getByRole("button", { name: "Réinitialiser · Transparence du fond des cartes", exact: true }).click();
+    await page.getByRole("button", { name: "Réinitialiser · Opacité du fond des cartes", exact: true }).click();
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await expect(opacity).toHaveAttribute("aria-valuenow","100");
+    await expect(opacity).toHaveAttribute("aria-valuenow","0");
     await expect.poll(async()=>doc(await get(),personal)?.entries??{}).toEqual({});
     await openTab(page, "Mise en forme");
     await expect(nativeSlider(page,"dialog.blur")).toHaveAttribute("aria-valuenow","34");
     await expect(nativeSlider(page,"dialog.surfaceBlur")).toHaveAttribute("aria-valuenow","13");
-    await expect(nativeSlider(page,"dialog.surfaceOpacity")).toHaveAttribute("aria-valuenow","100");
+    await expect(nativeSlider(page,"dialog.surfaceOpacity")).toHaveAttribute("aria-valuenow","0");
     await expand(page, "En-tête");
     await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).not.toBeChecked();
     await expect(nativeSlider(page,"header.blur")).toHaveAttribute("aria-valuenow","9");
     await expect.poll(()=>selectedLabel(page,"header.shadow")).toContain("2px 8px");
     await write(shared, {});
     await openTab(page, "Mise en forme");
-    await expect(nativeSlider(page,"dialog.surfaceOpacity")).toHaveAttribute("aria-valuenow","60");
+    await expect(nativeSlider(page,"dialog.surfaceOpacity")).toHaveAttribute("aria-valuenow","40");
     await openTab(page, "En-tête");
     await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).toBeChecked();
   } finally {
@@ -999,6 +999,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
     await write(personal, floating);
     await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect.poll(() => dashboardHeader.evaluate(node => getComputedStyle(node,"::before").backgroundColor)).toBe(pageColor);
     await expect(dashboardHeader).toHaveCSS("color", "rgb(32, 44, 70)");
     await expect.poll(async () => {
       const edge = (await sidebar.boundingBox())!;
@@ -1068,6 +1069,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await expect(dashboardHeader).toHaveCSS("color", "rgb(0, 0, 0)");
     await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#112233") });
     await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect.poll(() => dashboardHeader.evaluate(node => getComputedStyle(node,"::before").backgroundColor)).toBe(pageColor);
     await write(personal, {});
     await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
     await navigate("/config/dashboard");
@@ -1158,7 +1160,7 @@ test("global header appearance is identical across dashboards and native pages",
         const header = page.locator(selector).first();
         await expect(header).toHaveCSS("background-color", path === dashboard ? "rgba(0, 0, 0, 0)" : "rgb(226, 232, 241)");
         if (path === dashboard) {
-          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(226, 232, 241)");
           await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").borderBottomWidth)).toBe("2px");
         } else {
           await expect(extension).toHaveCSS("background-color", "rgb(226, 232, 241)");
@@ -1189,7 +1191,7 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
     body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${route.request().url().includes("light") ? "white" : "black"}"/></svg>`,
   }));
   const floating = { "sidebar.floating": setting(true, "frontend") };
-  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#123456"), "header.opacity": setting(40) });
+  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#123456"), "header.opacity": setting(0) });
   await page.goto("/lab-alt/light-bg");
   const header = page.locator("hui-root .header").first();
   const pseudo = (part: string, property: string) => header.evaluate((node, args) =>
@@ -1207,7 +1209,7 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
   await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
   await info.attach("Continuous header on dark native background", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
-  await write(personal, { ...floating, "header.sameAsPage": setting(true) });
+  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.opacity": setting(0) });
   await page.getByRole("tab", { name: "Secondary lab" }).click();
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
   await page.getByRole("tab", { name: "Light background" }).click();

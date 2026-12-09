@@ -252,7 +252,7 @@ export const panelStyles = css`
   .sample .sample-current { border-radius: var(--sample-button); color: var(--sample-primary); background: color-mix(in srgb, var(--sample-primary) 13%, transparent); }
   .sample-user { margin-top: auto; }
   .sample-page { min-width: 0; background: var(--sample-page) center/cover; }
-  .sample-header { display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 5px 8px; background: var(--sample-header); box-shadow:var(--sample-header-shadow); position:relative;z-index:1; border-bottom: 1px solid var(--sample-border); white-space: nowrap; }
+  .sample-header { display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 5px 8px; background: var(--sample-header); backdrop-filter:var(--sample-header-blur); -webkit-backdrop-filter:var(--sample-header-blur); box-shadow:var(--sample-header-shadow); position:relative;z-index:1; border-bottom: 1px solid var(--sample-border); white-space: nowrap; }
   .sample-header strong { font-weight: 660; }
   .sample-tab { display: inline-flex; align-items: center; gap: 4px; color: var(--sample-muted); font-size: .66rem; padding: 4px; }
   .sample-tab.pills { border-radius: 99px; background: color-mix(in srgb, var(--sample-primary) 15%, transparent); }

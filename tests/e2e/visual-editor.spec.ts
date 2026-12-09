@@ -11,13 +11,13 @@ test("visual color wheel and integer sliders preserve draft and stored units",as
   const save=editor.getByRole("button",{name:"Enregistrer",exact:true});
   try{
     await page.goto("/mha-theme-park/cards");
-    const blur=visualSlider(page,"cards.blur"),transparency=visualSlider(page,"cards.opacity");
+    const blur=visualSlider(page,"cards.blur"),opacity=visualSlider(page,"cards.opacity");
     await expect(blur).toBeVisible();
     await expect(blur).toHaveAttribute("aria-valuemax","100");
-    await expect(transparency).toHaveAttribute("aria-valuemin","0");
+    await expect(opacity).toHaveAttribute("aria-valuemin","0");
     await setVisualSlider(blur,50);
     await expect(editor.locator('[data-setting="cards.blur"] output')).toHaveText("50 %");
-    await setVisualSlider(transparency,75);
+    await setVisualSlider(opacity,75);
     await expect(editor.locator('[data-setting="cards.opacity"] output')).toHaveText("75 %");
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
     await save.click();
@@ -25,7 +25,7 @@ test("visual color wheel and integer sliders preserve draft and stored units",as
     let after=await ws.call<any>({type:"mha_theme_park/get"});
     let entries=after.documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="").entries;
     expect(entries["cards.blur"].value).toBe("16px");
-    expect(entries["cards.opacity"].value).toBe(25);
+    expect(entries["cards.opacity"].value).toBe(75);
     await page.goto("/mha-theme-park/palette");
     const color=swatch(page,"palette.primary");
     await expect(color).toBeVisible();

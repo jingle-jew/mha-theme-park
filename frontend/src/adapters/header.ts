@@ -160,10 +160,9 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
     values["header.divider"] === true || values["header.border"] !== undefined
       ? `1px solid ${get(values, "header.border") ?? "var(--divider-color)"}` : undefined;
   const separator = explicitSeparator ?? (active ? nativeDivider : undefined);
-  // A dashboard wallpaper stays continuous under a matching floating header.
-  // Native pages use their own page background, never a dashboard wallpaper.
+  // Matching selects the base color, independently of the requested opacity.
+  // A non-solid wallpaper uses the theme's page tone as its color fallback.
   const page = dashboard ? floatingHeaderBackground(values) : pagePaint;
-  const transparentPage = dashboard && floating && samePage;
   const paint = samePage ? page : explicitColor ??
     (active ? nativePaint : undefined);
   // A wallpaper may be an image or gradient, not a CSS color. Use the
@@ -171,7 +170,7 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
   const shadowPaint = samePage ? (dashboard && values["background.kind"]==="solid" && typeof values["background.color"]==="string"
     ? values["background.color"] : String(values["palette.background"] ?? pagePaint)) : explicitColor ?? nativePaint;
   const shadow = surfaceShadow(values["header.shadow"],shadowPaint,values["header.opacity"]);
-  const color = transparentPage || opacity === "0" ? "transparent" : opacity === undefined || opacity === "100" ? paint :
+  const color = opacity === "0" ? "transparent" : opacity === undefined || opacity === "100" ? paint :
     `color-mix(in srgb,${paint ?? nativePaint} ${opacity}%,transparent)`;
   const filter = blur === undefined ? (active ? (samePage ? "none" : nativeBlur) : undefined) : `blur(${blur})`;
   const ink = samePage
@@ -181,7 +180,7 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
   const band = color ?? nativePaint;
   const bandBlur = filter ?? (samePage ? "none" : nativeBlur);
   const extend = floating;
-  return { color, filter, shadow, separator, ink, band, bandBlur, extend, samePage, transparentPage };
+  return { color, filter, shadow, separator, ink, band, bandBlur, extend, samePage };
 }
 
 export interface HeaderTarget {
