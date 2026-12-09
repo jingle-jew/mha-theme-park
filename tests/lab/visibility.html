@@ -43,6 +43,17 @@ if(new URLSearchParams(location.search).has("nativeWeather")){
   customElements.define("ha-selector-entity",EntitySelector);
   customElements.define("ha-selector",Selector);
 }
+// Native slider contract fixture: exercise local demo styling even without
+// mounting a dashboard or the global effects adapter.
+if(new URLSearchParams(location.search).has("nativeTileSlider")){
+  const {LitElement,html,css}=await import("lit");
+  class NativeTileSlider extends LitElement {
+    static properties={value:{type:Number},min:{type:Number},max:{type:Number},label:{},showHandle:{type:Boolean}};
+    static styles=css`:host{display:block;height:40px;--control-slider-color:#3679a9;--control-slider-border-radius:12px}.container{height:40px;position:relative}#slider{position:relative;height:100%;border-radius:var(--control-slider-border-radius);overflow:hidden}.slider-track-background,.slider-track-bar{position:absolute;inset:0;background:#3679a9;border-radius:var(--control-slider-border-radius)}.slider-track-background{opacity:.2}.slider-track-bar{right:calc((1 - var(--value))*100%)}`;
+    render(){return html`<div class="container" style=${"--value:"+this.value/100}><div id="slider" role="slider" tabindex="0" aria-valuenow=${this.value} @keydown=${e=>{if(e.key==="ArrowRight"){this.value++;this.dispatchEvent(new CustomEvent("value-changed",{detail:{value:this.value}}));}}}><div class="slider-track-background"></div><div class="slider-track-bar start show-handle"></div></div></div>`;}
+  }
+  customElements.define("ha-control-slider",NativeTileSlider);
+}
 customElements.define("home-assistant",class extends HTMLElement{});
 const host=document.createElement("home-assistant");
 host.hass={user:{id:"visibility-lab",name:"Lab",is_admin:true},language:"fr-CA",themes:{darkMode:false},panels:{lovelace:{component_name:"lovelace",url_path:"lovelace",title:"Dashboard"}},states:{"sensor.fuel_level":{entity_id:"sensor.fuel_level",state:"65",attributes:{friendly_name:"Fuel level",unit_of_measurement:"%"}}},connection:{addEventListener(){},removeEventListener(){}}};
@@ -50,16 +61,41 @@ document.body.append(host);
 const key="mha-theme-park:v2:visibility-lab";
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({revision:1,enabled:true,entries:{}}));
 const initial=new URLSearchParams(location.search).get("page")||"screensaver";
+const cardEffects=new URLSearchParams(location.search).has("cardEffects");
+if(cardEffects){
+  const {LitElement,html,css}=await import("lit");
+  class NativeCard extends LitElement {
+    static styles=css`:host{display:block;min-height:40px;background:var(--ha-card-background,var(--card-background-color));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color));border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,none)}`;
+    render(){return html`<slot></slot>`;}
+  }
+  customElements.define("ha-card",NativeCard);
+  const root=host.attachShadow({mode:"open"});
+  const tile=document.createElement("hui-tile-card");
+  const tileRoot=tile.attachShadow({mode:"open"});
+  tileRoot.innerHTML='<ha-card id="effect-tile">Tile<hui-card-features></hui-card-features></ha-card>';
+  const features=tileRoot.querySelector("hui-card-features").attachShadow({mode:"open"});
+  const feature=document.createElement("hui-light-brightness-card-feature");
+  const featureRoot=feature.attachShadow({mode:"open"});
+  if(customElements.get("ha-control-slider")){
+    const slider=document.createElement("ha-control-slider");slider.id="effect-slider";slider.value=65;slider.showHandle=true;featureRoot.append(slider);
+  }
+  features.append(feature);
+  const card=document.createElement("ha-card");card.id="effect-card";card.textContent="Card";
+  root.append(card,tile);
+  await import("../../frontend/src/main.ts");
+}
+
 if(new URLSearchParams(location.search).has("lang"))host.hass.language=new URLSearchParams(location.search).get("lang");
 history.replaceState(null,"","/mha-theme-park/"+initial);
 await import("../../frontend/src/panel/panel.ts");
 const editor=document.createElement("mha-theme-park-editor");
 editor.hass=host.hass;
-document.body.append(editor);
+(cardEffects?host.shadowRoot:document.body).append(editor);
 window.visibilityLab={
   language(language){host.hass={...host.hass,language};editor.hass=host.hass;},
   navigate(id){history.pushState(null,"","/mha-theme-park/"+id);window.dispatchEvent(new Event("location-changed"));},
   read(){return JSON.parse(localStorage.getItem(key));},
+  dashboard(){history.pushState(null,"","/lovelace/main");window.dispatchEvent(new Event("location-changed"));},
   seed(entries){const old=localStorage.getItem(key);const previous=JSON.parse(old);const next=JSON.stringify({...previous,revision:previous.revision+1,entries});localStorage.setItem(key,next);window.dispatchEvent(new StorageEvent("storage",{key,oldValue:old,newValue:next}));}
 };
 </script></html>

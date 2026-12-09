@@ -17,4 +17,12 @@ describe("floating frame geometry",()=>{
     expect(frameRules("ha-drawer",{"sidebar.position":"left"})).toContain("border-top-left-radius:var(--mha-frame-radius)");
     expect(frameRules("ha-drawer",{"sidebar.floating":true})).not.toContain("border-start-start-radius");
   });
+  it("reserves the actual native media player row inside the frame",()=>{
+    const rules=frameRules("ha-panel-media-browser",{});
+    expect(rules).toContain("grid-template-rows:minmax(0,1fr) auto");
+    expect(rules).toContain("position:relative!important");
+    expect(rules).toContain("width:100%!important");
+    expect(rules).toContain("--mha-frame-app-height:100%");
+    expect(frameRules("ha-top-app-bar-fixed",{})).toContain("var(--mha-frame-app-height, calc(100dvh - var(--mha-frame-y)))");
+  });
 });

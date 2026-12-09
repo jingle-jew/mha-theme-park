@@ -76,9 +76,29 @@ export function frameRules(name: string, values: Values): string {
     case "ha-two-pane-top-app-bar-fixed":
       return `
         :host {
-          height: calc(100dvh - var(--mha-frame-y)) !important;
+          height: var(--mha-frame-app-height, calc(100dvh - var(--mha-frame-y))) !important;
           --safe-area-inset-top: 0px;
           --safe-area-inset-bottom: 0px;
+        }`;
+    case "ha-panel-media-browser":
+      return `
+        :host {
+          display:grid;
+          grid-template-rows:minmax(0,1fr) auto;
+          height:calc(100dvh - var(--mha-frame-y));
+          min-width:0;min-height:0;
+          --safe-area-inset-left:0px;
+          --safe-area-inset-right:0px;
+        }
+        ha-top-app-bar-fixed { --mha-frame-app-height:100%; min-height:0; }
+        ha-media-player-browse { height:100%!important; }
+        ha-bar-media-player {
+          position:relative!important;
+          bottom:auto!important;
+          inset-inline:auto!important;
+          width:100%!important;
+          min-width:0;
+          margin-inline:0!important;
         }`;
     case "ha-panel-calendar":
       return `

@@ -138,6 +138,44 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
 
 const cardSelectors = "ha-card:not(.text-only)";
 const cardsNative = cardPaint;
+/** Shared surface declarations for real cards and entity-free card demonstrations. */
+export function cardSurfaceProperties(values: Values): Record<string,string|undefined> {
+  return {...surface(values,"cards",cardsNative),
+    "--ha-card-border-color":get(values,"cards.border"),
+    "--ha-card-border-width":get(values,"cards.borderWidth")};
+}
+
+/** Keep the original native player in its own grid row; no overlay, cloned
+ * controls, or fixed viewport width. The actual intrinsic player height is
+ * reserved even on narrow screens and when the native player changes. */
+export function floatingMediaPlayerRules(values: Values): string {
+  if(values["native.mediaFloating"]!==true)return "";
+  const surface=cardSurfaceProperties(values);
+  return `
+    :host {
+      display:grid;grid-template-rows:minmax(0,1fr) auto;
+      height:calc(100dvh - var(--mha-frame-y,0px));
+      box-sizing:border-box;min-width:0;min-height:0;
+      padding-bottom:max(0px,calc(var(--safe-area-inset-bottom,0px) - var(--mha-frame-bottom,0px)));
+    }
+    ha-top-app-bar-fixed { --mha-frame-app-height:100%; height:100%!important; min-height:0; --safe-area-inset-bottom:0px; }
+    ha-media-player-browse { height:100%!important; }
+    :host > ha-bar-media-player {
+      position:relative!important;bottom:auto!important;inset-inline:auto!important;
+      width:auto!important;min-width:0;justify-self:stretch;
+      margin-left:max(12px,var(--safe-area-inset-left,0px))!important;
+      margin-right:max(12px,var(--safe-area-inset-right,0px))!important;
+      margin-bottom:12px!important;margin-top:0;
+      border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color))!important;
+      border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,18px))!important;
+      background-color:${cardsNative};
+      box-shadow:var(--ha-card-box-shadow,none);
+      backdrop-filter:var(--ha-card-backdrop-filter,none);
+      -webkit-backdrop-filter:var(--ha-card-backdrop-filter,none);
+      ${css({...surface,"-webkit-backdrop-filter":surface["backdrop-filter"]})}
+    }
+  `;
+}
 
 export function styleFlags(values: Values): Record<string, boolean> {
   const keys = Object.keys(values).filter(key=>!key.startsWith("animations.")&&!key.startsWith("screensaver."));
@@ -146,7 +184,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
   return {
     profileColors: has("palette.primary", "palette.accent"),
     profileMode: keys.length > 0,
-    animations: values["animations.sidebarItems"]===true || values["animations.settingsItems"]===true,
+    animations: values["animations.sidebarItems"]===true || values["animations.settingsItems"]===true || values["animations.newActivity"]===true,
     cards: has("cards.", "shape.tiles"),
     map: has("cards.", "palette.card", "shape.cards", "shape.buttons", "dialog.", "sidebar.floating"),
     heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
@@ -190,11 +228,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     rules.push(["ha-list-item-base:has(.color-pickers), .reset-row", "display:none!important"]);
   }
   if (flags.cards && name !== "hui-heading-card" && root.querySelector(cardSelectors)) {
-    rules.push([cardSelectors, css({
-      ...surface(values, "cards", cardsNative),
-      "--ha-card-border-color": get(values, "cards.border"),
-      "--ha-card-border-width": get(values, "cards.borderWidth"),
-    })]);
+    rules.push([cardSelectors, css(cardSurfaceProperties(values))]);
     if (name === "hui-tile-card") rules.push([":host", css({ "--ha-card-border-radius": get(values, "shape.tiles") })]);
   }
   if ((name === "hui-heading-card" || name === "hui-markdown-card") && flags.heading) {
@@ -301,6 +335,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (flags.native ? nativePageRules(root, values) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
+    (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :

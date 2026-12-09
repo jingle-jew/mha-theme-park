@@ -24,7 +24,7 @@ test("all twelve module pages use native composition without storing defaults",a
       await page.goto("/mha-theme-park/"+id);
       await expect(editor(page).locator("ha-switch[id=module-suspension]")).toBeVisible();
       await expect(editor(page).locator(".module-section ha-card").first()).toBeVisible();
-      if(id!=="screensaver")await expect(editor(page).locator("ha-select[id=preview-dashboard]")).toBeVisible();
+      await expect(editor(page).locator("#preview-dashboard,.module-test-actions")).toHaveCount(0);
       await expect(button(page,"Enregistrer")).toHaveCount(0);
       if(id!=="advanced"){
         await expect(editor(page).locator("ha-settings-row[data-setting]").first()).toBeVisible();
@@ -59,7 +59,7 @@ test("native controls preserve inherited values, validation, presets and draft b
     await choose(page,"charts.barInterval","240");
     await expect.poll(()=>field(page,"charts.barInterval").locator("ha-select[id=\"charts.barInterval\"]").evaluate((el:any)=>el.value)).toBe("240");
     await editor(page).locator("ha-switch[id=module-suspension]").click();
-    await expect(editor(page).getByRole("heading",{name:"Activer ce module",exact:true})).toBeVisible();
+    await expect(editor(page).getByRole("heading",{name:"Mise en forme",exact:true})).toBeVisible();
     await button(page,"Annuler").click();
     await page.goto("/mha-theme-park/palette");
     const color=swatch(page,"palette.primary").locator("span");

@@ -47,7 +47,7 @@ test("palette tiles are clipped and native card actions stay right aligned",asyn
         expect(geometry.valid).toBe(true);
         expect(Math.abs(geometry.edge-geometry.right)).toBeLessThan(3);
       }
-      await expect(editor.getByRole("button",{name:"Essayer sur le dashboard",exact:true})).toBeVisible();
+      await expect(editor.getByRole("button",{name:"Essayer sur le dashboard",exact:true})).toHaveCount(0);
       await expect(editor.getByRole("button",{name:"Réinitialiser ce module",exact:true})).toBeVisible();
     }
     await editor.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();

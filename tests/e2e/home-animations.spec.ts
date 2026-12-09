@@ -1,7 +1,7 @@
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
-test("home rows share native settings motion and respect animation preferences",async({page})=>{
+test("home icons share native settings motion and respect animation preferences",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
   const old=await read();
@@ -18,9 +18,10 @@ test("home rows share native settings motion and respect animation preferences",
     await expect(row).toBeVisible();
     await expect(children[1]!).toHaveText("Palette");
     await expect(children[2]!).toContainText("Couleurs");
-    for(const child of children)await expect(child).toHaveCSS("transition-duration","0.24s");
+    await expect(children[0]!).toHaveCSS("transition-duration","0.24s");
     await row.hover();
-    for(const child of children)await expect(child).toHaveCSS("transform","matrix(1, 0, 0, 1, 3, 0)");
+    await expect(children[0]!).toHaveCSS("transform","matrix(1, 0, 0, 1, 3, 0)");
+    for(const child of children.slice(1))await expect(child).toHaveCSS("transform","none");
     await expect(end).toHaveCSS("transform","none");
     await page.locator("mha-theme-park-editor .category-title").first().hover();
     for(const child of children)await expect(child).toHaveCSS("transform","none");

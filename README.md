@@ -14,7 +14,7 @@ On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.14-manual.zip
 2. Open **Settings → Devices & services → Add integration** and select **MHA Theme Park**.
 3. Open **MHA Theme Park** in the sidebar. Refresh the tab if the sidebar was already loaded.
 4. In **Studio**, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
-5. **Try on dashboard** temporarily applies the draft in the current tab. End the MHA preview to return to the editor. Changes are saved automatically on this device.
+5. Changes are saved automatically on this device. Contextual demonstrations show the selected styles; open your dashboard normally to see them applied.
 
 The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by HACS and Marketplace. Local distribution uses the manual archive. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
@@ -36,7 +36,7 @@ Use **Global** to configure the floating frame, **Shapes** for dialog backdrop b
 
 Under **Sidebar**, enable the floating sidebar to detach it from the screen edges. Corner radii follow the active theme until customized. Adjust the border thickness, color and shadow. The sidebar title is displayed when the sidebar is expanded, with or without floating mode.
 
-Under **Native pages**, enable Activity or History styling for this device. Open the corresponding Home Assistant page or use the preview button in the editor. Home Assistant remains responsible for filters, data and commands.
+Under **Native pages**, enable Activity or History styling for this device. Open the corresponding Home Assistant page. Home Assistant remains responsible for filters, data and commands.
 
 ## Charts and gauges
 

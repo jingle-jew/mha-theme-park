@@ -75,7 +75,7 @@ describe("contextual settings",()=>{
       for(const key of ["gauges.thickness","gauges.color","gauges.minMax","gauges.thresholdColors"])
         expect(visible(key,{"gauges.style":style})).toBe(true);
     }
-    expect(visible("animations.duration",{"animations.sidebarItems":false,"animations.settingsItems":false})).toBe(false);
+    expect(visible("animations.duration",{"animations.sidebarItems":false,"animations.settingsItems":false,"animations.newActivity":false})).toBe(false);
     expect(visible("animations.duration",{"animations.sidebarItems":false})).toBe(true);
   });
   it("never deletes dormant child preferences during mode switches",()=>{

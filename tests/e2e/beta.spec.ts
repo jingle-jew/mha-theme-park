@@ -1,4 +1,4 @@
-import {swatch,chooseColor,expectSwatch,setVisualSlider,visualSlider} from "./visual-controls";
+import {chooseColor,expectSwatch,setVisualSlider,visualSlider} from "./visual-controls";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PNG } from "pngjs";
@@ -331,20 +331,9 @@ test("dialog brightness and blur inherit and override independently", async ({ p
     expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
 
     await brightness.press("Home");
-    await chooseNative(page,"preview-dashboard",dashboardId);
-    await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
-    await page.locator("hui-gauge-card ha-card").first().click();
+    await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
     const dialog = page.locator("ha-more-info-dialog ha-dialog wa-dialog dialog");
     const backdrop = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter);
-    await expect.poll(backdrop).toBe("saturate(1.4) brightness(0) blur(7px)");
-    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
-    await openTab(page, "Mise en forme");
-    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-    expect(doc(await get(), personal)?.entries["dialog.brightness"]?.value).toBe(0);
-
     await page.goto(dashboard);
     await page.locator("hui-gauge-card ha-card").first().click();
     await expect.poll(backdrop).toBe("saturate(1.4) brightness(0) blur(7px)");
@@ -432,7 +421,7 @@ test("dialog brightness leaves a translucent dialog over the original background
   await expect.poll(clip).toBe("none");
 });
 
-test("editor previews, cancels, saves, reloads and resets with accessible controls", async ({ page }, info) => {
+test("editor automatically saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
   await changeTheme(page, "default", false);
   await openTab(page, "Palette");
@@ -440,28 +429,18 @@ test("editor previews, cancels, saves, reloads and resets with accessible contro
   await openTab(page, "Mise en forme");
   await expect(visualSlider(page,"shape-preset")).toBeVisible();
   await expand(page, "Couleurs individuelles");
-  const input = swatch(page,"palette.primary").locator("span");
-  const original = await input.evaluate(e=>getComputedStyle(e).backgroundColor);
   await chooseColor(page,"palette.primary","#44aabb");
-  await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
-  await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#44aabb");
-  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
-  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
-  await expand(page, "Couleurs individuelles");
-  await expectSwatch(page,"palette.primary","#44aabb");
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
-  await expect(input).toHaveCSS("background-color",original);
+  await expect(page.locator("#preview-dashboard,.module-test-actions")).toHaveCount(0);
   await chooseColor(page,"palette.primary","#884422");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#884422");
   await page.reload();
   await expand(page, "Couleurs individuelles");
   await expectSwatch(page,"palette.primary","#884422");
   await expect(page.locator("mha-theme-park-editor .setting-scope")).toHaveCount(0);
-  await page.getByRole("button", { name: "Réinitialiser · Couleur primaire" }).click();
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(input).toHaveCSS("background-color",original);
+  await page.getByRole("button", { name: "Réinitialiser ce module", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
+  await expect.poll(() => cssVar(page, "--primary-color")).not.toBe("#884422");
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 840 });
     const editor = page.locator("mha-theme-park-editor");
@@ -503,19 +482,16 @@ test("tile slider styles preview, inherit and preserve the native HA control", a
   const choice = nativeSelect(page,"tiles.slider");
   await expect.poll(()=>choice.evaluate((el:any)=>el.options.map((o:any)=>o.label))).toEqual(["Natif", "OneUI", "Material"]);
   await chooseNative(page,"tiles.slider","oneui");
-  await chooseNative(page,"preview-dashboard","lab-alt");
-  await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+  await page.goto(url);
   await expect(slider).toHaveCSS("border-radius", "999px");
   await expect(track).toHaveCSS("height", native.height);
   await capture("OneUI");
-  expect(doc(await get(), personal)?.entries[key]).toBeUndefined();
-  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
+  await page.goto("/mha-theme-park/cards");
 
   await expand(page, "Cartes");
   await chooseNative(page,"tiles.slider","material");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-  expect(doc(await get(), personal)?.entries[key]).toEqual(setting("material"));
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
   await page.goto(url);
   await expect(track).toHaveCSS("height", "16px");
   await expect.poll(() => slider.evaluate((node) => getComputedStyle(node, "::before").content)).toBe('""');
@@ -702,19 +678,13 @@ test("native Activity and History keep their own records and navigation", async 
   await openTab(page, "Global");
   await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Activité" }), true);
   await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Historique" }), true);
-  await page.getByRole("button", { name: "Essayer dans Activité" }).click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+  await page.goto("/logbook");
   await expect(page).toHaveURL(/\/logbook/);
   const activity = page.locator("ha-panel-logbook");
   const toolbar = activity.locator(".toolbar");
   await expect(toolbar).toHaveCSS("border-top-width", "1px");
-  await expect(page.getByRole("button", { name: "Terminer l’essai MHA" })).toBeVisible();
-  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
-  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-  expect(doc(await get(), personal)?.entries).toEqual({
-    "native.activity": setting(true, "frontend"), "native.history": setting(true, "frontend"),
-  });
+
 
   await page.goto("/logbook?entity_id=input_boolean.lab_switch");
   const entry = activity.locator("ha-logbook-entry .entry.layout-timeline").first();
@@ -865,7 +835,8 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await setVisualSlider(nativeSlider(page,"sidebar.floatingBorderWidth"),2);
   await chooseColor(page,"sidebar.floatingBorder","#123456");
   await chooseNative(page,"sidebar.floatingShadow","soft");
-  await page.getByRole("button", { name: "Essayer sur le dashboard" }).click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+  await page.goto(dashboard);
   await expect(heading).toHaveText(label);
   await expect(sidebar).toHaveCSS("border-radius", "22px");
   await expect(sidebar).toHaveCSS("outline-width", "2px");
@@ -889,9 +860,9 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await toggle.click();
   await expect(sidebar).toHaveCSS("width", "256px");
 
-  await page.getByRole("button", { name: "Terminer l’essai MHA" }).click();
+  await page.goto("/mha-theme-park/sidebar");
   await expand(page, "Barre latérale");
-  await expect(heading).toHaveText("Home Assistant");
+  await expect(heading).toHaveText(label);
   await radius.press("Home");
   await chooseColor(page,"sidebar.floatingBorder","transparent");
   await chooseNative(page,"sidebar.floatingShadow","none");

@@ -11,20 +11,20 @@ export function animationRules(root: ShadowRoot, values: Values): string {
   const children=name==="ha-sidebar"&&values["animations.sidebarItems"]===true?
     ":is(ha-icon,ha-svg-icon,.item-text)":
     ["ha-config-navigation-list","ha-config-info","mha-theme-park-editor"].includes(name)&&values["animations.settingsItems"]===true?
-    ':is([slot="start"],[slot="headline"],[slot="supporting-text"])':undefined;
+    '[slot="start"]':undefined;
   const alerts=name==="ha-config-dashboard"&&values["animations.settingsItems"]===true&&values["native.collapsibleAlerts"]===true;
   if(!children&&!alerts&&!nativeSettings)return "";
   const duration=Math.max(50,Math.min(500,Number(values["animations.duration"])||160));
   const enabled=':not([disabled]):not([aria-disabled="true"])';
   const item=name==="mha-theme-park-editor"?'.native-library ha-list-item-button[data-mha-page]'+enabled:'ha-list-item-button'+enabled;
   const fallback='.native-library .module-link[data-mha-page]'+enabled;
-  // The native anchor contains both the label and icon. Move it as one
-  // unit, leaving the separate expansion button and Lit text nodes intact.
+  // Move only the leading icon (including its background), leaving text,
+  // the row surface and trailing controls stationary.
   const target=(suffix:string)=>alerts?
-    '.dashboard-alert-card[data-mha-alert] > .dashboard-alert-title > a'+enabled+suffix:
+    '.dashboard-alert-card[data-mha-alert] > .dashboard-alert-title > a'+enabled+suffix+' > [data-mha-alert-icon]':
     nativeSettings?
-    `${item}${suffix}::part(start), ${item}${suffix}::part(content)`:
-    `${item}${suffix} > ${children}`+(name==="mha-theme-park-editor"?`, ${fallback}${suffix} > span`:"");
+    `${item}${suffix}::part(start)`:
+    `${item}${suffix} > ${children}`+(name==="mha-theme-park-editor"?`, ${fallback}${suffix} > .module-icon`:"");
   return `@media (hover:hover) and (prefers-reduced-motion:no-preference) {
     ${target("")} { transition:transform ${duration}ms ease; }
     ${target(":hover")} { transform:translateX(3px); }

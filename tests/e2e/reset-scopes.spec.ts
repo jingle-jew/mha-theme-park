@@ -11,14 +11,14 @@ test("personal resets suspend inherited shapes and local screen saver without in
   try{
     await put("shared",shared);await put("personal",{"shape.buttons":{value:"20px",apply:"frontend"}});
     await page.goto("/mha-theme-park/shapes");
-    await expect(title).toHaveText("Désactiver ce module");
+    await expect(title).toHaveText("Mise en forme");
     await expect(editor.locator(".module-state ha-icon-button")).toHaveCount(0);
     await expect(editor.locator(".setting-tools ha-icon-button")).toHaveCount(0);
     await expect(editor.getByRole("button",{name:"Réinitialiser ce module",exact:true})).toBeVisible();
     await page.goto("/mha-theme-park/screensaver");
     await expect(toggle).toBeVisible();
     if(!await toggle.evaluate((e:any)=>e.checked)){await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");}
-    await expect(title).toHaveText("Désactiver ce module");
+    await expect(title).toHaveText("Écran de veille");
     await page.goto("/mha-theme-park/portee");
     await editor.getByRole("button",{name:"Réinitialiser tous les profils de ce propriétaire",exact:true}).click();
     await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
@@ -32,18 +32,18 @@ test("personal resets suspend inherited shapes and local screen saver without in
     // Re-enable the screen saver, then exercise the staged profile reset even when
     // all server-side flags already match the desired reset state.
     await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
-    await expect(title).toHaveText("Désactiver ce module");
+    await expect(title).toHaveText("Écran de veille");
     await page.goto("/mha-theme-park/portee");
     await editor.getByRole("button",{name:"Tout réinitialiser dans ce profil",exact:true}).click();
     await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
     await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
     await expect(editor.getByRole("status")).toContainText("Modifications enregistrées");
     await page.goto("/mha-theme-park/screensaver");
-    await expect(title).toHaveText("Activer ce module");
+    await expect(title).toHaveText("Écran de veille");
     await page.goto("/mha-theme-park/shapes");
-    await expect(title).toHaveText("Activer ce module");
+    await expect(title).toHaveText("Mise en forme");
     await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
-    await expect(title).toHaveText("Désactiver ce module");
+    await expect(title).toHaveText("Mise en forme");
   }finally{
     for(const owner of ["shared","personal"]){
       const old=before.documents.find((d:any)=>d.owner===owner&&d.dashboard==="");

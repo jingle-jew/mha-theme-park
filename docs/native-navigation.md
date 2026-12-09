@@ -11,7 +11,7 @@ Unknown routes display the landing page. Normal links use HA navigation,
 modified clicks retain browser behavior, and the query string is preserved.
 The explicit return button leads to the landing page even after direct entry.
 Browser back/forward and reload use the URL as the source of truth.
-Ending a dashboard preview returns to its originating editor route.
+The former dashboard preview session has been removed: saved preferences apply automatically, and dashboards are reached through normal navigation.
 
 The existing preference registry, module drafts, save/cancel behavior,
 settings and previews are unchanged. Valid drafts survive navigation within

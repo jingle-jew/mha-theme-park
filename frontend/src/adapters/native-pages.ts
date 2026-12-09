@@ -18,7 +18,6 @@ const panel = `
     overflow: clip !important;
     overscroll-behavior: none;
   }
-  .page-title { font-weight: 650; letter-spacing: -.025em; }
   /* The app bar's default slot already excludes the header and safe
      areas. Use that available height, not a second viewport calculation
      (which ignores the floating frame and produces an outer scrollbar). */

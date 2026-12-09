@@ -53,7 +53,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     // Thickness, bounds, threshold colors and fallback color also affect
     // the native gauge or the slider variants; never hide those.
     case "cards.border":return !zero(v["cards.borderWidth"]??n["cards.borderWidth"]);
-    case "animations.duration":return v["animations.sidebarItems"]!==false||v["animations.settingsItems"]!==false;
+    case "animations.duration":return v["animations.sidebarItems"]!==false||v["animations.settingsItems"]!==false||v["animations.newActivity"]!==false;
     default:return true;
   }
 }

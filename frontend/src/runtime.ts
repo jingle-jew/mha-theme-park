@@ -1,6 +1,6 @@
-import { t, setLanguage } from "./i18n";
+import { setLanguage } from "./i18n";
 import { sameValue } from "./draft";
-import { currentHass, host, navigate, route, isDashboard, type Hass, type Route } from "./ha";
+import { currentHass, host, route, isDashboard, type Hass, type Route } from "./ha";
 import { getDocument, emptySnapshot, loadLegacy, initializeDevice, type DeviceDocument, type PreferenceDocument, type DocumentKey, readDevice, resolveDevice, saveDevice, type Snapshot, deviceKey, deviceScope } from "./preferences";
 import { type Mode, type Values } from "./registry";
 import { ThemeTokens } from "./adapters/tokens";
@@ -34,11 +34,7 @@ export class Runtime extends EventTarget {
   values: Values = {};
   readonly tokens = new ThemeTokens();
   #hass?: Hass;
-  #preview?: PreferenceDocument;
   #device?: DeviceDocument;
-  #previewRoute?: string;
-  #previewReturn?: string;
-  #previewButton?: HTMLButtonElement;
   #frame = 0;
   #lastRoute?: Route;
   #theme = "";
@@ -52,7 +48,16 @@ export class Runtime extends EventTarget {
     return JSON.stringify([this.hass?.user?.id, this.hass?.themes?.theme, dashboard, mode]);
   }
   visualInheritance(dashboard: string, mode: Mode): Observation {
-    return this.#visualSamples.get(this.#visualKey(dashboard,mode)) ?? {};
+    // Prefer the configured reference dashboard, otherwise use the most
+    // recent observation for the same user, theme and color mode.
+    const preferred=this.#visualSamples.get(this.#visualKey(dashboard,mode));
+    if(preferred)return preferred;
+    const hass=this.hass;
+    for(const [key,sample] of [...this.#visualSamples].reverse()){
+      const [user,theme,,colorMode]=JSON.parse(key);
+      if(user===(hass?.user?.id??null)&&theme===(hass?.themes?.theme??null)&&colorMode===mode)return sample;
+    }
+    return {};
   }
   #scheduleVisualSample(active: Route, mode: Mode, values: Values): void {
     const signature=JSON.stringify([this.frontendEnabled,active.dashboard,location.pathname,mode,this.hass?.themes?.theme,
@@ -69,7 +74,7 @@ export class Runtime extends EventTarget {
       const root=host();
       if(!root||route(this.hass).dashboard!==board||this.mode!==mode)return;
       const observed=observeVisuals(root,this.values);
-      if(Object.keys(observed).length&&!sameValue(this.#visualSamples.get(key),observed)){this.#visualSamples.set(key,observed);this.changed();}
+      if(Object.keys(observed).length&&!sameValue(this.#visualSamples.get(key),observed)){this.#visualSamples.delete(key);this.#visualSamples.set(key,observed);this.changed();}
     };
     for(const delay of [500,1500,4000])this.#visualSampleTimers.push(window.setTimeout(sample,delay));
   }
@@ -117,7 +122,6 @@ export class Runtime extends EventTarget {
       this.#detach?.();
       this.#visualSamples.clear();
       this.#visualSampleSignature="";
-      this.#preview = undefined;
       this.#device=undefined;
       const connected=()=>{if(!this.loaded)void this.#connect(hass);};
       hass.connection.addEventListener("ready",connected);
@@ -181,16 +185,7 @@ export class Runtime extends EventTarget {
     const mode = this.mode;
     const theme = `${mode}:${hass?.themes?.theme ?? ""}:${document.documentElement.getAttribute("style") ?? ""}`;
     let values: Values = {};
-    if (this.frontendEnabled) {
-      const document = this.#preview && activeRoute.path === this.#previewRoute ? this.#preview : this.#device;
-      values = resolveDevice(document, activeRoute.dashboard, mode);
-    }
-    if (this.#preview && this.#lastRoute?.path === this.#previewRoute && activeRoute.path !== this.#previewRoute) {
-      this.#preview = undefined;
-      this.#previewRoute = undefined;
-      this.#previewReturn = undefined;
-    }
-    this.#paintPreviewButton(activeRoute.path);
+    if (this.frontendEnabled) values = resolveDevice(this.#device, activeRoute.dashboard, mode);
     if(this.#theme&&theme!==this.#theme){this.#visualSamples.clear();this.#visualSampleSignature="";}
     this.#scheduleVisualSample(activeRoute,mode,values);
     if (theme === this.#theme && sameValue(values, this.values) && sameValue(activeRoute, this.#lastRoute)) return;
@@ -204,34 +199,6 @@ export class Runtime extends EventTarget {
   context(): Environment | undefined {
     const hass = this.hass;
     return hass ? { hass, route: route(hass), values: this.values, mode: this.mode } : undefined;
-  }
-
-  setPreview(document?: PreferenceDocument, path?: string, returnPath?: string): void {
-    this.#preview = document;
-    this.#previewRoute = path;
-    this.#previewReturn = returnPath;
-    this.refresh();
-  }
-
-  #paintPreviewButton(path: string): void {
-    if (!this.#preview || this.safe || !this.snapshot.enabled || path !== this.#previewRoute) {
-      this.#previewButton?.remove();
-      this.#previewButton = undefined;
-      return;
-    }
-    if (this.#previewButton) { this.#previewButton.textContent=t("ui.end_mha_preview"); return; }
-    const button = document.createElement("button");
-    button.dataset.mhaOwned = "";
-    button.type = "button";
-    button.textContent = t("ui.end_mha_preview");
-    button.style.cssText = "position:fixed;z-index:8;inset-inline-start:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:12px;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;cursor:pointer;font:inherit;";
-    button.onclick = () => {
-      const target = this.#previewReturn ?? "/mha-theme-park";
-      this.setPreview();
-      navigate(target);
-    };
-    document.body.append(button);
-    this.#previewButton = button;
   }
 
   async save(document: PreferenceDocument):Promise<void>{

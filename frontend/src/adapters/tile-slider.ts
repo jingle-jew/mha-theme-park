@@ -101,11 +101,16 @@ const material = (brightness: boolean) => {
 
 export function tileSliderRules(root: ShadowRoot, style: Value | undefined): string {
   if (!isTileSlider(root.host)) return "";
+  return tileSliderVariantRules(root,style,(root.host.getRootNode() as ShadowRoot).host?.localName === "hui-light-brightness-card-feature");
+}
+
+/** Reuse the exact native track rules in the isolated, entity-free editor demo. */
+export function tileSliderVariantRules(root:ShadowRoot, style:Value|undefined, brightness=false):string {
   if (style === "oneui") return `
     :host { --control-slider-border-radius: 999px !important; }
     #slider > .slider-track-bar { border-radius: 999px; }
   `;
   if (style !== "material" || root.host.querySelector(':scope > [slot="background"]')) return "";
   return root.querySelector("#slider > .slider-track-background") &&
-    root.querySelector("#slider > .slider-track-bar:is(.start, .end)") ? material((root.host.getRootNode() as ShadowRoot).host?.localName === "hui-light-brightness-card-feature") : "";
+    root.querySelector("#slider > .slider-track-bar:is(.start, .end)") ? material(brightness) : "";
 }

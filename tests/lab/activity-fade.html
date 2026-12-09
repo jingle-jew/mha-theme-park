@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;font:16px system-ui}ha-panel-logbook,ha-logbook,ha-logbook-renderer{display:block}</style><ha-panel-logbook><ha-logbook><ha-logbook-renderer></ha-logbook-renderer></ha-logbook></ha-panel-logbook>
+<script type="module">
+import {html,LitElement} from "lit";
+import "@lit-labs/virtualizer";
+import {ActivityFade} from "../../frontend/src/adapters/activity-fade.ts";
+const calls=[];
+class Row extends LitElement{
+ static properties={item:{attribute:false}};
+ updated(){this.dataset.id=this.item.id;}
+ render(){return html`<div style="height:${this.item.height}px;line-height:54px">${this.item.id}</div>`;}
+ animate(frames,options){calls.push({id:this.item.id,frames,options,time:performance.now()});return super.animate(frames,options);}
+}
+customElements.define("ha-logbook-entry",Row);
+class Renderer extends LitElement{
+ static properties={entries:{attribute:false}};
+ constructor(){super();this.entries=[];}
+ render(){return html`<style>lit-virtualizer{height:440px;contain:size layout!important}.entry-container{width:100%}ha-logbook-entry{display:block}h4{height:28px;margin:0}</style><lit-virtualizer scroller .items=${this.entries} .renderItem=${(item,index)=>html`<div class="entry-container">${index===0?html`<h4>Today</h4>`:""}<ha-logbook-entry .item=${item}></ha-logbook-entry></div>`}></lit-virtualizer>`;}
+}
+customElements.define("ha-logbook-renderer",Renderer);
+const parent=document.querySelector("ha-logbook"),renderer=document.querySelector("ha-logbook-renderer"),adapter=new ActivityFade();
+const now=()=>Date.now()/1000;
+const item=(id,when=now(),height=54)=>({id,when,height});
+let entries=[item("existing",now()-10,72),item("older",now()-20,110),item("oldest",now()-30,60),...Array.from({length:60},(_,i)=>item("history-"+i,now()-40-i,80+i%3*20))];
+parent.time={range:[new Date(0),new Date(4102444800000)]};
+function render(){renderer.entries=entries;}
+render();
+await renderer.updateComplete;
+const scroller=renderer.shadowRoot.querySelector("lit-virtualizer");
+await new Promise(r=>setTimeout(r,300));
+const rows=()=>Array.from(renderer.shadowRoot.querySelectorAll("ha-logbook-entry"));
+const settle=()=>new Promise(r=>setTimeout(r,120));
+window.activityLab={calls,set(on=true,duration=240,page=true){adapter.apply(new Set([renderer]),{"animations.newActivity":on,"animations.duration":duration},page);},append(id){entries=[...entries,item(id,now()-1000)];render();},prepend(ids,heights=[]){entries=[...ids.map((id,i)=>item(id,now()+.01*(ids.length-i),heights[i]??54)),...entries];render();},replace(){entries=[item("replacement",now()-2),item("replacement-old",now()-5)];render();},changePeriod(){parent.time={range:[new Date(1000),new Date(2000)]};this.prepend(["different-period"]);},async recycle(){scroller.scrollTop=1600;await settle();scroller.scrollTop=0;await settle();},scroll(){scroller.scrollTop=100;},clear(){adapter.clear();},snapshot(){return rows().map(r=>({id:r.item.id,y:r.getBoundingClientRect().y,opacity:+getComputedStyle(r).opacity,translate:getComputedStyle(r).translate,inlineOpacity:r.style.opacity,inlineTranslate:r.style.translate}));}};
+</script>

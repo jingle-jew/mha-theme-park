@@ -50,6 +50,7 @@ export interface Control {
   inherited: string;
   raw?: string;
   description?: string;
+  label?: string;
   resettable?: boolean;
   dashboards: [string, string][];
   set(value: Value | undefined): void;
@@ -143,7 +144,7 @@ export function controlRow(control: Control): TemplateResult {
   // their heading on every viewport, independent of the HA narrow flag.
   const stacked = ["text","image","icons","colors","dashboards","sensor","weather"].includes(def.type) ||
     (def.type === "enum" && (def.choices ?? []).some(choice => text(choiceNames[choice] ?? choice).length > 20));
-  const label=def.type==="weather"?nothing:html`<span id=${id+"-label"} slot="heading">${def.type==="image"?t("ui.background_image"):settingLabel(id,def.label)}</span>`;
+  const label=def.type==="weather"?nothing:html`<span id=${id+"-label"} slot="heading">${control.label??(def.type==="image"?t("ui.background_image"):settingLabel(id,def.label))}</span>`;
   const desc=description||unknown||mixed?html`<small id=${id+"-description"} slot="description">${description}${description&&(unknown||mixed)?" · ":""}${mixed?t("ui.varies_by_component"):unknown?control.inherited?(t("ui.native_value_cannot_be_represented")+" ")+text(control.inherited):t("ui.native_value_undetermined"):""}</small>`:nothing;
   const content=html`<div class="native-setting-content">
     <div class="setting-input">

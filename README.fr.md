@@ -14,7 +14,7 @@ Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.14-man
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **MHA Theme Park**.
 3. Ouvrez **MHA Theme Park** dans la barre latérale. Actualisez l’onglet si la barre latérale était déjà chargée.
 4. Dans **Studio**, ouvrez le module souhaité. **Palette** et **Mise en forme** regroupent notamment les couleurs et les rayons. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
-5. **Essayer sur le dashboard** applique temporairement le brouillon dans l’onglet courant. **Terminer l’essai MHA** ramène à l’éditeur. Les choix sont enregistrés automatiquement sur cet appareil.
+5. Les choix sont enregistrés automatiquement sur cet appareil. Les aperçus contextuels montrent les styles sélectionnés ; ouvrez normalement votre dashboard pour les voir appliqués.
 
 Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par HACS et Marketplace. La distribution locale utilise l’archive manuelle. La disponibilité via le catalogue ou **Ajouter depuis un lien** requiert une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
@@ -36,7 +36,7 @@ Dans **Global**, réglez le cadre flottant ; dans **Mise en forme**, le flou der
 
 Dans **Sidebar**, activez **Barre latérale flottante** pour détacher la barre des bords de l’écran. Le rayon des coins suit le thème actif tant que vous ne le personnalisez pas. Vous pouvez ajuster l’épaisseur et la couleur du contour, ainsi que l’ombre. Le **Titre de la barre latérale** s’affiche dans la barre déployée, avec ou sans mode flottant.
 
-Sous **Pages natives**, activez la mise en forme d’**Activité** ou d’**Historique** sur cet appareil. Ouvrez ensuite la page correspondante depuis la barre de Home Assistant, ou utilisez le bouton d’essai dans l’éditeur. Les filtres, les données et les commandes appartiennent à Home Assistant.
+Sous **Pages natives**, activez la mise en forme d’**Activité** ou d’**Historique** sur cet appareil. Ouvrez ensuite la page correspondante depuis la barre de Home Assistant, . Les filtres, les données et les commandes appartiennent à Home Assistant.
 
 ## Graphiques et jauges
 

@@ -117,3 +117,19 @@ for(const type of ["history","logbook"])test(type+" uses the native action slot,
  await expect(picker).toHaveAttribute("data-test-identity","original");
  await expect(page.locator("[data-mha-sources-floating],[data-mha-sources-trigger]")).toHaveCount(0);
 });
+
+test("records page styling preserves native title typography",async({page})=>{
+ await page.goto(url);await page.waitForFunction(()=>!!(window as any).recordsLab);
+ for(const type of ["history","logbook"]){
+  for(const width of [390,1280]){
+   await page.setViewportSize({width,height:840});
+   await page.evaluate(([type,width])=>(window as any).recordsLab.mount(type,false,Number(width)<500,false),[type,width]);
+   const title=page.locator('ha-panel-'+type+' [slot="title"]');
+   const typography=()=>title.evaluate(e=>{const s=getComputedStyle(e);return {weight:s.fontWeight,spacing:s.letterSpacing,size:s.fontSize};});
+   await expect(title).toBeVisible();
+   const native=await typography();
+   await page.evaluate(([type,width])=>(window as any).recordsLab.mount(type,false,Number(width)<500,true),[type,width]);
+   await expect.poll(typography).toEqual(native);
+  }
+ }
+});

@@ -77,6 +77,7 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
   if (result[suspensionKey("animations")] === false) {
     result["animations.sidebarItems"] ??= true;
     result["animations.settingsItems"] ??= true;
+    result["animations.newActivity"] ??= true;
     result["animations.duration"] ??= 160;
   }
   if(result[suspensionKey("screensaver")]===false){

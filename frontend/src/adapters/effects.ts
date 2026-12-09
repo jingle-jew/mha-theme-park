@@ -14,14 +14,15 @@ import { rulesFor, styleFlags } from "./styles";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
 import { RecordsPeriod } from "./records-period";
+import { ActivityFade } from "./activity-fade";
 import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
   "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
-  "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
-  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
+  "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
+  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
   "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
@@ -43,6 +44,7 @@ export class Effects {
   #profileModes = new ProfileModeButtons();
   #settingsAlerts = new SettingsAlerts();
   #recordsPeriod = new RecordsPeriod();
+  #activityFade = new ActivityFade();
   #charts = new NativeCharts(() => this.#defer());
   #gauges = new NativeGauges();
   #saverLibrary?: typeof import("../screensaver/controller");
@@ -131,6 +133,7 @@ export class Effects {
     }
     this.#cssEnabled = enabled;
     this.#recordsPeriod.apply(new Set([...watch.of("ha-panel-history"),...watch.of("ha-panel-logbook")]),env.values);
+    this.#activityFade.apply(watch.of("ha-logbook-renderer"), env.values, env.route.path === "logbook");
     watch.dirty.clear();
     const popovers = new Set<HTMLElement & { distance: number }>();
     if (flags.menus || flags.fields) for (const picker of watch.of("ha-generic-picker")) {
@@ -233,6 +236,7 @@ export class Effects {
     this.#charts.clear();
     this.#gauges.clear();
     this.#recordsPeriod.clear();
+    this.#activityFade.clear();
     for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
     this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);

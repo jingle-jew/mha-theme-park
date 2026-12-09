@@ -177,15 +177,6 @@ test("native observations and unknown settings never materialize overrides on mo
   const old=await read();
   const editor=page.locator("mha-theme-park-editor"),field=(key:string)=>editor.locator(`[data-setting="${key}"]`);
   const navigate=async(path:string)=>page.evaluate(path=>{history.pushState(null,"",path);window.dispatchEvent(new CustomEvent("location-changed",{detail:{replace:false}}));},path);
-  const chooseBoard=async()=>{
-    const select=editor.locator("#preview-dashboard");
-    if(await select.evaluate((el:any)=>el.value)==="lab-main")return;
-    await select.click();
-    const items=select.locator("ha-dropdown-item");
-    const index=await items.evaluateAll(items=>items.findIndex((el:any)=>el.value==="lab-main"));
-    expect(index).toBeGreaterThanOrEqual(0);
-    await items.nth(index).click();
-  };
   try{
     await write({});
     await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),tokens);
@@ -202,14 +193,14 @@ test("native observations and unknown settings never materialize overrides on mo
     await page.waitForTimeout(4500);
     await navigate("/mha-theme-park/charts");
     await expect(editor).toBeVisible();
-    await chooseBoard();
+    await expect(editor.locator("#preview-dashboard")).toHaveCount(0);
     await expect(field("charts.axisX")).toHaveAttribute("data-inheritance","inherited");
     await expect.poll(()=>field("charts.axisX").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
     await expect(field("charts.lineWidth").locator("output")).toHaveText("1.5");
     await expect(field("charts.fill").locator("output")).toHaveText("0 %");
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
     await navigate("/mha-theme-park/gauges");
-    await chooseBoard();
+    await expect(editor.locator("#preview-dashboard")).toHaveCount(0);
     await expect(field("gauges.thickness").locator("output")).toHaveText("12");
     await expect.poll(()=>field("gauges.thresholdColors").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
     await editor.locator("#module-suspension").click();

@@ -119,7 +119,7 @@ test("one shared surface contains complete compact native lists without inline a
   await expect(page.locator("ha-config-dashboard ha-config-updates")).toBeVisible();
 });
 
-test("settings icons and text translate together while trailing controls stay fixed",async({page})=>{
+test("only leading settings icons translate while text and trailing controls stay fixed",async({page})=>{
   await page.goto(url+"?full=1");
   const transform="matrix(1, 0, 0, 1, 3, 0)";
   for(const tag of ["ha-config-navigation-list","ha-config-info"]){
@@ -127,29 +127,31 @@ test("settings icons and text translate together while trailing controls stay fi
     const leading=row.locator('[part="start"]'),content=row.locator('[part="content"]'),end=row.locator('[part="end"]');
     await row.hover();
     await expect(leading).toHaveCSS("transform",transform);
-    await expect(content).toHaveCSS("transform",transform);
-    await expect(content).toHaveCSS("transition-duration","0.24s");
+    await expect(content).toHaveCSS("transform","none");
+    await expect(leading).toHaveCSS("transition-duration","0.24s");
     await expect(end).toHaveCSS("transform","none");
     await expect(row.locator('[slot="headline"]')).toHaveCSS("transform","none");
   }
   for(const kind of ["repairs","updates"]){
     const section=page.locator("[data-mha-alert="+kind+"]");
     const link=section.locator(".dashboard-alert-title a"),toggle=section.locator("[data-mha-alert-toggle]");
+    const icon=link.locator("[data-mha-alert-icon]");
     await link.hover();
-    await expect(link).toHaveCSS("transform",transform);
-    await expect(link).toHaveCSS("transition-duration","0.24s");
+    await expect(icon).toHaveCSS("transform",transform);
+    await expect(icon).toHaveCSS("transition-duration","0.24s");
+    await expect(link).toHaveCSS("transform","none");
     await expect(toggle).toHaveCSS("transform","none");
     await toggle.hover();
-    await expect(link).toHaveCSS("transform","none");
+    await expect(icon).toHaveCSS("transform","none");
   }
   const row=page.locator("ha-config-navigation-list ha-list-item-button");
   await row.hover();
   await page.emulateMedia({reducedMotion:"reduce"});
-  await expect(row.locator('[part="content"]')).toHaveCSS("transform","none");
+  await expect(row.locator('[part="start"]')).toHaveCSS("transform","none");
   await page.emulateMedia({reducedMotion:"no-preference"});
-  await expect(row.locator('[part="content"]')).toHaveCSS("transform",transform);
+  await expect(row.locator('[part="start"]')).toHaveCSS("transform",transform);
   await row.evaluate(el=>el.setAttribute("dir","rtl"));
-  await expect(row.locator('[part="content"]')).toHaveCSS("transform","matrix(1, 0, 0, 1, -3, 0)");
+  await expect(row.locator('[part="start"]')).toHaveCSS("transform","matrix(1, 0, 0, 1, -3, 0)");
   await page.evaluate(()=>window.alertLab.motion(false));
-  await expect(row.locator('[part="content"]')).toHaveCSS("transform","none");
+  await expect(row.locator('[part="start"]')).toHaveCSS("transform","none");
 });

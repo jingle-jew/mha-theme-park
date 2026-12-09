@@ -24,7 +24,7 @@ test("combined header and tabs page preserves independent preferences",async({pa
       await item.click();
       await expect(page).toHaveURL(/\/mha-theme-park\/header$/);
       await expect(editor.locator(".module-state h2")).toHaveText(["En-tête","Onglets"]);
-      await expect(editor.locator(".preview")).toHaveCount(1);
+      await expect(editor.locator(".preview,[data-preview]")).toHaveCount(0);
       await expect(editor.locator('[data-setting="header.divider"]')).toBeVisible();
       await expect(editor.locator('[data-setting="tabs.style"]')).toBeVisible();
       await expect(editor.locator('[data-setting="title.visible"]')).toBeVisible();

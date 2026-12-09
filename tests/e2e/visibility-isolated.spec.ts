@@ -5,7 +5,7 @@ import type {Entries} from "../../frontend/src/registry";
 
 declare global {
   interface Window {
-    visibilityLab:{language:(language:string)=>void;navigate:(id:string)=>void;read:()=>{revision:number;entries:Entries};seed:(entries:Entries)=>void};
+    visibilityLab:{dashboard:()=>void;language:(language:string)=>void;navigate:(id:string)=>void;read:()=>{revision:number;entries:Entries};seed:(entries:Entries)=>void};
   }
 }
 let server:ViteDevServer,url:string;
@@ -80,7 +80,7 @@ test("suspended module only shows the switch; background preferences survive mod
   await expect(picker).toHaveJSProperty("value","/local/photo.jpg");
   await module.uncheck();
   await expect(setting(page,"background.kind")).toHaveCount(0);
-  await expect(page.locator("mha-theme-park-editor .preview-content")).toHaveCount(0);
+  await expect(page.locator("mha-theme-park-editor [data-preview]")).toHaveCount(0);
   await module.check();
   await expect(picker).toHaveJSProperty("value","/local/photo.jpg");
   await expect.poll(async()=> (await read(page))["background.image"]?.value).toBe("/local/photo.jpg");
@@ -106,9 +106,9 @@ test("clock and artistic background control saver visibility without deleting pr
   const order=await background.locator("[data-setting]").evaluateAll(els=>els.map(el=>el.getAttribute("data-setting")));
   expect(order.slice(-3)).toEqual(["screensaver.backgroundTransparency","screensaver.blur","screensaver.dim"]);
   const sections=page.locator("mha-theme-park-editor .settings-column > .saver-settings-section");
-  expect(await sections.evaluateAll(els=>els.map(el=>el.getAttribute("aria-label")))).toEqual(["Cadrans","Arrière-plan","Infos"]);
+  expect(await sections.evaluateAll(els=>els.map(el=>el.getAttribute("aria-label")))).toEqual(["Généraux","Cadrans","Arrière-plan","Infos"]);
   await expect(page.locator('mha-theme-park-editor section[aria-label="Infos"] [data-setting="screensaver.clockWeather"]')).toBeVisible();
-  const activation=page.locator('mha-theme-park-editor section[aria-label="État du module"]');
+  const activation=page.locator('mha-theme-park-editor section[aria-label="Généraux"]');
   await expect(activation.locator('[data-setting="screensaver.clockOled"]')).toBeVisible();
   await expect(activation.locator('[data-setting="screensaver.delay"]')).toBeVisible();
   await control(page,"screensaver.clockWeather").check();
@@ -423,4 +423,222 @@ for(const native of [false,true])test("transfer and diagnostics use right-aligne
  await expect(footer).toHaveCSS("justify-content","flex-end");
  await expect(footer.locator(":scope > :is(button,ha-button)")).toHaveCount(3);
  await expect(footer.locator(":scope > :is(button,ha-button)").last()).toHaveText("Reset this device");
+});
+
+test("contextual demos replace the dashboard mockup and never store demonstration values",async({page})=>{
+  await page.goto(url+"?page=cards&lang=en");
+  await page.waitForFunction(()=>!!window.visibilityLab);
+  const editor=page.locator("mha-theme-park-editor");
+  const enable=async(id:string)=>{
+    await navigate(page,id);
+    const toggle=control(page,"module-suspension");
+    await expect(toggle).toBeVisible();
+    if(!(await toggle.isChecked()))await toggle.check();
+  };
+  await enable("cards");
+  const demo=editor.locator('[data-preview="cards"]');
+  await expect(demo.locator(".demo-card")).toHaveCount(2);
+  const before=await read(page);
+  await control(page,"demo-tile-slider").fill("35");
+  await expect(demo).toContainText("35 %");
+  expect(await read(page)).toEqual(before);
+  await control(page,"cards.opacity").fill("50");
+  await expect.poll(async()=> (await read(page))["cards.opacity"]?.value).toBe(50);
+  await expect(demo.locator(".demo-card").first()).toHaveCSS("background-color",/color\(srgb .*\/ 0.5\)|rgba\(.*0.5\)/);
+  await enable("shapes");
+  await expect(editor.locator(".shape-sample")).toBeVisible();
+  await expect(editor.locator('[data-preview="controls"]')).toBeVisible();
+  const controlBefore=await read(page);
+  await control(page,"demo-control-input").fill("Local demo only");
+  await control(page,"demo-control-slider").fill("20");
+  await editor.getByRole("button",{name:"Button",exact:true}).click();
+  expect(await read(page)).toEqual(controlBefore);
+  await editor.getByRole("button",{name:"Test a dialog",exact:true}).click();
+  await expect(editor.locator('[data-preview="dialog"]')).toBeVisible();
+  await editor.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(editor.locator('[data-preview="dialog"]')).toHaveCount(0);
+  for(const [id,selector] of [["palette","palette"],["background","background"],["charts","charts"],["gauges","gauges"]]){
+    await enable(id!);
+    await expect(editor.locator(`[data-preview="${selector}"]`)).toHaveCount(1);
+  }
+  for(const id of ["sidebar","header","tabs","global","animations","advanced"]){
+    await enable(id);
+    await expect(editor.locator("[data-preview],.sample-stage,.preview")).toHaveCount(0);
+  }
+  await enable("screensaver");
+  await expect(editor.locator(".clock-catalog")).toBeVisible();
+  await expect(editor.getByRole("button",{name:"Screensaver preview",exact:true})).toBeVisible();
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:840});
+    await enable("cards");
+    await expect.poll(()=>editor.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+  }
+});
+
+test("sidebar settings keep a stable module title and meaningful nested groups",async({page})=>{
+ await page.goto(url+"?page=sidebar");
+ const editor=page.locator("mha-theme-park-editor"),title=editor.locator(".module-state h2"),toggle=control(page,"module-suspension");
+ await expect(title).toHaveText("Barre latérale");
+ await expect(toggle).not.toBeChecked();
+ await toggle.check();
+ await expect(title).toHaveText("Barre latérale");
+ const groups=editor.locator('section[aria-label="Barre latérale"] .settings-subsection h3');
+ await expect(groups).toHaveText(["Généraux","Forme","Apparence","Couleurs"]);
+ const seed=async(entries:Entries)=>page.evaluate(entries=>window.visibilityLab.seed(entries),entries);
+ const base={"module.sidebar.suspended":{value:false,apply:"frontend" as const},"sidebar.floating":{value:false,apply:"frontend" as const},"sidebar.notificationsFloating":{value:false,apply:"frontend" as const},"sidebar.dividers":{value:false,apply:"frontend" as const},"sidebar.radius":{value:"24px",apply:"frontend" as const},"sidebar.floatingBorderWidth":{value:"2px",apply:"frontend" as const},"sidebar.floatingBorder":{value:"#123456",apply:"frontend" as const}};
+ await seed(base);
+ await expect(setting(page,"sidebar.radius")).toHaveCount(0);
+ await expect(setting(page,"sidebar.border")).toHaveCount(0);
+ await control(page,"sidebar.notificationsFloating").check();
+ await expect(setting(page,"sidebar.radius")).toBeVisible();
+ await expect(setting(page,"sidebar.radius").locator('..')).toHaveAttribute("data-child","");
+ await expect(setting(page,"sidebar.floatingBorder")).toBeVisible();
+ await expect.poll(async()=> (await read(page))["sidebar.radius"]?.value).toBe("24px");
+ await control(page,"sidebar.floatingBorderWidth").fill("0");
+ await expect(setting(page,"sidebar.floatingBorder")).toHaveCount(0);
+ await expect.poll(async()=> (await read(page))["sidebar.floatingBorder"]?.value).toBe("#123456");
+ await control(page,"sidebar.notificationsFloating").uncheck();
+ await control(page,"sidebar.floating").check();
+ await expect(setting(page,"sidebar.radius")).toBeVisible();
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:840});
+  await expect.poll(()=>editor.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+ }
+ await toggle.uncheck();
+ await expect(title).toHaveText("Barre latérale");
+ await expect(groups).toHaveCount(0);
+});
+
+for(const native of [false,true])test("tile demo follows variant changes without dashboard effects ("+(native?"native":"fallback")+")",async({page})=>{
+ await page.goto(url+"?page=cards&lang=en"+(native?"&nativeTileSlider=1":""));
+ await expect(control(page,"module-suspension")).toBeVisible();
+ await control(page,"module-suspension").check();
+ const demo=page.locator("mha-theme-park-editor mha-demo-tile-slider");
+ const target=native?demo.locator("ha-control-slider"):demo;
+ const slider=target.locator("#slider"),track=slider.locator(".slider-track-background"),style=target.locator("style[data-mha-demo-slider]");
+ await expect(slider).toHaveCSS("height","40px");
+ await expect(style).toHaveCount(0);
+ await choose(page,"tiles.slider","oneui");
+ await expect(slider).toHaveCSS("border-radius","999px");
+ await expect(track).toHaveCSS("height","40px");
+ await choose(page,"tiles.slider","material");
+ await expect(track).toHaveCSS("height","16px");
+ await expect.poll(()=>slider.evaluate(el=>getComputedStyle(el,"::before").content)).toBe('\"\"');
+ await expect.poll(async()=> (await read(page))["tiles.slider"]?.value).toBe("material");
+ const before=await read(page);
+ if(native)await slider.press("ArrowRight");else await control(page,"demo-tile-slider").fill("40");
+ await expect(demo).toHaveJSProperty("value",native?66:40);
+ expect(await read(page)).toEqual(before);
+ await choose(page,"tiles.slider","native");
+ await expect(style).toHaveCount(0);
+ await expect(track).toHaveCSS("height","40px");
+ await expect(slider).not.toHaveCSS("border-radius","999px");
+ await expect.poll(()=>slider.evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
+});
+
+test("confirmation dialog prose aligns at the start without moving footer actions",async({page})=>{
+ await page.goto(url+"?page=cards&lang=en");
+ await expect(control(page,"module-suspension")).toBeVisible();
+ await control(page,"module-suspension").check();
+ await choose(page,"tiles.slider","oneui");
+ await page.locator("mha-theme-park-editor").getByRole("button",{name:"Reset this group",exact:true}).click();
+ const dialog=page.locator("mha-theme-park-editor .confirmation-dialog");
+ await expect(dialog).toBeVisible();
+ await expect(dialog.locator("p")).toHaveCSS("text-align","start");
+ await page.locator("mha-theme-park-editor").getByRole("button",{name:"Cancel",exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+});
+
+test("suspending cards restores actual surfaces without suspending palette or shapes",async({page})=>{
+ await page.goto(url+"?page=cards&lang=en&cardEffects=1&nativeTileSlider=1");
+ await page.waitForFunction(()=>!!window.visibilityLab);
+ const editor=page.locator("mha-theme-park-editor");
+ const card=page.locator("#effect-card"),tile=page.locator("#effect-tile"),module=control(page,"module-suspension");
+ const entries:Entries={
+  "module.cards.suspended":{value:false,apply:"frontend"},
+  "module.palette.suspended":{value:false,apply:"frontend"},
+  "module.shapes.suspended":{value:false,apply:"frontend"},
+  "palette.card":{value:"#f0e0d0",apply:"frontend"},
+  "shape.cards":{value:"26px",apply:"frontend"},
+  "cards.color":{value:"#224466",apply:"frontend"},
+  "cards.opacity":{value:60,apply:"frontend"},
+  "cards.blur":{value:"8px",apply:"frontend"},
+  "cards.border":{value:"#aa3300",apply:"frontend"},
+  "cards.borderWidth":{value:"4px",apply:"frontend"},
+  "cards.shadow":{value:"lifted",apply:"frontend"},
+  "shape.tiles":{value:"4px",apply:"frontend"},
+  "tiles.slider":{value:"material",apply:"dashboards"}
+ };
+ await page.evaluate(entries=>window.visibilityLab.seed(entries),entries);
+ await expect(module).toBeChecked();
+ for(const item of [card,tile]){
+  await expect(item).toHaveCSS("background-color",/color\(srgb .*\/ 0.6\)|rgba\(.*0.6\)/);
+  await expect(item).toHaveCSS("backdrop-filter","blur(8px)");
+  await expect(item).toHaveCSS("border-top-width","4px");
+  await expect(item).toHaveCSS("border-top-color","rgb(170, 51, 0)");
+  await expect(item).not.toHaveCSS("box-shadow","none");
+ }
+ await expect(tile).toHaveCSS("border-top-left-radius","4px");
+ await expect(card).toHaveCSS("border-top-left-radius","26px");
+ const track=page.locator("#effect-slider .slider-track-background");
+ await page.evaluate(()=>window.visibilityLab.dashboard());
+ await expect(track).toHaveCSS("height","16px");
+ await navigate(page,"cards");
+ await module.uncheck();
+ await expect.poll(async()=> (await read(page))["module.cards.suspended"]?.value).toBe(true);
+ for(const item of [card,tile]){
+  await expect(item).toHaveCSS("background-color","rgb(240, 224, 208)");
+  await expect(item).toHaveCSS("backdrop-filter","none");
+  await expect(item).toHaveCSS("border-top-width","1px");
+  await expect(item).toHaveCSS("border-top-color","rgb(204, 204, 204)");
+  await expect(item).toHaveCSS("box-shadow","none");
+  await expect(item).toHaveCSS("border-top-left-radius","26px");
+ }
+ await expect(editor.locator("[data-preview=cards]")).toHaveCount(0);
+ expect(await read(page)).toEqual({...entries,"module.cards.suspended":{value:true,apply:"frontend"}});
+ await page.evaluate(()=>window.visibilityLab.dashboard());
+ await expect(track).toHaveCSS("height","40px");
+ await expect(tile).toHaveCSS("border-top-left-radius","26px");
+ await navigate(page,"cards");
+ await module.check();
+ await expect(card).toHaveCSS("backdrop-filter","blur(8px)");
+ await expect(tile).toHaveCSS("border-top-left-radius","4px");
+ expect(await read(page)).toEqual(entries);
+ await page.evaluate(()=>window.visibilityLab.dashboard());
+ await expect(track).toHaveCSS("height","16px");
+});
+
+test("dashboard trial controls are removed while saved settings and contextual demos still work",async({page})=>{
+ await page.goto(url+"?page=cards&lang=en&cardEffects=1&nativeTileSlider=1");
+ await page.waitForFunction(()=>!!window.visibilityLab);
+ const editor=page.locator("mha-theme-park-editor");
+ for(const id of ["cards","shapes","background","charts","gauges","global","screensaver"]){
+  await navigate(page,id);
+  const toggle=control(page,"module-suspension");
+  await expect(toggle).toBeVisible();
+  if(!(await toggle.isChecked()))await toggle.check();
+  await expect(editor.locator("#preview-dashboard,.module-test-actions")).toHaveCount(0);
+  await expect(editor.getByRole("button",{name:/Try on dashboard|Try in Activity|Try in History/})).toHaveCount(0);
+ }
+ await expect(editor.getByRole("button",{name:"Screensaver preview",exact:true})).toBeVisible();
+ await navigate(page,"cards");
+ await expect(editor.locator('[data-preview="cards"]')).toBeVisible();
+ await choose(page,"tiles.slider","material");
+ await expect.poll(async()=> (await read(page))["tiles.slider"]?.value).toBe("material");
+ await page.evaluate(()=>window.visibilityLab.dashboard());
+ await expect(page.locator("#effect-slider .slider-track-background")).toHaveCSS("height","16px");
+ await expect(page.getByRole("button",{name:"End MHA preview",exact:true})).toHaveCount(0);
+ await navigate(page,"cards");
+ await expect(editor.locator('[data-preview="cards"]')).toBeVisible();
+ await expect(control(page,"tiles.slider")).toHaveValue("material");
+});
+
+test("floating media player is a device preference owned by Global",async({page})=>{
+ await page.goto(url+"?page=global&lang=en");await page.waitForFunction(()=>!!window.visibilityLab);
+ const module=control(page,"module-suspension");await expect(module).toBeVisible();
+ if(!(await module.isChecked()))await module.check();
+ const toggle=control(page,"native.mediaFloating");await expect(toggle).toBeVisible();await expect(toggle).not.toBeChecked();
+ await toggle.check();await expect.poll(async()=> (await read(page))["native.mediaFloating"]?.value).toBe(true);
+ await module.uncheck();await expect(toggle).toHaveCount(0);expect((await read(page))["native.mediaFloating"]?.value).toBe(true);
+ await module.check();await expect(toggle).toBeChecked();await toggle.uncheck();await expect.poll(async()=> (await read(page))["native.mediaFloating"]?.value).toBe(false);
 });

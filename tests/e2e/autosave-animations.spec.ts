@@ -15,10 +15,10 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await put("shared",{"shape.cards":{value:"30px",apply:"frontend"}});
     await put("personal",{});
     await page.goto("/mha-theme-park/animations");
-    await expect(title).toHaveText("Activer ce module");
+    await expect(title).toHaveText("Animations");
     await expect(editor.getByRole("button",{name:"Enregistrer",exact:true})).toHaveCount(0);
     await setVisualSlider(visualSlider(page,"animations.duration"),240);
-    await expect(title).toHaveText("Désactiver ce module");
+    await expect(title).toHaveText("Animations");
     await saved("animations.duration",240);
     await saved("module.animations.suspended",false);
     await expect(status).toHaveText("Modifications enregistrées");
@@ -63,7 +63,7 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
     await saved("module.animations.suspended",true);
     await expect(status).toHaveText("Modifications enregistrées");
-    for(const id of ["shapes","screensaver","animations"]){await page.goto("/mha-theme-park/"+id);await expect(title).toHaveText("Activer ce module");}
+    for(const id of ["shapes","screensaver","animations"]){await page.goto("/mha-theme-park/"+id);await expect(title).toHaveText(({shapes:"Mise en forme",screensaver:"Écran de veille",animations:"Animations"} as Record<string,string>)[id]!);}
     expect((await read()).find((d:any)=>d.owner==="shared"&&d.dashboard==="").entries).toEqual({"shape.cards":{value:"30px",apply:"frontend"}});
   }finally{
     for(const owner of ["shared","personal"]){const old=before.find((d:any)=>d.owner===owner&&d.dashboard==="");await put(owner,old?.entries??{});}
