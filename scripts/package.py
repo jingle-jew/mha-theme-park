@@ -81,6 +81,7 @@ def main():
             path = Path(name).parent / reference.decode()
             if path.as_posix() not in files:
                 raise RuntimeError(f"Missing {path} referenced in {name}")
+    files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
     files["THIRD_PARTY_NOTICES.txt"] = "\n".join(third_party_notices()).encode()
     write_zip(DIST / hacs["filename"], files)
     write_zip(DIST / f"mha-theme-park-{version}-manual.zip", {

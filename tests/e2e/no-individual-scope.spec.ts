@@ -1,12 +1,12 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
-test("individual scope controls are removed without rewriting stored scope",async({page})=>{
+test("legacy application scope normalizes on the next local save without losing values",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
-  const values={"sidebar.floating":{value:true,apply:"frontend"},"cards.blur":{value:"12px",apply:"dashboards"},"palette.primary":{value:"#123456",apply:"frontend"}};
+  const values={"sidebar.floating":{value:true,apply:"frontend" as const},"cards.blur":{value:"12px",apply:"dashboards" as const},"palette.primary":{value:"#123456",apply:"frontend" as const},"module.shapes.suspended":{value:false,apply:"frontend" as const}};
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   const editor=page.locator("mha-theme-park-editor");
   try{
@@ -24,9 +24,10 @@ test("individual scope controls are removed without rewriting stored scope",asyn
     const toggle=editor.locator('[data-setting="sidebar.floating"] ha-switch');
     await expect(toggle).toBeVisible();
     await toggle.click();
-    await expect.poll(async()=> (await read()).entries["sidebar.floating"]).toEqual({value:false,apply:"frontend"});
-    expect((await read()).entries["cards.blur"]).toEqual(values["cards.blur"]);
+    await expect.poll(async()=> (await read()).entries["sidebar.floating"]).toEqual({value:false,apply:"frontend" as const});
+    expect((await read()).entries["cards.blur"]).toEqual({value:"12px",apply:"frontend"});
     await page.goto("/mha-theme-park/scope");
-    await expect(editor.locator("#scope-application")).toBeVisible();
+    await expect(editor.locator("#scope-application")).toHaveCount(0);
+    await expect(editor.locator('[data-mha-page="charts"]')).toBeVisible();
   }finally{await put(old?.entries??{});ws.close();}
 });

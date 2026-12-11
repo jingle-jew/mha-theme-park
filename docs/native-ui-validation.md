@@ -1,5 +1,7 @@
 # Phase 3.7 — Native UI validation
 
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+
 Candidate: 0.1.0-beta.14, branch refactor/native-ui, following checkpoint
 bc53fd0 (phase 3.6). The candidate is not a published release.
 

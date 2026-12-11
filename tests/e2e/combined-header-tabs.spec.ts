@@ -1,12 +1,12 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
 test("combined header and tabs page preserves independent preferences",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
-  const e=(value:any,apply="frontend")=>({value,apply});
+  const e=(value:any,apply:"frontend"|"dashboards"="frontend")=>({value,apply});
   const initial={"module.header.suspended":e(false),"module.tabs.suspended":e(true),"header.divider":e(false),"tabs.style":e("pills","dashboards"),"title.visible":e(false,"dashboards"),"cards.opacity":e(72)};
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   const editor=page.locator("mha-theme-park-editor");
@@ -26,8 +26,8 @@ test("combined header and tabs page preserves independent preferences",async({pa
       await expect(editor.locator(".module-state h2")).toHaveText(["En-tête","Onglets"]);
       await expect(editor.locator(".preview,[data-preview]")).toHaveCount(0);
       await expect(editor.locator('[data-setting="header.divider"]')).toBeVisible();
-      await expect(editor.locator('[data-setting="tabs.style"]')).toBeVisible();
-      await expect(editor.locator('[data-setting="title.visible"]')).toBeVisible();
+      await expect(editor.locator('[data-setting="tabs.style"]')).toHaveCount(0);
+      await expect(editor.locator('[data-setting="title.visible"]')).toHaveCount(0);
       await expect.poll(()=>checked(header)).toBe(true);
       await expect.poll(()=>checked(tabs)).toBe(false);
       expect((await read()).entries).toEqual(initial);
@@ -35,6 +35,8 @@ test("combined header and tabs page preserves independent preferences",async({pa
       await expect(editor.locator(".module-state h2")).toHaveText(["En-tête","Onglets"]);
       await expect.poll(()=>editor.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
     }
+    await tabs.click();
+    await expect(editor.locator('[data-setting="title.visible"]')).toBeVisible();
     await editor.locator('[data-setting="title.visible"] ha-switch').click();
     await expect.poll(async()=> (await read()).entries["title.visible"]).toEqual(e(true,"dashboards"));
     await expect.poll(async()=> (await read()).entries["module.tabs.suspended"]?.value).toBe(false);

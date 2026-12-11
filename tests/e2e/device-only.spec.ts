@@ -19,11 +19,12 @@ test("one-time migration, local auto-save, isolated browsers and local reset",as
     await page.addInitScript(({tokens,key,legacy})=>{localStorage.setItem("hassTokens",JSON.stringify(tokens));if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(legacy));},{tokens,key:legacyKey,legacy});
     await page.goto("/mha-theme-park/palette");
     await expect(toggle(page)).toBeVisible();
-    await expectSwatch(page,"palette.primary","#123456");
+    await expect(page.locator('mha-theme-park-editor [data-setting="palette.primary"]')).toHaveCount(0);
     expect((await state(page,key)).entries["screensaver.delay"].value).toBe(45);
     await expect.poll(()=>toggle(page).evaluate((el:any)=>el.checked)).toBe(false);
     await toggle(page).click();
     await expect.poll(async()=> (await state(page,key)).entries["module.palette.suspended"].value).toBe(false);
+    await expectSwatch(page,"palette.primary","#123456");
     await chooseColor(page,"palette.primary","#abcdef");
     await expect.poll(async()=> (await state(page,key)).entries["palette.primary"].value).toBe("#abcdef");
     await expect(status(page)).toHaveText("Modifications enregistrées");

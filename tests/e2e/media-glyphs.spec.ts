@@ -1,3 +1,4 @@
+import {writeValues} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login} from "../lab/provision.mjs";
 test("media source glyphs use the accent while brand logos retain their original image",async({page})=>{
@@ -10,13 +11,7 @@ test("media source glyphs use the accent while brand logos retain their original
   const original=await camera.evaluate(e=>getComputedStyle(e).backgroundImage);
   const originalRadio=await radio.evaluate(e=>getComputedStyle(e).backgroundImage);
   async function prefs(values:Record<string,string|boolean>){
-    await page.evaluate(async values=>{
-      const asset="/mha_theme_park/0.1.0-beta.14/mha-theme-park.js";
-      const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset);
-      const r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled"in v) as any;
-      r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
-      r.loaded=true;r.refresh();r.changed();
-    },values);
+    await writeValues(page,values);
   }
   for(const color of ["#ff9800","#893cef"]){
     await prefs({"palette.accent":color,"native.settingsIcons":true});

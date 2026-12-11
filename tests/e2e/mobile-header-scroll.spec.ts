@@ -1,3 +1,4 @@
+import {writeValues} from "./local-preferences";
 import {expect,test,type Page} from "@playwright/test";
 import {login} from "../lab/provision.mjs";
 
@@ -8,13 +9,9 @@ const insets=async(page:Page,top:number,bottom:number)=>page.evaluate(({top,bott
   document.documentElement.style.setProperty("--app-safe-area-inset-bottom",bottom+"px");
 },{top,bottom});
 async function prefs(page:Page,values:Record<string,string|boolean>){
-  await page.evaluate(async({values,asset})=>{
-    const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset),r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-    r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
-    r.loaded=true;r.refresh();r.changed();
-  },{values,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+  await writeValues(page,values);
 }
-test.use({viewport:{width:390,height:840},isMobile:true,hasTouch:true,userAgent:"Mozilla/5.0 (Linux; Android 17; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"});
+test.use({viewport:{width:390,height:840},isMobile:({browserName},use)=>use(browserName!=="firefox"),hasTouch:true,userAgent:"Mozilla/5.0 (Linux; Android 17; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"});
 test("mobile MHA reserves safe areas exactly once and only scrolls content",async({page})=>{
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
   // Simulate the Companion App's initial insets before HA creates the panel.
@@ -37,7 +34,7 @@ test("mobile MHA reserves safe areas exactly once and only scrolls content",asyn
     await expect.poll(()=>overflow(page)).toBe(0);
     await expect.poll(()=>row.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(34);
     await page.evaluate(()=>document.getElementById("test-initial-safe-area")?.remove());
-    await prefs(page,{"frame.enabled":true,"frame.margin":"14px","sidebar.floating":true});
+    await prefs(page,{"frame.enabled":true,"frame.margin":"14px","sidebar.floating":true,"module.palette.suspended":false});
     for(const [top,bottom] of [[0,0],[34,0],[34,24],[48,34]]){
       await insets(page,top!,bottom!);
       await expect.poll(()=>overflow(page)).toBe(0);

@@ -1,4 +1,5 @@
-import {swatch,chooseColor,expectSwatch} from "./visual-controls";
+import {localLab} from "./local-preferences";
+import {chooseColor,expectSwatch} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 const item=(page:Page,id:string)=>page.locator(`[data-mha-page="${id}"]`);
@@ -13,7 +14,8 @@ test("native categorized home, history and direct routes",async({page})=>{
   await page.goto("/mha-theme-park");
   await expect(title(page,"Theme Park")).toBeVisible();
   await expect(editor(page).locator("ha-list-nav")).toHaveCount(4);
-  await expect(editor(page).locator("ha-list-item-button")).toHaveCount(15);
+  await expect(item(page,"portee")).toHaveCount(0);
+  await expect(item(page,"transfer")).toBeVisible();
   await expect(item(page,"charts")).toBeVisible();
   await item(page,"charts").click();
   await expect(page).toHaveURL(/\/mha-theme-park\/charts$/);
@@ -26,35 +28,31 @@ test("native categorized home, history and direct routes",async({page})=>{
   await expect(title(page,"Graphiques")).toBeVisible();
   await back(page).click();
   await expect(title(page,"Theme Park")).toBeVisible();
-  await item(page,"portee").click();
-  await expect(page).toHaveURL(/\/mha-theme-park\/scope$/);
-  await expect(title(page,"Portée")).toBeVisible();
+  await page.goto("/mha-theme-park/scope");
+  await expect(title(page,"Theme Park")).toBeVisible();
   await page.goto("/mha-theme-park/gauges");
   await expect(title(page,"Jauges")).toBeVisible();
   await page.goto("/mha-theme-park/unknown");
   await expect(title(page,"Theme Park")).toBeVisible();
 });
-test("module draft survives native navigation without saving",async({page})=>{
+test("autosaved module changes survive navigation without touching server preferences",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  try {
-    const before=await ws.call({type:"mha_theme_park/get"});
+  const before=await ws.call({type:"mha_theme_park/get"});
+  const {read}=await localLab(page,auth,ws);
+  try{
     await page.goto("/mha-theme-park/palette");
-    const input=swatch(page,"palette.primary").locator("span");
-    await expect(input).toBeVisible();
-    const original=await input.evaluate(e=>getComputedStyle(e).backgroundColor);
-    const value=original==="rgb(68, 170, 187)"?"#884422":"#44aabb";
-    await chooseColor(page,"palette.primary",value);
-    await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
+    await editor(page).locator("#module-suspension").click();
+    await chooseColor(page,"palette.primary","#44aabb");
+    await expect.poll(async()=> (await read()).entries["palette.primary"]?.value).toBe("#44aabb");
     await back(page).click();
-    await expect.poll(()=>item(page,"palette").evaluate((el:any)=>el.supportingText)).toContain("Brouillon");
     await item(page,"charts").click();
     await page.goBack();
     await item(page,"palette").click();
-    await expectSwatch(page,"palette.primary",value);
+    await expectSwatch(page,"palette.primary","#44aabb");
+    await page.reload();
+    await expectSwatch(page,"palette.primary","#44aabb");
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
-    await page.getByRole("button",{name:"Annuler",exact:true}).click();
-    await expect(input).toHaveCSS("background-color",original);
-  } finally {ws.close();}
+  }finally{ws.close();}
 });
 test("mobile navigation and recovery query are retained",async({page})=>{
   await page.setViewportSize({width:390,height:844});

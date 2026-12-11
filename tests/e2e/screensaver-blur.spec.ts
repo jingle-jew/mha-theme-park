@@ -7,10 +7,11 @@ test("screen saver blurs only its background across all three background types",
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   await page.goto("/mha-theme-park/screensaver");
   const slider=visualSlider(page,"screensaver.blur");
+  await page.locator("mha-theme-park-editor #module-suspension").click();
   await expect(slider).toBeVisible();
   const device=()=>page.evaluate(()=>{
     const id=(document.querySelector("home-assistant") as any).hass.user.id;
-    return JSON.parse(localStorage.getItem("mha-theme-park:v1:"+id)??"{}").entries??{};
+    return JSON.parse(localStorage.getItem("mha-theme-park:v2:"+id)??"{}").entries??{};
   });
   const layer=page.locator("dialog[data-mha-saver=preview] [data-mha-saver-background]");
   const clock=page.locator("dialog[data-mha-saver=preview] time");
@@ -18,10 +19,10 @@ test("screen saver blurs only its background across all three background types",
   for(const kind of ["solid","gradient","image"]){
     await page.evaluate(kind=>{
       const id=(document.querySelector("home-assistant") as any).hass.user.id;
-      const key="mha-theme-park:v1:"+id;
+      const key="mha-theme-park:v2:"+id;
       const old=JSON.parse(localStorage.getItem(key)??"{}");
-      const e=(value:any)=>({value,apply:"frontend"});
-      localStorage.setItem(key,JSON.stringify({revision:(old.revision??0)+1,entries:{"module.screensaver.suspended":e(false),"screensaver.delay":e(7200),"screensaver.clock":e(true),"screensaver.kind":e(kind),"screensaver.color":e("#123456"),"screensaver.end":e("#abcdef"),"screensaver.image":e("/local/test-background.png")}}));
+      const e=(value:any)=>({value,apply:"frontend" as const});
+      localStorage.setItem(key,JSON.stringify({revision:(old.revision??0)+1,enabled:true,entries:{"module.screensaver.suspended":e(false),"screensaver.delay":e(7200),"screensaver.clock":e(true),"screensaver.kind":e(kind),"screensaver.color":e("#123456"),"screensaver.end":e("#abcdef"),"screensaver.image":e("/local/test-background.png")}}));
     },kind);
     await page.reload();
     await expect(slider).toBeVisible();

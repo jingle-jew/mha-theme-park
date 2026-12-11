@@ -30,19 +30,23 @@ test("existing activities glide from their previous positions and never fade",as
  const calls=()=>page.evaluate(()=>(window as any).activityLab.calls as {id:string;frames:{translate?:string;opacity?:number}[];options:{duration:number;easing:string}}[]);
  const moves=async()=>(await calls()).filter(c=>c.frames[0]?.translate!==undefined);
  const act=(expression:string)=>page.evaluate(expression);
- await act("activityLab.set(true,500)");await page.waitForTimeout(90);
+ await act("activityLab.freeze(); activityLab.set(true,500)");await page.waitForTimeout(90);
  const initial=await top();
  await act("activityLab.prepend(['one','two'],[125,90])");
  await expect.poll(async()=>(await moves()).filter(c=>c.id==="existing").length).toBe(1);
  const first=(await moves()).find(c=>c.id==="existing")!;
  expect(parseFloat(first.frames[0]!.translate!.split(" ")[1]!)).toBeCloseTo(-215,0);expect(first.frames[1]!.translate).toBe("0px 0px");
  expect(first.options.duration).toBe(500);expect(first.options.easing).toBe("ease-out");
+ await expect.poll(top).toBeCloseTo(initial,0);
+ await act("activityLab.seek(200)");
+ await expect.poll(top).toBeGreaterThan(initial);
  expect(await top()).toBeLessThan(initial+215);
  await expect(row).toHaveCSS("opacity","1");
  // Another batch interrupts the current slide, starting from its visual location.
  await act("activityLab.prepend(['three'])");
  await expect.poll(async()=>(await moves()).filter(c=>c.id==="existing").length).toBe(2);
  expect(await top()).toBeLessThan(initial+269);
+ await act("activityLab.finish()");
  await expect.poll(top).toBeCloseTo(initial+269,0);
  await expect(row).toHaveCSS("opacity","1");
  const count=(await moves()).length;

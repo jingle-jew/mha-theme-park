@@ -1,3 +1,4 @@
+import {writeValues} from "./local-preferences";
 import { expect,test,type Locator } from "@playwright/test";
 import { login } from "../lab/provision.mjs";
 
@@ -10,11 +11,7 @@ async function gap(group:Locator,selector:string){
 test("ordinary action rows receive reversible spacing without separating segmented buttons",async({page})=>{
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
   async function prefs(style:string,enabled=true){
-    await page.evaluate(async({style,enabled,asset})=>{
-      const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset),r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-      r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:enabled?{"buttons.button":{value:style,apply:"frontend"}}:{}}]};
-      r.loaded=true;r.refresh();r.changed();
-    },{style,enabled,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+    await writeValues(page,enabled?{"buttons.button":style}:{});
   }
   await page.setViewportSize({width:1440,height:840});
   for(const {path,group,selector,space} of [

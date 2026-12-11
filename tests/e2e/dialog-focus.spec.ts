@@ -1,21 +1,13 @@
+import {writeLocal} from "./local-preferences";
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { login } from "../lab/provision.mjs";
 import type { Entries } from "../../frontend/src/registry";
 
 const marker = "data-mha-pointer-focus";
-const asset = "/mha_theme_park/0.1.0-beta.14/mha-theme-park.js";
 
-// Override the client snapshot only: no changes to persistent HA preferences.
+// Seed only browser-local preferences: no writes to the legacy HA store.
 async function preferences(page: Page, entries: Entries = {}, enabled = true) {
-  await page.evaluate(async ({ asset, entries, enabled }) => {
-    const module = await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset);
-    const runtime = Object.values(module).find((v: any) => v && typeof v === "object" && "frontendEnabled" in v) as any;
-    if (!runtime) throw Error("MHA runtime unavailable");
-    runtime.snapshot = { schema: 1, enabled, controlRevision: 0, documents: [{owner:"personal", dashboard:"", revision:0, entries}] };
-    runtime.loaded = true;
-    runtime.refresh();
-    runtime.changed();
-  }, {asset, entries, enabled});
+  await writeLocal(page,entries,enabled);
 }
 
 async function hiddenRing(row: Locator): Promise<boolean> {
@@ -27,13 +19,19 @@ async function hiddenRing(row: Locator): Promise<boolean> {
   });
 }
 
-test("pointer focus is hidden by default on native lists and badges and reversible", async ({ page }) => {
+test("pointer focus is inert with empty preferences, hidden while styling is active, and reversible", async ({ page }) => {
   const auth = await login();
   await page.addInitScript(a => localStorage.setItem("hassTokens", JSON.stringify(a)), auth);
   await page.goto("/lab-main/main");
   const row = page.locator("ha-sidebar ha-list-item-button.notifications");
   await expect(row).toBeVisible();
   await preferences(page);
+  // The local-only redesign deliberately leaves an empty installation inert.
+  await row.click();
+  await page.locator("notification-drawer ha-icon-button-prev").click();
+  await expect(row).not.toHaveAttribute(marker, "");
+  const styling:Entries={"cards.opacity":{value:100,apply:"frontend"}};
+  await preferences(page,styling);
   await page.locator("hui-root").evaluate(async (root: any) => {
     await customElements.whenDefined("hui-entity-badge");
     const badge = document.createElement("hui-entity-badge") as any;
@@ -59,6 +57,7 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   await expect.poll(() => row.evaluate(e => e.matches(":focus-within"))).toBe(true);
   await badge.click();
   await closeMoreInfo.click({timeout:8000});
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
   await expect(badgeHost).toHaveAttribute(marker, "");
   await expect(badge).toHaveCSS("border-color", border);
   await expect(badge).toHaveCSS("box-shadow", shadow);
@@ -67,7 +66,17 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   await page.keyboard.press("Tab");
   await expect(badgeHost).not.toHaveAttribute(marker, "");
   await expect(row).not.toHaveAttribute(marker, "");
-  await badge.focus();
+  // Use a real sequential keyboard focus transition. Programmatic focus
+  // after pointer interaction is not a reliable :focus-visible trigger.
+  await badgeHost.evaluate(e=>{
+    const before=document.createElement("button");
+    before.id="focus-test-before-badge";before.textContent="Keyboard anchor";
+    before.style.cssText="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0";
+    e.parentNode!.insertBefore(before,e);
+  });
+  await page.locator("#focus-test-before-badge").focus();
+  await page.keyboard.press("Tab");
+  await expect(badge).toBeFocused();
   await expect.poll(() => badge.evaluate(e => e.matches(":focus-visible"))).toBe(true);
   await expect.poll(() => badge.evaluate(e => getComputedStyle(e).borderColor)).not.toBe(border);
 
@@ -78,6 +87,7 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   const soft = await badge.evaluate(e => getComputedStyle(e).backgroundColor);
   await badge.click();
   await closeMoreInfo.click({timeout:8000});
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
   await expect(badgeHost).toHaveAttribute(marker, "");
   await expect(badge).toHaveCSS("background-color", soft);
   await expect(badge).toHaveCSS("border-color", border);
@@ -88,16 +98,19 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   await expect(badgeHost.locator("style[data-mha=pointer-focus]")).toHaveCount(0);
   await badge.click();
   await closeMoreInfo.click({timeout:8000});
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
   await expect(badgeHost).not.toHaveAttribute(marker, "");
-  await preferences(page);
+  await preferences(page,styling);
   await badge.click();
   await closeMoreInfo.click({timeout:8000});
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
   await expect(badgeHost).toHaveAttribute(marker, "");
 
   // Native settings update rows use the same component as Notifications.
-  await page.goto("/config/dashboard");
+  await page.locator('ha-sidebar a[href="/config"]').click();
+  await expect(page).toHaveURL(url=>url.pathname==="/config"||url.pathname==="/config/dashboard");
   await expect(page.locator("ha-config-dashboard")).toBeVisible();
-  await preferences(page);
+  await preferences(page,styling);
   await page.locator("ha-config-dashboard").evaluate(async (root: any) => {
     await customElements.whenDefined("ha-config-updates");
     const update = document.createElement("ha-config-updates") as any;
@@ -111,6 +124,7 @@ test("pointer focus is hidden by default on native lists and badges and reversib
   await expect(updateRow).toBeVisible();
   await updateRow.click();
   await closeMoreInfo.click({timeout:8000});
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
   await expect(updateRow).toHaveAttribute(marker,"");
   await expect.poll(() => hiddenRing(updateRow)).toBe(true);
   await page.keyboard.press("Tab");
@@ -118,6 +132,8 @@ test("pointer focus is hidden by default on native lists and badges and reversib
 
   // Recovery mode also leaves native behavior alone, even with MHA installed.
   await page.goto("/lab-main/main?mha_safe=1");
+  await expect(page).toHaveURL(url=>url.pathname==="/lab-main/main"&&url.searchParams.get("mha_safe")==="1");
+  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem("mha-theme-park:safe"))).toBe("1");
   await expect(row).toBeVisible();
   await row.click();
   await closeDrawer.click();
@@ -134,8 +150,9 @@ test("MHA editor native fields and dropdowns inherit the applied interface style
     "cards.color":{value:"#334455",apply:"frontend"},
     "palette.primary":{value:"#aabbcc",apply:"frontend"},
   };
-  await page.goto("/mha-theme-park/scope");
-  const select=page.locator("mha-theme-park-editor #scope-owner");
+  await page.goto("/mha-theme-park/transfer");
+  await page.locator("mha-theme-park-editor #preset-file").setInputFiles({name:"lab.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mha-theme-park-preset",schemaVersion:1,name:"Lab",modules:{palette:{preferences:{"palette.primary":{value:"#123456",apply:"frontend"}}}}}))});
+  const select=page.locator("mha-theme-park-editor #import-mode");
   await expect(select).toBeVisible();
   const field=select.locator("ha-picker-field :is(.field,ha-combo-box-item)").first();
   await expect(field).toBeVisible();
@@ -185,8 +202,16 @@ test("pointer focus on Lovelace cards preserves the normal styled border and sha
       root.shadowRoot.append(card);
     }
   });
-  await preferences(page,{"cards.border":{value:"#224466",apply:"frontend"},"cards.shadow":{value:"soft",apply:"frontend"}});
+  const tile=page.locator("#focus-card-tile ha-card");
   const close=page.locator("ha-more-info-dialog ha-icon-button[slot=headerNavigationIcon]").first();
+  // An empty installation must restore this browser's native pointer focus,
+  // including WebKit's own HA ring, rather than suppressing it globally.
+  await tile.locator("ha-tile-container .background").click();
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  const nativeFocus=await tile.evaluate(e=>getComputedStyle(e).getPropertyValue("--shadow-focus").trim());
+  await preferences(page,{"cards.border":{value:"#224466",apply:"frontend"},"cards.shadow":{value:"soft",apply:"frontend"}});
   for(const type of ["button","tile","gauge"]){
     const card=page.locator("#focus-card-"+type+" ha-card");
     const action=type==="tile"?card.locator("ha-tile-container .background"):card;
@@ -205,7 +230,6 @@ test("pointer focus on Lovelace cards preserves the normal styled border and sha
   }
   await page.locator("#focus-test-neutral").click();
   await preferences(page);
-  const tile=page.locator("#focus-card-tile ha-card");
   // Native card borders animate when the preference is removed. Wait for
   // the actual baseline rather than sampling the previous themed color.
   await expect(tile).toHaveCSS("border-color","rgba(0, 0, 0, 0.12)");
@@ -214,7 +238,7 @@ test("pointer focus on Lovelace cards preserves the normal styled border and sha
   await bg.click();
   await close.click();
   await expect(tile).toHaveCSS("border-color",normalBorder);
-  await expect.poll(()=>tile.evaluate(e=>getComputedStyle(e).getPropertyValue("--shadow-focus").trim())).toMatch(/^(|0 0 0 0 transparent)$/);
+  await expect.poll(()=>tile.evaluate(e=>getComputedStyle(e).getPropertyValue("--shadow-focus").trim())).toBe(nativeFocus);
   await preferences(page,{},false);
   await expect(tile).not.toHaveAttribute(marker,"");
 });

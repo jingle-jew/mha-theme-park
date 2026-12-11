@@ -2,7 +2,7 @@
 
 [Français](architecture.fr.md)
 
-The Python module registers a single Config Flow, authenticated WebSocket commands and a HA `panel_custom` panel. The `frontend.add_extra_js_url` helper loads the ES module after login. Resource URLs include the manifest version. When the integration entry is removed, the server unregisters the panel and URL; clients that are already loaded must refresh.
+The Python module registers a single Config Flow, an authenticated read-only migration WebSocket command and a HA `panel_custom` panel. The `frontend.add_extra_js_url` helper loads the ES module after login. Resource URLs include the manifest version. When the integration entry is removed, the server unregisters the panel and URL; clients that are already loaded must refresh.
 
 ## Local-only preferences
 
@@ -10,19 +10,21 @@ The registry defines validated values and their intrinsic surfaces. The runtime 
 
 On the first load only, the legacy authenticated `mha_theme_park/get` command reads old documents visible to the current account. Migration flattens explicit overrides from the default dashboard and browser, retaining generic and per-mode values, explicit zero values, icon maps and suspensions. Other dashboards, the old v1 local document and the server Store remain intact for recovery. Server mutation commands are no longer registered. Subsequent loads do not read the Store once the v2 document exists. Resetting preserves an empty v2 document so legacy values are not imported again. If local storage is unavailable, the editor reports an error rather than overwriting data.
 
-Uploaded images remain hosted by Home Assistant through its native API; only their references are local. Drafts and previews remain in memory. Tab recovery mode remains in sessionStorage.
+Uploaded images remain hosted by Home Assistant through its native API; only their references are local. Pending edits and contextual demonstrations remain in memory. There is no dashboard preview session. Tab recovery mode remains in sessionStorage.
 
 ## Frontend application
 
 Recognized CSS roles use a single stylesheet added to the document root, which disappears when all its tokens are removed. The registry and validation constrain injected values. Modes can follow the active theme as it changes.
 
-A lazy-loaded module discovers open shadow DOM roots and new subtrees. It removes observers from unmounted components and unnecessary styles. Adapters target known HA components, check required properties and independently handle styles, dashboard commands, icons, charts, gauges and wall features. The grouped menu uses native `ha-dropdown` and invokes the original command callbacks. The frame adapts the geometry of `home-assistant-main`, `ha-drawer` and `hui-root` on Home and Lovelace. Blur uses the HA dialog backdrop token.
+A lazy-loaded module discovers open shadow DOM roots and new subtrees. It removes observers from unmounted components and unnecessary styles. Adapters target known HA components, check required properties and independently handle styles, dashboard commands, icons, charts, gauges and screensaver effects. The grouped menu uses native `ha-dropdown` and invokes the original command callbacks. The frame adapts the geometry of `home-assistant-main`, `ha-drawer` and `hui-root` on Home and Lovelace. Blur uses the HA dialog backdrop token.
 
 Charts and gauges use Home Assistant components and data. Legacy settings for these features are ignored when loading preferences.
 
-## Activity, History and wall features
+## Activity, History and screensaver effects
 
 The two presentation settings target the native `ha-panel-logbook` and `ha-panel-history` panels and recognized descendants. Home Assistant retains navigation, filters, requests, attribution and permissions. Other uses of a chart or timeline retain their normal rendering.
+
+The media player remains native; the floating variant reserves a separate row and inherits card styling. Live activity motion holds visible entries during virtualizer measurement, then fades the new rows and slides existing ones without changing their data or layout.
 
 The screensaver has a standalone controller: all HA routes, a modal dialog, listeners and an idle timer. It releases all resources when disabled and changes neither layout nor theme.
 

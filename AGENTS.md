@@ -1,10 +1,9 @@
 # MHA Theme Park
 
-- Keep the installation inert outside its configuration panel until a user explicitly saves or previews a setting.
-- Resolve each preference from shared, dashboard shared, personal, dashboard personal, and device layers. Reset by deleting the override. Preserve zero, false and transparent values.
-- The registry in the integration package defines the input contract for both Python and TypeScript. Accept only typed values. Keep private frontend hooks in the adapters and make their effects reversible.
-- Every setting has one module owner. Module drafts, saves, previews and resets must not silently commit other modules. Explicit scoped suspension preserves preferences and suppresses only that module's effects; a higher-priority explicit activation can resume them.
-- Presets contain explicit overrides only. Native YAML exports must distinguish faithfully mapped tokens from effects requiring MHA. Never claim unsupported chart or gauge rendering is implemented based on a demonstration preview.
-- Apply each visual preference consistently to equivalent components across all Home Assistant pages. Resolve global appearance once; adapters only map it to native DOM targets. Dashboard-specific overrides remain local. Preserve inherited styles for untouched properties.
-- Keep Home Assistant actions, configuration, permissions and recorded data authoritative. Use native rendering when a target or its data cannot support an effect.
-- Run isolated Home Assistant tests. Record the exact versions, clients and limitations. Keep distribution and production changes subject to the owner's authorization.
+- Preserve native Home Assistant rendering until the user explicitly activates a module or saves a setting. No dashboard rewrite or replacement.
+- Preferences are per browser, origin and HA account (local v2 storage); the legacy server store is read-only migration input. Do not reintroduce server scopes or dashboard trial sessions. Preserve false, zero and transparent values.
+- The shared JSON registry defines typed preferences and intrinsic surfaces. Keep effects reversible, internal HA hooks in adapters, and untouched properties inherited from HA.
+- Each setting has one module owner. Suspension preserves overrides; resets remove only the selected overrides. Local module changes must not silently commit other drafts.
+- Contextual demos use demonstration values only. Exports contain sparse saved overrides; YAML must distinguish faithful native tokens from MHA-specific effects.
+- Native actions, permissions, data and Recorder remain authoritative. Use native fallback for unsupported targets. Respect reduced motion, keyboard interaction and responsive layout.
+- Test changes against project-owned loopback-only HA laboratories, never production. Record versions, test results and limitations. Do not publish or deploy without owner authorization.

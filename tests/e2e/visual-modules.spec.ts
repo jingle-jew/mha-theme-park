@@ -52,7 +52,11 @@ test("More-info statistics aggregate the selected statistic without changing the
     await write({...settings("filled","maximum"),"charts.barInterval":{value:"none",apply:"frontend"}});
     await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["line","line","line"]);
     await expect(label).toHaveCount(0);
+    // The active module derives automatic aggregation even in Native style.
     await write({"charts.style":{value:"native",apply:"frontend"}});
+    await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["line"]);
+    await expect(label).toBeVisible();
+    await write({"charts.style":{value:"native",apply:"frontend"},"charts.barInterval":{value:"none",apply:"frontend"}});
     await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["line","line","line"]);
     await expect(label).toHaveCount(0);
     await expect(nativeLabel).toBeVisible();
@@ -79,6 +83,7 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     const gauge = page.locator("ha-gauge").first();
     await expect(chart).toBeVisible();
     await expect(gauge).toBeVisible();
+    const nativeDisplay=await gauge.locator("svg.gauge").evaluate(e=>getComputedStyle(e).display);
     const readChart = () => chart.evaluate(el => {
       const host = el as HTMLElement & { chart?: { getOption(): {series?: {type:string;areaStyle?:{opacity:number}}[];xAxis?:{type:string;splitLine?:{show:boolean}}[];yAxis?:{type:string}[]} } };
       const options = host.chart?.getOption();
@@ -92,8 +97,13 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     ] as const) {
       await write(settings({"charts.style":chartStyle,"gauges.style":gaugeStyle,"charts.grid":false}));
       await expect.poll(readChart).toMatchObject({type:expected,grid:false,...(chartStyle==="horizontal-bars"?{x:"value",y:"time"}:{x:"time",y:"value"}),...(chartStyle==="filled"?{fill:.24}:{})});
-      await expect(gauge.locator("svg.gauge")).toHaveCSS("display",gaugeStyle==="native"?"inline":"none");
-      if(gaugeStyle!=="native") await expect(gauge.locator(".mha-gauge")).toBeVisible();
+      if(gaugeStyle==="native"){
+        await expect(gauge.locator("svg.gauge")).toBeVisible();
+        await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
+      }else{
+        await expect(gauge.locator("svg.gauge")).toHaveCSS("display","none");
+        await expect(gauge.locator(".mha-gauge")).toBeVisible();
+      }
     }
     await write(settings({"charts.style":"filled","gauges.style":"graduated"}));
     await ws.call({type:"call_service",domain:"input_number",service:"set_value",service_data:{value:31},target:{entity_id:"input_number.lab_temperature"}});
@@ -102,16 +112,21 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await expect.poll(readChart).toMatchObject({type:"line",hooked:false});
     await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
     await expect(gauge.locator("svg.gauge")).toBeVisible();
+    await expect(gauge.locator("svg.gauge")).toHaveCSS("display",nativeDisplay);
     await page.goto("/mha-theme-park");
     await page.locator('[data-mha-page="charts"]').click();
+    await page.locator("#module-suspension").click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Plein","Barres verticales","Barres horizontales"]);
     await page.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
     await page.locator('[data-mha-page="gauges"]').click();
-    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Slider vertical","Slider horizontal"]);
+    await page.locator("#module-suspension").click();
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Thermomètre","Capsule","Digital"]);
+    await page.locator('ha-select[id="gauge-family"]').evaluate(e=>e.dispatchEvent(new CustomEvent("selected",{detail:{value:"generic"},bubbles:true,composed:true})));
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Anneau","Slider vertical","Slider horizontal"]);
     const demo=page.locator("#demo-gauge").getByRole("slider");
     await demo.press("End");
     for(let i=0;i<12;i++)await demo.press("ArrowLeft");
-    await expect(page.locator(".visual-live")).toContainText("88%");
+    await expect(page.locator(".visual-live")).toContainText(/88\s*%/);
   } finally {
     await ws.call({type:"call_service",domain:"input_number",service:"set_value",service_data:{value:21},target:{entity_id:"input_number.lab_temperature"}});
     await write(old?.entries ?? {});
@@ -181,10 +196,13 @@ test("native observations and unknown settings never materialize overrides on mo
     await write({});
     await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),tokens);
     await page.goto("/mha-theme-park/charts");
-    await expect(field("charts.grid")).toHaveAttribute("data-inheritance","unknown");
-    await expect(field("charts.grid").locator("ha-select")).toBeVisible();
-    await expect(editor.locator(".visual-catalog [data-selected=true]")).toContainText("Natif");
+    await expect(editor.locator("#module-suspension")).toBeVisible();
+    await expect(field("charts.grid")).toHaveCount(0);
+    await expect(editor.locator(".visual-catalog")).toHaveCount(0);
     await editor.locator("#module-suspension").click();
+    await expect(field("charts.grid")).toHaveAttribute("data-inheritance","inherited");
+    await expect.poll(()=>field("charts.grid").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
+    await expect(editor.locator(".visual-catalog [data-selected=true]")).toContainText("Natif");
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
     await navigate("/lab-main/main");
     const chart=page.locator("state-history-chart-line ha-chart-base").first();
@@ -201,9 +219,10 @@ test("native observations and unknown settings never materialize overrides on mo
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
     await navigate("/mha-theme-park/gauges");
     await expect(editor.locator("#preview-dashboard")).toHaveCount(0);
+    await expect(field("gauges.thickness")).toHaveCount(0);
+    await editor.locator("#module-suspension").click();
     await expect(field("gauges.thickness").locator("output")).toHaveText("12");
     await expect.poll(()=>field("gauges.thresholdColors").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
-    await editor.locator("#module-suspension").click();
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"},"module.gauges.suspended":{value:false,apply:"frontend"}});
   }finally{await write(old?.entries??{});ws.close();}
 });

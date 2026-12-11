@@ -1,5 +1,13 @@
 import {expect,type Page,type Locator} from "@playwright/test";
-import {parseHexColor} from "../../frontend/src/panel/native/color-editor";
+// Independent fixture parser: the browser editor imports localization
+// catalogs and is not a Node-side test dependency.
+function parseHexColor(value:string){
+  if(value==="transparent")return {rgb:[0,0,0],alpha:0};
+  const digits=value.match(/^#([0-9a-f]{6}|[0-9a-f]{8})$/i)?.[1];
+  if(!digits)throw Error("Invalid fixture color: "+value);
+  const bytes=Buffer.from(digits,"hex");
+  return {rgb:[bytes[0]!,bytes[1]!,bytes[2]!],alpha:bytes[3]??255};
+}
 export const swatch=(page:Page,id:string)=>page.locator(`mha-theme-park-editor button.visual-color-swatch[id="${id}"]`);
 export const visualSlider=(page:Page,id:string)=>page.locator(`mha-theme-park-editor ha-slider[id="${id}"]`).getByRole("slider").or(page.locator(`mha-theme-park-editor input[type="range"][id="${id}"]`));
 export async function setVisualSlider(control:Locator,value:number){

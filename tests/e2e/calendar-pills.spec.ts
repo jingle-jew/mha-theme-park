@@ -1,14 +1,9 @@
+import {localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
 async function appearance(page:Page,enabled:boolean,todo=false){
-  await page.evaluate(async({enabled,todo,asset})=>{
-    const module=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset);
-    const runtime=Object.values(module).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-    if(!runtime)throw Error("Missing runtime");
-    runtime.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:{"native.todo":{value:todo,apply:"frontend"},"native.calendar":{value:enabled,apply:"frontend"},...(enabled?{"shape.buttons":{value:"26px",apply:"frontend"}}:{})}}]};
-    runtime.loaded=true;runtime.refresh();runtime.changed();
-  },{enabled,todo,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+  await writeValues(page,{"native.calendar":enabled,"native.todo":todo});
 }
 test("calendar pills retain native selection and use the individual calendar color",async({page})=>{
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
@@ -19,18 +14,26 @@ test("calendar pills retain native selection and use the individual calendar col
   const checkbox=row.locator('[part="checkbox"]');
   await appearance(page,false);
   await expect(checkbox).toBeVisible();
+  const nativeRadius=await row.evaluate(e=>getComputedStyle(e).borderRadius);
+  const nativeBaseRadius=await row.locator('[part="base"]').evaluate(e=>getComputedStyle(e).borderRadius);
+  const pillRadius=await row.evaluate(e=>{
+    const probe=document.createElement("span");
+    probe.style.cssText="position:fixed;display:block;visibility:hidden;border-radius:var(--ha-border-radius-pill,9999px)";
+    e.shadowRoot!.append(probe);const radius=getComputedStyle(probe).borderTopLeftRadius;probe.remove();return radius;
+  });
   const color=await row.locator("ha-state-icon").evaluate(e=>(e as HTMLElement).style.getPropertyValue("--icon-primary-color").trim());
   expect(color).not.toBe("");
   await appearance(page,true);
   await expect(checkbox).toBeHidden();
-  await expect(row).toHaveCSS("border-radius","26px");
-  await expect(row.locator('[part="base"]')).toHaveCSS("border-radius","26px");
+  await expect(row).toHaveCSS("border-radius",pillRadius);
+  await expect(row.locator('[part="base"]')).toHaveCSS("border-radius",pillRadius);
   await expect.poll(()=>row.evaluate(e=>getComputedStyle(e).getPropertyValue("--mha-calendar-color").trim())).toBe(color);
   const expected=await row.evaluate((e,color)=>{
     const probe=document.createElement("span");
     probe.style.color=color;
     probe.style.backgroundColor=`color-mix(in srgb,${color} 15%,transparent)`;
-    e.append(probe);
+    probe.style.cssText+=";position:fixed;display:block;visibility:hidden";
+    e.shadowRoot!.append(probe);
     const s=getComputedStyle(probe),result={color:s.color,bg:s.backgroundColor};
     probe.remove();return result;
   },color);
@@ -55,7 +58,8 @@ test("calendar pills retain native selection and use the individual calendar col
   if(original!=="true")await row.click();
   await appearance(page,false,true);
   await expect(checkbox).toBeVisible();
-  await expect(row).not.toHaveCSS("border-radius","26px");
+  await expect(row).toHaveCSS("border-radius",nativeRadius);
+  await expect(row.locator('[part="base"]')).toHaveCSS("border-radius",nativeBaseRadius);
 });
 
 test("calendar navigation is ordered and independent of task styling",async({page})=>{
@@ -89,25 +93,19 @@ test("calendar navigation is ordered and independent of task styling",async({pag
 
 test("calendar toggle can be saved independently in Global",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const snapshot=await ws.call<any>({type:"mha_theme_park/get"});
-  const prior=snapshot.documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
-  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  const {read,write}=await localLab(page,auth,ws);
   try{
-    const saved=await ws.call<any>({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:prior?.revision??0,entries:{"native.todo":{value:true,apply:"frontend"}}});
-    expect(saved.documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="").entries["native.todo"].value).toBe(true);
+    await write({"native.todo":{value:true,apply:"frontend"}});
     await page.goto("/mha-theme-park/global");
     const row=page.locator('mha-theme-park-editor [data-setting="native.calendar"]');
     const toggle=row.locator("ha-switch");
     await expect(row).toContainText("Mise en forme du Calendrier");
     await expect.poll(()=>toggle.evaluate((e:any)=>e.checked)).toBe(true);
     await toggle.click();
-    await page.locator("mha-theme-park-editor").getByRole("button",{name:"Enregistrer",exact:true}).click();
-    await expect.poll(async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="").entries["native.calendar"]?.value).toBe(false);
+    await expect.poll(async()=> (await read()).entries["native.calendar"]?.value).toBe(false);
     await page.goto("/calendar");
     await expect(page.locator('ha-panel-calendar ha-list-item-option [part="checkbox"]').first()).toBeVisible();
   }finally{
-    const current=(await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
-    if(current)await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:current.revision,entries:prior?.entries??{}});
     ws.close();
   }
 });

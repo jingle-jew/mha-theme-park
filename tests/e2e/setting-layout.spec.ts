@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login } from "../lab/provision.mjs";
 
+async function activate(page:Page){const toggle=page.locator("mha-theme-park-editor #module-suspension");await expect(toggle).toBeVisible();if(!await toggle.evaluate((el:any)=>el.checked))await toggle.click();}
 async function verifyRow(page: Page, key: string, layout: "inline"|"stacked") {
   const row=page.locator(`mha-theme-park-editor [data-setting="${key}"]`);
   await expect(row).toBeVisible();
@@ -26,13 +27,16 @@ test("compact settings stay beside labels while long editors retain full width",
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:900});
     await page.goto("/mha-theme-park/global");
+    await activate(page);
     for(const key of ["native.activity","native.history","native.todo","native.calendar","native.settingsIcons"]) await verifyRow(page,key,"inline");
     await verifyRow(page,"icons.settings","stacked");
     await expect(page.locator("mha-theme-park-editor .setting-tools")).toHaveCount(0);
     await page.goto("/mha-theme-park/shapes");
+    await activate(page);
     await verifyRow(page,"shape.fields","inline");
     await verifyRow(page,"buttons.button","inline");
     await page.goto("/mha-theme-park/sidebar");
+    await activate(page);
     await verifyRow(page,"sidebar.title","stacked");
     await verifyRow(page,"sidebar.floating","inline");
   }

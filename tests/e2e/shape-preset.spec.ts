@@ -1,3 +1,4 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 import {visualSlider,setVisualSlider} from "./visual-controls";
@@ -5,16 +6,17 @@ import {visualSlider,setVisualSlider} from "./visual-controls";
 test("three-position shape preset slider previews, saves and handles custom radii",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   const before=await ws.call<any>({type:"mha_theme_park/get"});
-  const prior=before.documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read}=await localLab(page,auth,ws);
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   try{
     await page.goto("/mha-theme-park/shapes");
     const editor=page.locator("mha-theme-park-editor");
+    await editor.locator("#module-suspension").click();
     const slider=visualSlider(page,"shape-preset");
     const section=editor.locator('section[aria-labelledby="shapes-title"]');
     const status=section.getByRole("status");
     const card=section.locator(".shape-demo-card");
-    const save=editor.getByRole("button",{name:"Enregistrer",exact:true});
+
     await expect(slider).toBeVisible();
     await expect(slider).toHaveAttribute("aria-valuemin","0");
     await expect(slider).toHaveAttribute("aria-valuemax","2");
@@ -40,15 +42,12 @@ test("three-position shape preset slider previews, saves and handles custom radi
     await page.setViewportSize({width:390,height:844});
     await slider.press("End");
     await expect(status).toHaveText("Rond");
-    await expect(save).toBeVisible();
-    await save.click();
-    await expect.poll(async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="")?.entries["shape.cards"]?.value).toBe("30px");
+
+    await expect.poll(async()=> (await read()).entries["shape.cards"]?.value).toBe("30px");
     await page.reload();
     await expect(status).toHaveText("Rond");
     await expect(slider).toHaveAttribute("aria-valuenow","2");
   }finally{
-    const current=(await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
-    if(current)await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:current.revision,entries:prior?.entries??{}});
     ws.close();
   }
 });

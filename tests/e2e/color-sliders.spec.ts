@@ -1,12 +1,12 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 import {swatch,visualSlider,setVisualSlider} from "./visual-controls";
 test("color dialog centers preview and sliders, native footer and exact palette selection",async({page},info)=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
-  const e=(value:any)=>({value,apply:"frontend"});
+  const e=(value:any)=>({value,apply:"frontend" as const});
   const initial={"palette.primary":e("#98b0d0"),"palette.accent":e("#804020"),"cards.color":e("#12345680")};
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   const editor=page.locator("mha-theme-park-editor");
@@ -28,16 +28,16 @@ test("color dialog centers preview and sliders, native footer and exact palette 
       for(const control of [hue,tone,opacity])await expect(control).toHaveAttribute("step","1");
       await expect(hue).toBeVisible();await expect(tone).toBeVisible();await expect(opacity).toHaveValue("50");
       await expect(preview).toHaveCSS("background-color","rgba(18, 52, 86, 0.5)");
-      const alignment=await modal.evaluate(el=>{
+      const alignment=()=>modal.evaluate(el=>{
         const b=el.shadowRoot!.querySelector(".body")!.getBoundingClientRect();
         const c=el.querySelector(".color-editor")!.getBoundingClientRect();
         const f=el.querySelector('[slot="footer"]')!;
         const r=f.getBoundingClientRect(),last=f.lastElementChild!.getBoundingClientRect();
         return {center:Math.abs((b.left+b.right-c.left-c.right)/2),footerRight:r.right-parseFloat(getComputedStyle(f).paddingRight)-last.right,contentBottom:c.bottom,footerTop:r.top};
       });
-      expect(alignment.center).toBeLessThan(3);
-      expect(Math.abs(alignment.footerRight)).toBeLessThan(3);
-      expect(alignment.footerTop).toBeGreaterThanOrEqual(alignment.contentBottom-1);
+      await expect.poll(async()=>(await alignment()).center).toBeLessThan(3);
+      await expect.poll(async()=>Math.abs((await alignment()).footerRight)).toBeLessThan(3);
+      await expect.poll(async()=>{const a=await alignment();return a.footerTop-a.contentBottom;}).toBeGreaterThanOrEqual(-1);
       await modal.locator('button[data-palette-roles~="palette.primary"]').click();
       await expect(preview).toHaveCSS("background-color","rgba(152, 176, 208, 0.5)");
       await expect(opacity).toHaveValue("50");
@@ -68,7 +68,7 @@ test("color dialog centers preview and sliders, native footer and exact palette 
     await expect.poll(async()=> (await read()).entries["cards.color"]?.value).toBe("#804020bf");
     await editor.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
     await expect(footer.getByRole("button",{name:"Confirmer",exact:true})).toBeVisible();
-    await expect(modal.locator(".confirmation-dialog")).toHaveCSS("text-align","center");
+    await expect(modal.locator(".confirmation-dialog")).toHaveCSS("text-align","start");
     await expect(footer).toHaveCSS("justify-content","flex-end");
     await footer.getByRole("button",{name:"Annuler",exact:true}).click();
     await page.goto("/mha-theme-park/palette");

@@ -1,14 +1,14 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 import {swatch,visualSlider,setVisualSlider} from "./visual-controls";
 test("active palette swatches reflect theme, preserve alpha, cancel and autosave",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   try{
-    const entry=(value:any)=>({value,apply:"frontend"});
+    const entry=(value:any)=>({value,apply:"frontend" as const});
     await put({"palette.primary":entry("#654321"),"palette.accent":entry("#235689"),"palette.card":entry("#aabbcc"),"cards.color":entry("#12345680")});
     await page.goto("/mha-theme-park/cards");
     const field=swatch(page,"cards.color"),editor=page.locator("mha-theme-park-editor"),modal=editor.locator("ha-dialog");

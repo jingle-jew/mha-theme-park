@@ -6,7 +6,7 @@ La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testin
 
 | Surface | Condition de prise en charge | Repli |
 | --- | --- | --- |
-| Vue Accueil de Home Assistant (`/home`) | Le tableau de bord Accueil est proposé dans le profil par dashboard et possède son propre `hui-root` (ancien modèle de portées) | Accueil expose ses commandes natives, selon les droits du compte |
+| Vue Accueil de Home Assistant (`/home`) | Route Accueil reconnue avec son propre `hui-root` | Accueil expose ses commandes natives, selon les droits du compte |
 | Palette et formes | Variables CSS du frontend et composants qui les consomment | Les cartes qui définissent leur propre jeton local ou utilisent un DOM fermé gardent leur style propre |
 | Cartes, contrôles et champs | `ha-card`, champs et contrôles HA reconnus, parties CSS publiques ou sélecteurs vérifiés | Les contrôles non reconnus gardent leur rendu. Les styles des champs désactivés, invalides ou avec focus utilisent les règles HA |
 | Onglets et en-tête | `hui-root`, barre d’outils et configuration des vues exposées. Le menu regroupé utilise `ha-dropdown` | Les sous-vues gardent leur titre et retour natifs. L’éditeur Lovelace garde sa navigation. Un onglet sans icône garde son nom |
@@ -19,7 +19,8 @@ La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testin
 | Flou des dialogues | Voile d’un `ha-dialog`, d’une feuille adaptative ou d’un tiroir modal compatible avec `backdrop-filter` | Les fenêtres qui utilisent leur propre voile gardent le rendu exposé par leur composant |
 | Activité | Panneau natif `/logbook` et chronologie HA. Les événements, leurs attributions et les filtres suivent le journal du compte | La vue native reste utilisable si un détail visuel change dans une autre version de Home Assistant |
 | Historique | Panneau natif `/history` et enregistreur actif. Les groupes de graphiques conservent les unités et outils fournis par HA | Les graphiques gardent leur rendu natif si leur type est incompatible |
-| Mur (ancien modèle) | Route Accueil ou Lovelace choisie par appareil et hors édition | Le panneau MHA demeure accessible. Une pause ou la sortie désactive les règles locales |
+| Médias | Explorateur et lecteur natifs | Commandes et navigation natives |
+| Animations des activités | Nouvelles entrées en direct, virtualiseur compatible, en haut de liste | Mise à jour native en cas de suspension ou de réduction des animations |
 | Écran de veille | Navigateur avec dialogue modal | Désactivation de la veille si les dialogues modaux ne sont pas disponibles |
 | Restauration et désinstallation | Commandes dans Diagnostics, paramètre d’URL et retrait du Config Flow | Après retrait du code et redémarrage, le frontend charge ses propres ressources. Les préférences du Store sont conservées jusqu’à effacement volontaire |
 

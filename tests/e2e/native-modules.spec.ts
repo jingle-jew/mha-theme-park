@@ -1,3 +1,4 @@
+import {localLab} from "./local-preferences";
 import {swatch,chooseColor,expectSwatch,visualSlider} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
@@ -20,9 +21,16 @@ test("all twelve module pages use native composition without storing defaults",a
   const auth=await login(),ws=await connect(auth);
   try{
     const before=await ws.call({type:"mha_theme_park/get"});
+    const {read}=await localLab(page,auth,ws);
     for(const id of ["cards","sidebar","header","tabs","palette","shapes","background","charts","gauges","global","screensaver","advanced"]){
       await page.goto("/mha-theme-park/"+id);
-      await expect(editor(page).locator("ha-switch[id=module-suspension]")).toBeVisible();
+      const toggle=editor(page).locator("#module-suspension");
+      await expect(toggle).toBeVisible();
+      if(!await toggle.evaluate((el:any)=>el.checked))await toggle.click();
+      if(id==="header"||id==="tabs"){
+        const tabs=editor(page).locator("#tabs-module-suspension");
+        if(!await tabs.evaluate((el:any)=>el.checked))await tabs.click();
+      }
       await expect(editor(page).locator(".module-section ha-card").first()).toBeVisible();
       await expect(editor(page).locator("#preview-dashboard,.module-test-actions")).toHaveCount(0);
       await expect(button(page,"Enregistrer")).toHaveCount(0);
@@ -32,9 +40,10 @@ test("all twelve module pages use native composition without storing defaults",a
       }
       if(id==="screensaver"){
         await expect(editor(page).getByRole("button",{name:"Aperçu de la veille"})).toBeVisible();
-        await expect(editor(page).locator("ha-selector-entity")).toBeAttached();
+        await expect(editor(page).locator('[data-setting="screensaver.clock"]')).toBeVisible();
       }
     }
+    expect(Object.keys((await read()).entries).every(key=>key.startsWith("module."))).toBe(true);
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{ws.close();}
 });
@@ -42,34 +51,36 @@ test("native controls preserve inherited values, validation, presets and draft b
   const auth=await login(),ws=await connect(auth);
   try{
     const before=await ws.call({type:"mha_theme_park/get"});
+    const {read}=await localLab(page,auth,ws);
     await page.goto("/mha-theme-park/shapes");
+    await editor(page).locator("#module-suspension").click();
     const radius=visualSlider(page,"shape.cards");
     await expect(radius).toBeVisible();
-    const original=await radius.getAttribute("aria-valuenow");
     await radius.press("End");
     await radius.press("Home");
     await expect(radius).toHaveAttribute("aria-valuenow","0");
-    await expect(button(page,"Enregistrer")).toBeEnabled();
+    await expect.poll(async()=> (await read()).entries["shape.cards"]?.value).toBe("0px");
     await visualSlider(page,"shape-preset").press("End");
     await expect(radius).toHaveAttribute("aria-valuenow","30");
-    await button(page,"Annuler").click();
-    await expect(radius).toHaveAttribute("aria-valuenow",original!);
+    await expect.poll(async()=> (await read()).entries["shape.cards"]?.value).toBe("30px");
     await page.goto("/mha-theme-park/charts");
+    await editor(page).locator("#module-suspension").click();
     await button(page,"Barres verticales").click();
     await choose(page,"charts.barInterval","240");
     await expect.poll(()=>field(page,"charts.barInterval").locator("ha-select[id=\"charts.barInterval\"]").evaluate((el:any)=>el.value)).toBe("240");
-    await editor(page).locator("ha-switch[id=module-suspension]").click();
-    await expect(editor(page).getByRole("heading",{name:"Mise en forme",exact:true})).toBeVisible();
-    await button(page,"Annuler").click();
+    const chartsToggle=editor(page).getByRole("switch",{name:"Graphiques",exact:true});
+    await expect(chartsToggle).toBeChecked();
+    await chartsToggle.press("Space");
+    await expect(chartsToggle).not.toBeChecked();
+    await expect(field(page,"charts.barInterval")).toHaveCount(0);
+    await expect.poll(async()=> (await read()).entries["charts.barInterval"]?.value).toBe("240");
     await page.goto("/mha-theme-park/palette");
+    await editor(page).locator("#module-suspension").click();
     const color=swatch(page,"palette.primary").locator("span");
     await expect(color).toBeVisible();
-    const old=await color.evaluate(e=>getComputedStyle(e).backgroundColor);
     await chooseColor(page,"palette.primary","#12345680");
     await expectSwatch(page,"palette.primary","#12345680");
-    await expect(button(page,"Enregistrer")).toBeEnabled();
-    await button(page,"Annuler").click();
-    await expect(color).toHaveCSS("background-color",old);
+    await expect.poll(async()=> (await read()).entries["palette.primary"]?.value).toBe("#12345680");
     expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{ws.close();}
 });

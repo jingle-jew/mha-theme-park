@@ -1,3 +1,4 @@
+import {readLocal,writeLocal} from "./local-preferences";
 import {chooseColor,expectSwatch,setVisualSlider,visualSlider} from "./visual-controls";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -5,34 +6,23 @@ import { PNG } from "pngjs";
 import { readFileSync } from "node:fs";
 import { base, connect, installIntegration, login, uninstallIntegration, viewerCredentials, type LabSocket, type Tokens } from "../lab/provision.mjs";
 import type { Entries, Entry } from "../../frontend/src/registry";
-import type { DocumentKey, Snapshot } from "../../frontend/src/preferences";
+import type { Snapshot } from "../../frontend/src/preferences";
 
 let tokens: Tokens;
 let socket: LabSocket;
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 
-const setting = (value: Entry["value"], apply: Entry["apply"] = "dashboards"): Entry => ({ value, apply });
-const personal: DocumentKey = { owner: "personal", dashboard: "" };
-const shared: DocumentKey = { owner: "shared", dashboard: "" };
+const setting = (value: Entry["value"], apply: Entry["apply"] = "frontend"): Entry => ({ value, apply });
 const dashboardId = process.env.MHA_LAB_DASHBOARD ?? "lab-main";
 const dashboard = "/" + dashboardId + "/main";
 const subview = "/" + dashboardId + "/sub";
-const doc = (snapshot: Snapshot, key: DocumentKey) => snapshot.documents.find((item) => item.owner === key.owner && item.dashboard === key.dashboard);
-const get = (ws = socket) => ws.call<Snapshot>({ type: "mha_theme_park/get" });
-
-async function write(key: DocumentKey, entries: Entries, ws = socket): Promise<Snapshot> {
-  const old = await get(ws);
-  return ws.call<Snapshot>({ type: "mha_theme_park/put", ...key, revision: doc(old, key)?.revision ?? 0, entries });
+const getLegacy = (ws = socket) => ws.call<Snapshot>({ type: "mha_theme_park/get" });
+async function write(page:Page,entries:Entries):Promise<void>{
+  if(page.url()==="about:blank")await page.goto("/mha-theme-park");
+  await writeLocal(page,entries);
 }
-
-async function reset(ws = socket): Promise<void> {
-  const current = await get(ws);
-  for (const owner of ["personal", "shared"] as const) {
-    const revisions = Object.fromEntries(current.documents.filter((item) => item.owner === owner).map((item) => [item.dashboard, item.revision]));
-    await ws.call({ type: "mha_theme_park/reset_all", owner, revisions });
-  }
-  if (!current.enabled) await ws.call({ type: "mha_theme_park/enable", revision: current.controlRevision, enabled: true });
-}
+const reset=(page:Page)=>write(page,{});
+const explicit=async(page:Page)=>Object.fromEntries(Object.entries((await readLocal(page)).entries).filter(([key])=>!key.startsWith("module.")));
 
 async function authenticate(page: Page, auth = tokens): Promise<void> {
   await page.addInitScript((data) => {
@@ -87,8 +77,9 @@ async function openPanel(page: Page): Promise<void> {
 async function expand(page: Page, name: string): Promise<void> {
   const module = ({ "Couleurs individuelles": "Palette", "Rayons individuels": "Mise en forme", "Cartes": "Cartes", "En-tête": "En-tête", "Barre latérale": "Sidebar" } as Record<string, string>)[name];
   if (module) await openTab(page, module);
-  const section = page.locator("mha-theme-park-editor").getByRole("region", { name, exact: true });
-  await expect(section).toBeVisible();
+  const toggle=page.locator("mha-theme-park-editor #module-suspension");
+  await expect(toggle).toBeVisible();
+  if(!await toggle.evaluate((el:any)=>el.checked))await toggle.click();
 }
 
 async function shadowCounts(page: Page): Promise<{ native: number; mha: number }> {
@@ -126,7 +117,7 @@ test.beforeAll(async () => {
   socket = await connect(tokens);
   await expect.poll(async () => {
     const config = await socket.call<{ state: string }>({ type: "get_config" });
-    const snapshot = await get().catch(() => undefined);
+    const snapshot = await getLegacy().catch(() => undefined);
     return { state: config.state, available: snapshot?.available };
   }, { timeout: 45_000 }).toEqual({ state: "RUNNING", available: true });
   const config = await socket.call<{ title: string }>({ type: "lovelace/config", url_path: dashboardId })
@@ -135,7 +126,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => socket?.close());
 test.beforeEach(async ({ page }) => {
-  await reset();
   await authenticate(page);
 });
 
@@ -174,7 +164,10 @@ test("bare HA and empty installation preserve the dashboard and load only the bo
     expect(toolbarPixels.largestChannelDelta).toBeLessThanOrEqual(32);
     expect((await shadowCounts(page)).mha).toBe(0);
     const modules = await page.evaluate(() => performance.getEntriesByType("resource").filter(({ name }) => name.includes("/mha_theme_park/")).map(({ name }) => new URL(name).pathname));
-    expect(modules).toEqual([`/mha_theme_park/${version}/mha-theme-park.js`]);
+    const asset=await page.evaluate(()=>new URL((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url,location.origin).pathname);
+    expect(asset.startsWith("/mha_theme_park/"+version+"-")).toBe(true);
+    expect(asset).toMatch(/-[a-f0-9]{16}\/mha-theme-park\.js$/);
+    expect(modules).toEqual([asset]);
     await page.getByRole("tab", { name: "Sensors" }).click();
     await expect(page.getByText("Humidity", { exact: true })).toBeVisible();
   } finally {
@@ -182,17 +175,16 @@ test("bare HA and empty installation preserve the dashboard and load only the bo
   }
 });
 
-test("scope precedence, dynamic theme inheritance, native reset and recovery", async ({ page }) => {
+test("device preferences apply across native pages with dynamic theme inheritance and recovery", async ({ page }) => {
   await page.goto(dashboard);
   await waitDashboard(page);
   await changeTheme(page, "default", false);
   await expect.poll(() => cssVar(page, "--primary-background-color")).not.toBe("#151e26");
-  await write(shared, { "palette.primary": setting("#297888", "frontend") });
-  await write(personal, {
+  await write(page, {
     "palette.primary": setting("#a75127"), "palette.secondaryText@dark": setting("#d5a5ff"),
     "cards.opacity": setting(0), "shape.cards": setting("0px"),
   });
-  await write({ owner: "personal", dashboard: "lab-alt" }, { "palette.primary": setting("#85942d") });
+
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#a75127");
   await expect(page.locator("hui-entities-card ha-card").first()).toHaveCSS("border-radius", "0px");
   await changeTheme(page, "Lab modes", true);
@@ -200,9 +192,9 @@ test("scope precedence, dynamic theme inheritance, native reset and recovery", a
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#a75127");
   await expect.poll(() => cssVar(page, "--secondary-text-color")).toBe("#d5a5ff");
   await page.goto("/lab-alt/alternate");
-  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#85942d");
+  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#a75127");
   await page.goto("/config");
-  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#297888");
+  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#a75127");
   await page.goto(dashboard + "?mha_safe=1");
   await waitDashboard(page);
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#80d4bd");
@@ -212,10 +204,10 @@ test("scope precedence, dynamic theme inheritance, native reset and recovery", a
   await page.getByRole("button", { name: "Réactiver dans cet onglet" }).click();
   await page.goto(dashboard);
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#a75127");
-  await write(personal, { "shape.cards": setting("0px") });
-  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#297888");
+  await write(page, { "shape.cards": setting("0px") });
+  await expect.poll(() => cssVar(page, "--primary-color")).toBe("#80d4bd");
   await expect(page.locator("hui-entities-card ha-card").first()).toHaveCSS("border-radius", "0px");
-  await reset();
+  await reset(page);
   await expect.poll(() => cssVar(page, "--primary-color")).toBe("#80d4bd");
   await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
   await changeTheme(page, "default", false);
@@ -228,7 +220,7 @@ test("editor displays inherited native RGB colors without saving overrides", asy
   try {
     await expectSwatch(page,"palette.primary","#cba6f7");
     await expectSwatch(page,"palette.accent","#f5c2e7");
-    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    expect(await explicit(page)).toEqual({});
     await changeTheme(page, "Lab modes", false);
     await expectSwatch(page,"palette.primary","#006b56");
   } finally {
@@ -239,16 +231,16 @@ test("editor displays inherited native RGB colors without saving overrides", asy
 test("shape presets include card radius without changing the Cards module", async ({ page }) => {
   await openPanel(page);
   await changeTheme(page, "default", false);
-  await write(personal, { "cards.opacity": setting(70), "shape.tiles": setting("11px") });
+  await write(page, { "cards.opacity": setting(70), "shape.tiles": setting("11px") });
   await openTab(page, "Mise en forme");
+  await expand(page,"Rayons individuels");
   const radius = nativeSlider(page,"shape.cards");
   await expect(radius).toBeVisible();
   await expect(radius).toHaveAttribute("aria-valuenow",/^[0-9]+$/);
   await visualSlider(page,"shape-preset").press("End");
   await expect(radius).toHaveAttribute("aria-valuenow","30");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-  const saved = doc(await get(), personal)!.entries;
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+  const saved = (await readLocal(page)).entries;
   expect(saved["shape.cards"]?.value).toBe("30px");
   expect(saved["shape.tiles"]?.value).toBe("11px");
   expect(saved["cards.opacity"]?.value).toBe(70);
@@ -258,9 +250,9 @@ test("shape presets include card radius without changing the Cards module", asyn
   await page.goto(dashboard);
   const card=page.locator("hui-gauge-card ha-card").first();
   await expect(card).toHaveCSS("border-top-left-radius","30px");
-  await write(personal, {...saved, "module.shapes.suspended":setting(true)});
+  await write(page, {...saved, "module.shapes.suspended":setting(true)});
   await expect(card).not.toHaveCSS("border-top-left-radius","30px");
-  await write(personal, {...saved, "module.cards.suspended":setting(true)});
+  await write(page, {...saved, "module.cards.suspended":setting(true)});
   await expect(card).toHaveCSS("border-top-left-radius","30px");
 });
 
@@ -281,9 +273,9 @@ test("editor displays native appearance and preserves inherited zero and false v
     await expectSwatch(page,"cards.border","#abcdef");
     await expect.poll(()=>selectedLabel(page,"cards.shadow")).toContain("4px 12px");
     await expect(opacity).toHaveAttribute("aria-valuenow","50");
-    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
-    await write(shared, { "cards.opacity": setting(0), "cards.blur": setting("0px"),
-      "cards.color": setting("transparent"), "shape.cards": setting("0px"), "header.divider": setting(false) });
+    expect(await explicit(page)).toEqual({});
+    await write(page, { "cards.opacity": setting(0), "cards.blur": setting("0px"),
+      "cards.color": setting("transparent"), "shape.cards": setting("0px"), "dialog.surfaceOpacity": setting(0), "header.divider": setting(false) });
     await expect(opacity).toHaveAttribute("aria-valuenow","0");
     await expect(blur).toHaveAttribute("aria-valuenow","0");
     await expectSwatch(page,"cards.color","transparent");
@@ -291,12 +283,13 @@ test("editor displays native appearance and preserves inherited zero and false v
     await expect(nativeSlider(page,"shape.cards")).toHaveAttribute("aria-valuenow","0");
     await openTab(page, "Cartes");
     await setVisualSlider(opacity,25);
-    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-    await page.getByRole("button", { name: "Réinitialiser · Opacité du fond des cartes", exact: true }).click();
-    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await expect(opacity).toHaveAttribute("aria-valuenow","0");
-    await expect.poll(async()=>doc(await get(),personal)?.entries??{}).toEqual({});
+    await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+    await expect.poll(async()=> (await readLocal(page)).entries["cards.opacity"]?.value).toBe(25);
+    await page.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
+    await page.getByRole("button",{name:"Confirmer",exact:true}).click();
+    await expect.poll(async()=> (await readLocal(page)).entries["cards.opacity"]).toBeUndefined();
+    await expand(page,"Cartes");
+    await expect(opacity).toHaveAttribute("aria-valuenow","50");
     await openTab(page, "Mise en forme");
     await expect(nativeSlider(page,"dialog.blur")).toHaveAttribute("aria-valuenow","34");
     await expect(nativeSlider(page,"dialog.surfaceBlur")).toHaveAttribute("aria-valuenow","13");
@@ -305,13 +298,13 @@ test("editor displays native appearance and preserves inherited zero and false v
     await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).not.toBeChecked();
     await expect(nativeSlider(page,"header.blur")).toHaveAttribute("aria-valuenow","9");
     await expect.poll(()=>selectedLabel(page,"header.shadow")).toContain("2px 8px");
-    await write(shared, {});
-    await openTab(page, "Mise en forme");
+    await write(page, {});
+    await expand(page,"Rayons individuels");
     await expect(nativeSlider(page,"dialog.surfaceOpacity")).toHaveAttribute("aria-valuenow","40");
-    await openTab(page, "En-tête");
+    await expand(page, "En-tête");
     await expect(page.getByLabel("Séparateur d’en-tête", { exact: true })).toBeChecked();
   } finally {
-    await reset();
+    await reset(page);
     await changeTheme(page, "default", false);
   }
 });
@@ -319,6 +312,7 @@ test("editor displays native appearance and preserves inherited zero and false v
 test("dialog brightness and blur inherit and override independently", async ({ page }) => {
   await openPanel(page);
   await openTab(page, "Mise en forme");
+  await expand(page,"Rayons individuels");
   const brightness = nativeSlider(page,"dialog.brightness");
   const blur = nativeSlider(page,"dialog.blur");
   try {
@@ -328,7 +322,7 @@ test("dialog brightness and blur inherit and override independently", async ({ p
     await changeTheme(page, "Lab dialog filters", false);
     await expect(brightness).toHaveAttribute("aria-valuenow","65");
     await expect(blur).toHaveAttribute("aria-valuenow","22");
-    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    expect(await explicit(page)).toEqual({});
 
     await brightness.press("Home");
     await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
@@ -343,21 +337,22 @@ test("dialog brightness and blur inherit and override independently", async ({ p
     await openPanel(page);
     await openTab(page, "Mise en forme");
     await expect(brightness).toHaveAttribute("aria-valuenow","0");
-    await page.getByRole("button", { name: "Réinitialiser · Luminosité derrière les dialogues", exact: true }).click();
-    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+    await page.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
+    await page.getByRole("button",{name:"Confirmer",exact:true}).click();
+    await expect.poll(async()=> (await readLocal(page)).entries["dialog.brightness"]).toBeUndefined();
+    await expand(page,"Rayons individuels");
     await expect(brightness).toHaveAttribute("aria-valuenow","65");
-    expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+    expect(await explicit(page)).toEqual({});
 
     await page.goto(dashboard);
     await page.locator("hui-gauge-card ha-card").first().click();
     await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(7px)");
-    await write(personal, { "dialog.blur": setting("0px") });
+    await write(page, { "dialog.blur": setting("0px") });
     await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(0px)");
-    await write(personal, {});
+    await write(page, {});
     await expect.poll(backdrop).toBe("saturate(1.4) brightness(0.65) blur(7px)");
   } finally {
-    await reset();
+    await reset(page);
     await changeTheme(page, "default", false);
   }
 });
@@ -368,7 +363,7 @@ test("dialog brightness leaves a translucent dialog over the original background
     "dialog.surfaceOpacity": setting(40, "frontend"),
     "dialog.surfaceBlur": setting("12px", "frontend"),
   };
-  await write(personal, surface);
+  await write(page, surface);
   await page.goto(dashboard);
   await waitDashboard(page);
   await page.locator("hui-gauge-card ha-card").first().click();
@@ -395,7 +390,7 @@ test("dialog brightness leaves a translucent dialog over the original background
     return { surface: pixel(marker!.x + 25, marker!.y + 8), content: pixel(marker!.x + 8, marker!.y + 8),
       backdrop: pixel(png.width - 10, png.height - 10) };
   };
-  const withBrightness = (value: number) => write(personal, { ...surface, "dialog.brightness": setting(value, "frontend") });
+  const withBrightness = (value: number) => write(page, { ...surface, "dialog.brightness": setting(value, "frontend") });
   await withBrightness(100);
   await expect.poll(clip).toBe("none");
   const neutral = await sample();
@@ -417,16 +412,16 @@ test("dialog brightness leaves a translucent dialog over the original background
   await expect(dialog).toBeHidden();
   await page.locator("hui-gauge-card ha-card").first().click();
   await expect.poll(clip).toMatch(/^path\(evenodd/);
-  await write(personal, {});
+  await write(page, {});
   await expect.poll(clip).toBe("none");
 });
 
 test("editor automatically saves, reloads and resets with accessible controls", async ({ page }, info) => {
   await openPanel(page);
   await changeTheme(page, "default", false);
-  await openTab(page, "Palette");
+  await expand(page,"Couleurs individuelles");
   await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();
-  await openTab(page, "Mise en forme");
+  await expand(page,"Rayons individuels");
   await expect(visualSlider(page,"shape-preset")).toBeVisible();
   await expand(page, "Couleurs individuelles");
   await chooseColor(page,"palette.primary","#44aabb");
@@ -441,6 +436,7 @@ test("editor automatically saves, reloads and resets with accessible controls", 
   await page.getByRole("button", { name: "Réinitialiser ce module", exact: true }).click();
   await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect.poll(() => cssVar(page, "--primary-color")).not.toBe("#884422");
+  await expand(page,"Couleurs individuelles");
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 840 });
     const editor = page.locator("mha-theme-park-editor");
@@ -488,7 +484,6 @@ test("tile slider styles preview, inherit and preserve the native HA control", a
   await expect(track).toHaveCSS("height", native.height);
   await capture("OneUI");
   await page.goto("/mha-theme-park/cards");
-
   await expand(page, "Cartes");
   await chooseNative(page,"tiles.slider","material");
   await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
@@ -517,26 +512,25 @@ test("tile slider styles preview, inherit and preserve the native HA control", a
   await expect(tile.locator(".slider-track-cursor")).toBeVisible();
   await expect(track).toHaveCSS("height", native.height);
 
-  await write(shared, { [key]: setting("oneui") });
-  await write(personal, { [key]: setting("native") });
+  await write(page, { [key]: setting("native") });
   await expect(applied).toHaveCount(0);
   await expect(slider).toHaveCSS("border-radius", native.radius);
   await expect(track).toHaveCSS("height", native.height);
   await openPanel(page);
   await expand(page, "Cartes");
-  await page.getByRole("button", { name: "Réinitialiser · Style des curseurs de tuile" }).click();
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
-  expect(doc(await get(), personal)?.entries[key]).toBeUndefined();
+  await page.getByRole("button", { name: "Réinitialiser ce module",exact:true }).click();
+  await page.getByRole("button",{name:"Confirmer",exact:true}).click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
+  expect((await readLocal(page)).entries[key]).toBeUndefined();
   await page.goto(url);
-  await expect(slider).toHaveCSS("border-radius", "999px");
-  await write(shared, {});
+  await expect(slider).toHaveCSS("border-radius", native.radius);
+  await write(page, {});
   await expect(applied).toHaveCount(0);
   await expect(slider).toHaveCSS("border-radius", native.radius);
 });
 
 test("header, icons and navigation can be customized and restored", async ({ page }) => {
-  await write(personal, {
+  await write(page, {
     "tabs.style": setting("hidden"), "tabs.content": setting("both"), "header.actions": setting(true),
     "header.color": setting("#2e4e58"), "header.divider": setting(false),
     "background.kind": setting("solid"), "background.color": setting("#ddeeee"), "frame.enabled": setting(true), "frame.margin": setting("10px"),
@@ -557,7 +551,7 @@ test("header, icons and navigation can be customized and restored", async ({ pag
   await expect(page.locator("hui-root .toolbar ha-button.exit-edit-mode")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Sensors" })).toBeVisible();
   await page.goto(dashboard);
-  await write(personal, {});
+  await write(page, {});
   await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
   await expect(page.getByRole("tab", { name: "Sensors" })).toBeVisible();
 });
@@ -568,7 +562,7 @@ test("heading cards keep a transparent surface while other cards are customized"
   modified.views[0]!.cards!.unshift({ type: "heading", heading: "Lab heading" });
   await socket.call({ type: "lovelace/config/save", url_path: dashboardId, config: modified });
   try {
-    await write(personal, { "cards.color": setting("#ff0000"), "cards.blur": setting("12px"), "cards.borderWidth": setting("4px") });
+    await write(page, { "cards.color": setting("#ff0000"), "cards.blur": setting("12px"), "cards.borderWidth": setting("4px") });
     await page.goto(dashboard);
     const heading = page.locator("hui-heading-card ha-card").first();
     await expect(heading).toBeVisible();
@@ -581,59 +575,42 @@ test("heading cards keep a transparent surface while other cards are customized"
   }
 });
 
-test("non-admin isolation, permissions and concurrent edits use the live WebSocket", async ({ page }) => {
-  const viewerTokens = await login(viewerCredentials);
-  const viewer = await connect(viewerTokens);
-  try {
-    expect((await get(viewer)).documents.every((item) => item.owner === "shared" || !Object.keys(item.entries).length)).toBe(true);
-    await expect(viewer.call({ type: "mha_theme_park/put", ...shared, revision: 0, entries: {} })).rejects.toHaveProperty("cause", "unauthorized");
-    await expect(viewer.call({ type: "mha_theme_park/enable", revision: 0, enabled: false })).rejects.toHaveProperty("cause", "unauthorized");
-    const previous = doc(await get(), personal)?.revision ?? 0;
-    const writeAt = (value: string) => socket.call({ type: "mha_theme_park/put", ...personal, revision: previous, entries: { "palette.primary": setting(value) } });
-    const results = await Promise.allSettled([writeAt("#aa0033"), writeAt("#33aa00")]);
-    expect(results.filter((value) => value.status === "fulfilled")).toHaveLength(1);
-    expect(results.find((value): value is PromiseRejectedResult => value.status === "rejected")?.reason.cause).toBe("conflict");
-    expect(doc(await get(viewer), personal)?.entries ?? {}).toEqual({});
-    await write(personal, { "cards.opacity": setting(0), "title.visible": setting(false) }, viewer);
-    expect(doc(await get(viewer), personal)?.entries["title.visible"]?.value).toBe(false);
-    expect(doc(await get(), personal)?.entries["title.visible"]).toBeUndefined();
-    await expect(socket.call({ type: "mha_theme_park/put", ...personal, revision: previous + 1, entries: { "background.image": setting("javascript:alert(1)") } })).rejects.toHaveProperty("cause", "invalid_format");
+test("non-admin preferences are isolated and the legacy WebSocket is read-only", async ({ page, browser }) => {
+  const viewerTokens=await login(viewerCredentials),viewer=await connect(viewerTokens);
+  const context=await browser.newContext({baseURL:base});
+  try{
+    const before=await getLegacy(),viewerBefore=await getLegacy(viewer);
+    expect(viewerBefore.documents.every(item=>item.owner==="shared"||!Object.keys(item.entries).length)).toBe(true);
     await page.goto(dashboard);
     await waitDashboard(page);
-    await page.evaluate((data) => localStorage.setItem("hassTokens", JSON.stringify(data)), viewerTokens);
-    await openPanel(page);
-    await openTab(page, "Portée");
-    await expect.poll(()=>nativeSelect(page,"scope-owner").evaluate((el:any)=>el.options.some((o:any)=>o.value==="shared"))).toBe(false);
-  } finally {
-    const current = await get(viewer);
-    const revisions = Object.fromEntries(current.documents.filter((item) => item.owner === "personal").map((item) => [item.dashboard, item.revision]));
-    await viewer.call({ type: "mha_theme_park/reset_all", owner: "personal", revisions });
-    viewer.close();
-  }
+    await write(page,{"palette.primary":setting("#aa0033")});
+    const other=await context.newPage();
+    await authenticate(other,viewerTokens);
+    await other.goto(dashboard);
+    await waitDashboard(other);
+    await write(other,{"palette.primary":setting("#33aa00"),"cards.opacity":setting(0)});
+    await expect.poll(()=>cssVar(other,"--primary-color")).toBe("#33aa00");
+    await expect.poll(()=>cssVar(page,"--primary-color")).toBe("#aa0033");
+    expect((await readLocal(page)).entries["cards.opacity"]).toBeUndefined();
+    for(const ws of [socket,viewer])await expect(ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:0,entries:{}})).rejects.toThrow(/Unknown command/i);
+    expect(await getLegacy()).toEqual(before);
+    expect(await getLegacy(viewer)).toEqual(viewerBefore);
+  }finally{await context.close();viewer.close();}
 });
 
 test("migrated screen saver protects the first wake gesture and leaves layout native", async ({ page }) => {
   await socket.call({ type: "call_service", domain: "input_boolean", service: "turn_off", target: { entity_id: ["input_boolean.lab_switch", "input_boolean.lab_wake"] } });
-  await page.addInitScript((dashboardId) => {
-    const key = "mha-theme-park:lab-wall-injected";
-    if (sessionStorage.getItem(key)) return;
-    window.addEventListener("load", () => {
-      const interval = setInterval(() => {
-        const hass = (document.querySelector("home-assistant") as HTMLElement & { hass?: { user?: { id: string } } })?.hass;
-        const id = hass?.user?.id;
-        if (!id) return;
-        clearInterval(interval);
-        sessionStorage.setItem(key, "yes");
-        const item = (value: boolean | string | number | string[]) => ({ value, apply: "dashboards" });
-        localStorage.setItem(`mha-theme-park:v1:${id}`, JSON.stringify({ revision: 1, entries: {
-          "wall.enabled": item(true), "wall.dashboards": item([dashboardId]), "wall.full": item(true),
-          "wall.mode": item("dark"), "wall.dim": item(true), "wall.saver": item(true), "wall.saverDelay": item(5),
-          "wall.saverClock": item(true), "wall.wakeSensor": item("binary_sensor.lab_motion"), "wall.subview": item("button"),
-        } }));
-        window.dispatchEvent(new StorageEvent("storage", { key: `mha-theme-park:v1:${id}` }));
-      }, 35);
-    });
-  }, dashboardId);
+  const user=await socket.call<{id:string}>({type:"auth/current_user"});
+  await page.addInitScript(({id,dashboardId})=>{
+    const key="mha-theme-park:v1:"+id;
+    if(localStorage.getItem(key))return;
+    const item=(value:boolean|string|number|string[])=>({value,apply:"dashboards"});
+    localStorage.setItem(key,JSON.stringify({revision:1,entries:{
+      "wall.enabled":item(true),"wall.dashboards":item([dashboardId]),"wall.full":item(true),
+      "wall.mode":item("dark"),"wall.dim":item(true),"wall.saver":item(true),"wall.saverDelay":item(5),
+      "wall.saverClock":item(true),"wall.wakeSensor":item("binary_sensor.lab_motion"),"wall.subview":item("button")
+    }}));
+  },{id:user.id,dashboardId});
   await page.goto(dashboard);
   await waitDashboard(page);
   await expect(page.locator("hui-root .header")).toBeVisible();
@@ -676,6 +653,7 @@ test("native Activity and History keep their own records and navigation", async 
   await expect(tab(page, "Activité")).toHaveCount(0);
   await expect(tab(page, "Historique")).toHaveCount(0);
   await openTab(page, "Global");
+  await expand(page, "Global");
   await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Activité" }), true);
   await setSwitch(page.getByRole("switch", { name: "Mise en forme d’Historique" }), true);
   await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
@@ -683,7 +661,8 @@ test("native Activity and History keep their own records and navigation", async 
   await expect(page).toHaveURL(/\/logbook/);
   const activity = page.locator("ha-panel-logbook");
   const toolbar = activity.locator(".toolbar");
-  await expect(toolbar).toHaveCSS("border-top-width", "1px");
+  await expect(toolbar).toHaveAttribute("slot", "actionItems");
+  await expect(toolbar).toHaveCSS("border-top-width", "0px");
 
 
   await page.goto("/logbook?entity_id=input_boolean.lab_switch");
@@ -691,15 +670,22 @@ test("native Activity and History keep their own records and navigation", async 
   await expect(entry).toContainText(/Lab switch/i);
   await expect(entry.locator(".body")).toHaveCSS("border-top-width", "1px");
   await expect(toolbar.locator("ha-date-range-nav")).toBeVisible();
-  await expect(activity.locator("ha-filter-pane")).toBeVisible();
+  await expect(toolbar).toHaveAttribute("slot", "actionItems");
+  const sources = toolbar.locator("ha-filter-pane-chip");
+  await expect(sources).toBeVisible();
+  await sources.click();
+  await expect(activity.locator("ha-filter-pane[data-mha-sources-floating]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(activity.locator("ha-filter-pane")).toHaveCount(0);
 
   await page.goto("/history?entity_id=sensor.lab_temperature,sensor.lab_humidity,input_boolean.lab_switch");
   const history = page.locator("ha-panel-history");
   const group = history.locator("state-history-charts .entry-container.line").first();
   await expect(group.locator("ha-chart-base")).toBeVisible();
   await expect(history.locator("ha-date-range-nav")).toBeVisible();
+  await expect(history.locator(".toolbar")).toHaveAttribute("slot","actionItems");
   await expect(group).toHaveCSS("border-top-width", "1px");
-  await write(personal, {});
+  await write(page, {});
   await expect(group).toHaveCSS("border-radius", "0px");
   await expect(group.locator("ha-chart-base")).toBeVisible();
 });
@@ -715,7 +701,7 @@ test("native task list styling preserves navigation and create actions", async (
     });
     expect((await finish.json()).type).toBe("create_entry");
   }
-  await write(personal, { "native.todo": setting(true, "frontend") });
+  await write(page, { "native.todo": setting(true, "frontend") });
   await page.goto("/todo");
   const panel = page.locator("ha-panel-todo");
   const rows = panel.locator("ha-list-base[slot=pane] ha-list-item-button");
@@ -754,7 +740,7 @@ test("native task list styling preserves navigation and create actions", async (
   await page.keyboard.press("Escape");
   await socket.call({ type: "call_service", domain: "todo", service: "remove_item",
     service_data: { entity_id: entity, item: "MHA styling test" } });
-  await write(personal, {});
+  await write(page, {});
   await expect(pane).toHaveCSS("border-right-width", "1px");
   await expect(selected).not.toHaveCSS("border-radius", "9999px");
 });
@@ -772,7 +758,7 @@ test("floating frame fits native calendar and task panels within the available h
     });
     expect((await finish.json()).type).toBe("create_entry");
   }
-  await write(personal, { "frame.enabled": setting(true, "frontend"), "frame.margin": setting("16px", "frontend") });
+  await write(page, { "frame.enabled": setting(true, "frontend"), "frame.margin": setting("16px", "frontend") });
   for (const path of ["/calendar", "/todo"]) {
     await page.goto(path);
     const panel = page.locator("ha-two-pane-top-app-bar-fixed");
@@ -809,7 +795,7 @@ test("floating frame fits native calendar and task panels within the available h
       }
     }
   }
-  await write(personal, {});
+  await write(page, {});
   await expect.poll(async () => Math.round(await page.locator("ha-two-pane-top-app-bar-fixed").evaluate((node) => node.getBoundingClientRect().bottom))).toBe(840);
 });
 
@@ -821,13 +807,14 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   const floating = page.getByRole("switch", { name: "Barre latérale flottante" });
   const radius = nativeSlider(page,"sidebar.radius");
   const title = page.getByLabel("Titre de la barre latérale", { exact: true });
-  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
   const sidebar = page.locator("ha-sidebar");
   const heading = sidebar.locator(".menu > .title");
   const label = "Chez nous <3 🏠";
   await expect(radius).toHaveCount(0);
   await title.fill(label);
-  await expect(heading).toHaveText("Home Assistant");
+  await title.press("Tab");
+  await expect.poll(async()=> (await readLocal(page)).entries["sidebar.title"]?.value).toBe(label);
+  await expect(heading).toHaveText(label);
   await floating.focus();
   await page.keyboard.press("Space");
   await expect(floating).toBeChecked();
@@ -852,7 +839,7 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await expect(sidebar).not.toHaveCSS("border-radius", "22px");
   await changeTheme(page, "Lab appearance", false);
   await expect(sidebar).toHaveCSS("border-radius", "22px");
-  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+  expect((await readLocal(page)).entries["sidebar.title"]?.value).toBe(label);
   if (info.project.name === "chromium") await info.attach("Floating sidebar on desktop", { body: await page.screenshot(), contentType: "image/png" });
   const toggle = sidebar.locator(".menu ha-icon-button");
   await toggle.click();
@@ -866,7 +853,7 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await radius.press("Home");
   await chooseColor(page,"sidebar.floatingBorder","transparent");
   await chooseNative(page,"sidebar.floatingShadow","none");
-  await save.click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
   await expect(heading).toHaveText(label);
   await expect(sidebar).toHaveCSS("border-radius", "0px");
   await expect(sidebar).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
@@ -877,16 +864,15 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   await expect(title).toHaveValue(label);
   await expect(floating).toBeChecked();
   await setSwitch(floating, false);
-  await save.click();
+  await expect(page.locator("mha-theme-park-editor .module-footer [role=status]")).toHaveText("Modifications enregistrées");
   await expect.poll(async () => (await sidebar.boundingBox())?.x).toBe(0);
   await expect(heading).toHaveText(label);
   await expect(sidebar).toHaveCSS("outline-style", "none");
-  expect(doc(await get(), personal)?.entries["sidebar.floating"]?.value).toBe(false);
-  await page.locator("mha-theme-park-editor section").filter({ has: title })
-    .getByRole("button", { name: "Réinitialiser ce groupe", exact: true }).click();
-  await save.click();
+  expect((await readLocal(page)).entries["sidebar.floating"]?.value).toBe(false);
+  await page.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
+  await page.getByRole("button",{name:"Confirmer",exact:true}).click();
   await expect(heading).toHaveText("Home Assistant");
-  expect(doc(await get(), personal)?.entries ?? {}).toEqual({});
+  expect(await explicit(page)).toEqual({});
 });
 
 test("page headers align with the uncompressed floating sidebar", async ({ page }) => {
@@ -903,12 +889,12 @@ test("page headers align with the uncompressed floating sidebar", async ({ page 
   ] as const;
   const center = (box: { y: number; height: number }) => box.y + box.height / 2;
   const prefs = { "sidebar.floating": setting(true, "frontend"), "header.divider": setting(true) };
-  await write(personal, {});
+  await write(page, {});
   await page.goto(dashboard);
   await expect(menu).toBeVisible();
   const nativeHeight = (await menu.boundingBox())!.height;
   for (const framed of [false, true]) {
-    await write(personal, { ...prefs, "frame.enabled": setting(framed, "frontend"), "frame.margin": setting("16px", "frontend") });
+    await write(page, { ...prefs, "frame.enabled": setting(framed, "frontend"), "frame.margin": setting("16px", "frontend") });
     for (const [path, selector, rowSelector, contentSelector] of targets) {
       await page.goto(path);
       const header = page.locator(selector).first();
@@ -942,7 +928,7 @@ test("page headers align with the uncompressed floating sidebar", async ({ page 
       await expect(sidebar).toHaveCSS("width", "256px");
     }
   }
-  await write(personal, {});
+  await write(page, {});
   await page.goto(dashboard);
   await expect.poll(async () => {
     const h = (await page.locator("hui-root .header").first().boundingBox())!;
@@ -968,7 +954,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
   }, path);
   try {
     await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
-    await write(personal, floating);
+    await write(page, floating);
     await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect.poll(() => dashboardHeader.evaluate(node => getComputedStyle(node,"::before").backgroundColor)).toBe(pageColor);
     await expect(dashboardHeader).toHaveCSS("color", "rgb(32, 44, 70)");
@@ -1025,7 +1011,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await navigate("/config/areas/dashboard");
     await expect(page.locator("hass-tabs-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
     await navigate(dashboard);
-    await write(personal, { ...floating, "header.color": setting("#112233") });
+    await write(page, { ...floating, "header.color": setting("#112233") });
     await expect.poll(() => dashboardHeader.evaluate((node) =>
       getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(17, 34, 51)");
     await expect.poll(() => dashboardHeader.evaluate((node) =>
@@ -1036,17 +1022,17 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
       return [band.left, band.right, band.top];
     })).toEqual(["14px", "14px", "14px"]);
     await info.attach("Custom dashboard header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
-    await write(personal, { ...floating, "header.color": setting("#ffe4ba") });
+    await write(page, { ...floating, "header.color": setting("#ffe4ba") });
     await expect(dashboardHeader).toHaveCSS("color", "rgb(0, 0, 0)");
-    await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#112233") });
+    await write(page, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#112233") });
     await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect.poll(() => dashboardHeader.evaluate(node => getComputedStyle(node,"::before").backgroundColor)).toBe(pageColor);
-    await write(personal, {});
+    await write(page, {});
     await expect(dashboardHeader).toHaveCSS("background-color", themeHeaderColor);
     await navigate("/config/dashboard");
     await expect(nativeHeader).toHaveCSS("background-color", settingsHeaderColor);
   } finally {
-    await reset();
+    await reset(page);
     await changeTheme(page, "default", false);
   }
 });
@@ -1074,7 +1060,7 @@ test("global header appearance is identical across dashboards and native pages",
   try {
     for (const framed of [false, true]) {
       const prefs = { ...base, "frame.enabled": setting(framed, "frontend") };
-      await write(personal, { ...prefs, "header.sameAsPage": setting(false), "header.color": setting("#112233"),
+      await write(page, { ...prefs, "header.sameAsPage": setting(false), "header.color": setting("#112233"),
         "header.opacity": setting(100), "header.blur": setting("8px"),
         "header.shadow": setting("soft"), "header.divider": setting(true), "header.border": setting("#aabbcc") });
       const margin = framed ? "16px" : "0px";
@@ -1095,7 +1081,8 @@ test("global header appearance is identical across dashboards and native pages",
         if (!isDashboard) {
           await expect(header).toHaveCSS("background-color", "rgb(17, 34, 51)");
           await expect.poll(async () => {
-            const a = (await extension.boundingBox())!, b = (await header.boundingBox())!;
+            const a = await extension.boundingBox(), b = await header.boundingBox();
+            if (!a || !b) return Infinity;
             return Math.max(Math.abs(a.x + a.width - b.x), Math.abs(a.y - b.y), Math.abs(a.height - b.height));
           }).toBeLessThanOrEqual(1);
         }
@@ -1106,7 +1093,8 @@ test("global header appearance is identical across dashboards and native pages",
           const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
           const inset = framed ? 16 : 0;
           const y = inset + Math.floor(bandHeight / 2);
-          const box = (await header.boundingBox())!;
+          const box = await header.boundingBox();
+          if (!box) return false;
           return [inset + 3, Math.floor(box.x - 3), Math.ceil(box.x + 3), png.width - inset - 4].every(x => {
             const offset = (y * png.width + x) * 4;
             const [r, g, b] = png.data.subarray(offset, offset + 3);
@@ -1118,14 +1106,14 @@ test("global header appearance is identical across dashboards and native pages",
         });
       }
       // Inherited means the active theme, not a native panel's local sidebar token.
-      await write(personal, { ...prefs, "header.sameAsPage": setting(false) });
+      await write(page, { ...prefs, "header.sameAsPage": setting(false) });
       for (const [path, selector] of targets) {
         await navigate(path);
         if (path === dashboard) await expect.poll(() => page.locator(selector).first().evaluate(node =>
           getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(67, 46, 87)");
         else await expect(extension).toHaveCSS("background-color", "rgb(67, 46, 87)");
       }
-      await write(personal, { ...prefs, "header.sameAsPage": setting(true) });
+      await write(page, { ...prefs, "header.sameAsPage": setting(true) });
       for (const [path, selector] of targets) {
         await navigate(path);
         const header = page.locator(selector).first();
@@ -1137,7 +1125,8 @@ test("global header appearance is identical across dashboards and native pages",
           await expect(extension).toHaveCSS("background-color", "rgb(226, 232, 241)");
           await expect(extension).toHaveCSS("border-bottom-width", "2px");
           await expect.poll(async () => {
-            const box = (await extension.boundingBox())!;
+            const box = await extension.boundingBox();
+            if (!box) return false;
             const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
             const y = Math.floor(box.y + box.height - 1), x = Math.floor(box.x + 3);
             const offset = (y * png.width + x) * 4;
@@ -1147,11 +1136,11 @@ test("global header appearance is identical across dashboards and native pages",
         }
       }
     }
-    await write(personal, { "sidebar.floating": setting(false, "frontend"), "header.color": setting("#112233") });
+    await write(page, { "sidebar.floating": setting(false, "frontend"), "header.color": setting("#112233") });
     await navigate("/config/dashboard");
     await expect(extension).toHaveCount(0);
   } finally {
-    await reset();
+    await reset(page);
     await changeTheme(page, "default", false);
   }
 });
@@ -1162,7 +1151,7 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
     body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${route.request().url().includes("light") ? "white" : "black"}"/></svg>`,
   }));
   const floating = { "sidebar.floating": setting(true, "frontend") };
-  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#123456"), "header.opacity": setting(0) });
+  await write(page, { ...floating, "header.sameAsPage": setting(true), "header.color": setting("#123456"), "header.opacity": setting(0) });
   await page.goto("/lab-alt/light-bg");
   const header = page.locator("hui-root .header").first();
   const pseudo = (part: string, property: string) => header.evaluate((node, args) =>
@@ -1173,14 +1162,14 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
   await page.getByRole("tab", { name: "Dark background" }).click();
   await expect(header).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect.poll(() => pseudo("::before", "background-color")).toBe("rgba(0, 0, 0, 0)");
-  await write(personal, { ...floating, "header.sameAsPage": setting(false), "header.color": setting("#123456") });
+  await write(page, { ...floating, "header.sameAsPage": setting(false), "header.color": setting("#123456") });
   await expect.poll(() => pseudo("::before", "background-color")).toBe("rgb(18, 52, 86)");
   await expect.poll(() => pseudo("::before", "left")).toBe("0px");
   await expect.poll(() => pseudo("::before", "right")).toBe("0px");
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
   await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
   await info.attach("Continuous header on dark native background", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
-  await write(personal, { ...floating, "header.sameAsPage": setting(true), "header.opacity": setting(0) });
+  await write(page, { ...floating, "header.sameAsPage": setting(true), "header.opacity": setting(0) });
   await page.getByRole("tab", { name: "Secondary lab" }).click();
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
   await page.getByRole("tab", { name: "Light background" }).click();
@@ -1197,14 +1186,14 @@ test("floating sidebar header extends across the window without a thin frame", a
     "background.kind": setting("solid"), "background.color": setting("#ffffff"),
     "frame.border": setting("#112233"), "frame.margin": front("16px"), "frame.radius": front("16px"),
   };
-  await write(personal, { ...preferences, "frame.enabled": front(false) });
+  await write(page, { ...preferences, "frame.enabled": front(false) });
   await page.goto(dashboard);
   await waitDashboard(page);
   const header = page.locator("hui-root .header").first();
   const pseudo = (part: string, property: string) => header.evaluate((node, args) =>
     getComputedStyle(node, args.part).getPropertyValue(args.property), { part, property });
   for (const floating of [false, true]) {
-    await write(personal, { ...preferences, "frame.enabled": front(floating) });
+    await write(page, { ...preferences, "frame.enabled": front(floating) });
     const margin = floating ? 16 : 0;
     for (const edge of ["top", "right", "left"]) {
       await expect.poll(() => pseudo("::before", edge)).toBe(`${margin}px`);
@@ -1248,7 +1237,7 @@ test("floating sidebar preserves the native mobile drawer and works with the flo
     "sidebar.floatingShadow": front("lifted"),
     "frame.enabled": front(true), "frame.margin": front("16px"),
   };
-  await write(personal, preferences);
+  await write(page, preferences);
   await page.goto(dashboard);
   await waitDashboard(page);
   const sidebar = page.locator("ha-sidebar");
@@ -1276,7 +1265,7 @@ test("floating sidebar preserves the native mobile drawer and works with the flo
   await waitDashboard(page);
   await menu.click();
   await expect(drawer).toBeVisible();
-  await write(personal, { "frame.enabled": front(true), "frame.margin": front("16px") });
+  await write(page, { "frame.enabled": front(true), "frame.margin": front("16px") });
   await expect(drawer).toHaveCSS("border-radius", "0px");
   await expect(sidebar.locator(".menu > .title")).toHaveText("Home Assistant");
   await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(0);
@@ -1286,7 +1275,7 @@ test("floating sidebar preserves the native mobile drawer and works with the flo
 
 test("mobile keeps header styling without either frame", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await write(personal, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
+  await write(page, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
     "frame.margin": setting("16px", "frontend"), "header.sameAsPage": setting(false),
     "header.color": setting("#123456"), "header.opacity": setting(50), "header.blur": setting("8px") });
   await page.goto(dashboard);
@@ -1307,7 +1296,7 @@ test("Android phone keeps both frames disabled at a wide viewport", async ({ pag
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", {
     value: "Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
   }));
-  await write(personal, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
+  await write(page, { "sidebar.floating": setting(true, "frontend"), "frame.enabled": setting(true, "frontend"),
     "header.sameAsPage": setting(false), "header.color": setting("#123456"), "header.blur": setting("8px") });
   await page.goto(dashboard);
   await waitDashboard(page);
@@ -1325,7 +1314,7 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
     "dialog.surfaceBlur": setting("8px", "frontend"), "dialog.surfaceColor": setting("#448899", "frontend"),
     "dialog.surfaceOpacity": setting(50, "frontend"),
   };
-  await write(personal, preferences);
+  await write(page, preferences);
   await page.goto(dashboard);
   await waitDashboard(page);
   const sidebar = page.locator("ha-sidebar ha-list-item-button.selected").first();
@@ -1338,7 +1327,7 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const trigger = page.getByRole("button", { name: "Actions du dashboard" });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  const edit = page.getByRole("menuitem", { name: /edit dashboard/i });
+  const edit = page.getByRole("menuitem", { name: /edit dashboard|modifier le tableau de bord/i });
   await expect(edit).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(edit).toBeHidden();
@@ -1355,11 +1344,11 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   await expect.poll(blur).toBe("brightness(0.68) blur(12px)");
   await expect(dialog).toHaveCSS("backdrop-filter", "blur(12px) blur(8px)");
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.266667 0.533333 0.6 / 0.5)");
-  await write(personal, { "palette.card": setting("#667788"), "dialog.surfaceOpacity": setting(50, "frontend") });
+  await write(page, { "palette.card": setting("#667788"), "dialog.surfaceOpacity": setting(50, "frontend") });
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.4 0.466667 0.533333 / 0.5)");
-  await write(personal, { "palette.card": setting("#667788"), "cards.color": setting("#224466") });
+  await write(page, { "palette.card": setting("#667788"), "cards.color": setting("#224466") });
   await expect(dialog).toHaveCSS("background-color", "rgb(34, 68, 102)");
-  await write(personal, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
+  await write(page, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
   await expect.poll(blur).toBe("brightness(0.68) blur(0px)");
   await expect(sidebar).toHaveCSS("border-radius", "0px");
   await expect.poll(() => sidebar.evaluate((node) => getComputedStyle(node, "::before").borderRadius)).toBe("0px");
@@ -1376,7 +1365,7 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
     await page.goto(path);
     await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1)).toBe(0);
   }
-  await write(personal, {});
+  await write(page, {});
   await expect(drawer).toHaveCSS("margin-left", "0px");
   await page.goto("/home");
   await expect(homeHeader).toHaveCSS("top", "0px");
@@ -1413,9 +1402,9 @@ test("returns to idle observer and stylesheet counts after repeated application"
   const measurements: number[] = [];
   for (let i = 0; i < 4; i++) {
     const start = performance.now();
-    await write(personal, { "cards.opacity": setting(i * 12), "cards.blur": setting("3px") });
+    await write(page, { "cards.opacity": setting(i * 12), "cards.blur": setting("3px") });
       measurements.push(Math.round(performance.now() - start));
-    await write(personal, {});
+    await write(page, {});
 
     await expect.poll(async () => (await shadowCounts(page)).mha).toBe(0);
     await expect.poll(async () => (await counts()).active).toBe(idle.active);
@@ -1435,16 +1424,7 @@ test("touch wakes the screen saver without operating the underlying switch", asy
     await socket.call({ type: "call_service", domain: "input_boolean", service: "turn_off", target: { entity_id: "input_boolean.lab_switch" } });
     await page.goto(dashboard);
     await waitDashboard(page);
-    await page.evaluate(() => {
-      const app = document.querySelector("home-assistant") as HTMLElement & { hass?: { user?: { id: string } } };
-      const key = `mha-theme-park:v1:${app?.hass?.user?.id}`;
-      localStorage.setItem(key, JSON.stringify({ revision: 1, entries: {
-        "wall.enabled": { value: true, apply: "dashboards" },
-        "wall.saver": { value: true, apply: "dashboards" },
-        "wall.saverDelay": { value: 5, apply: "dashboards" },
-      } }));
-      window.dispatchEvent(new StorageEvent("storage", { key }));
-    });
+    await write(page,{"screensaver.delay":setting(5),"screensaver.clock":setting(true),"module.screensaver.suspended":setting(false)});
     const target = page.getByRole("switch", { name: "Lab switch" });
     await target.scrollIntoViewIfNeeded();
     const bounds = await target.boundingBox();

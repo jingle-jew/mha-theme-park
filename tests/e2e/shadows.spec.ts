@@ -1,11 +1,8 @@
+import {localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 async function prefs(page:Page,values:Record<string,string|boolean|number>){
-  await page.evaluate(async({values,asset})=>{
-    const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset),r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-    r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
-    r.loaded=true;r.refresh();r.changed();
-  },{values,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+  await writeValues(page,values);
 }
 test("five shadows share surface colors, preserve text-only cards and restore native styles",async({page})=>{
   const auth=await login(),ws=await connect(auth);
@@ -62,11 +59,11 @@ test("five shadows share surface colors, preserve text-only cards and restore na
 });
 test("new shadow choices save and preview automatically",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const before=await read();
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   try{
-    await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:before?.revision??0,entries:{}});
+    await put({"module.cards.suspended":{value:false,apply:"frontend"}});
     await page.goto("/mha-theme-park/cards");
     const editor=page.locator("mha-theme-park-editor"),field=editor.locator('ha-select[id="cards.shadow"]');
     await expect(field).toBeVisible();
@@ -76,11 +73,11 @@ test("new shadow choices save and preview automatically",async({page})=>{
       const index=await items.evaluateAll((els,v)=>els.findIndex((e:any)=>e.value===v),value);
       expect(index).toBeGreaterThanOrEqual(0);await items.nth(index).click();
       await expect.poll(async()=> (await read()).entries["cards.shadow"]?.value).toBe(value);
-      await expect(editor.locator(".sample-card")).toHaveCSS("box-shadow",value.endsWith("-in")?/inset.*inset/:/4px 4px 9px -2px.*-4px -4px 9px -2px/);
+      await expect(editor.locator('[data-preview="cards"] .demo-card').first()).toHaveCSS("box-shadow",value.endsWith("-in")?/inset.*inset/:/4px 4px 9px -2px.*-4px -4px 9px -2px/);
     }
     await editor.locator("#module-suspension").click();
     await expect.poll(async()=> (await read()).entries["module.cards.suspended"]?.value).toBe(true);
-    expect((await read()).entries["cards.shadow"].value).toBe("neumorphism-out");
-    await expect(editor.locator(".sample-card")).toHaveCSS("box-shadow","none");
-  }finally{const current=await read();if(current)await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:current.revision,entries:before?.entries??{}});ws.close();}
+    expect((await read()).entries["cards.shadow"]!.value).toBe("neumorphism-out");
+    await expect(editor.locator('[data-preview="cards"]')).toHaveCount(0);
+  }finally{const current=await read();if(current)await put(before?.entries??{});ws.close();}
 });

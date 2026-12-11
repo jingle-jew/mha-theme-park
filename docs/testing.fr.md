@@ -2,6 +2,19 @@
 
 [English](testing.md)
 
+## Validation bêta 15 — 11 décembre 2026
+
+Les fixtures E2E utilisent les préférences locales v2 du navigateur et les surfaces définies par le registre. Les commandes WebSocket historiques d’écriture servent uniquement à vérifier leur rejet.
+
+| Core | Chromium | Firefox | WebKit | Couverture |
+| --- | ---: | ---: | ---: | --- |
+| 2026.12.0 | 155 réussis | 154 réussis, 1 ignoré | 154 réussis, 1 ignoré | Suite complète après reprises corrigées |
+| 2026.11.3 | 12 réussis | 12 réussis | 12 réussis | Parcours essentiels après reprises corrigées |
+
+Les 499 combinaisons navigateur/Core distinctes réussies comprennent des scénarios sur un vrai HA et des fixtures DOM isolées. Le scénario tactile est réservé à Chromium. Les types TypeScript, 115 tests Vitest, 9 tests Python par Core, la persistance après redémarrage de chaque Core, Hassfest, npm audit et la reproductibilité des archives passent. Le groupe final de régressions corrigées passe 18/18 ; les échecs initiaux et les reprises sont consignés dans le [rapport détaillé en anglais](public-beta-validation.md), avec les versions exactes et les empreintes des archives.
+
+La suite complète n’a pas été rejouée après chaque correction de test. L’ancien Core a reçu une couverture essentielle, pas une matrice complète. Safari réel et les appareils physiques Companion restent non testés. Les sections suivantes sont des relevés historiques de développement, pas la matrice bêta 15.
+
 ## Refonte modulaire : graphiques et jauges
 
 Correction More-info : l'adaptateur spécifique ne s'active que sous `ha-more-info-dialog > … > statistics-chart`. Il reconnaît la bande min/moyenne/max, agrège le minimum ou maximum réel (pas la différence empilée), ou les moyennes selon la méthode choisie. La moyenne de moyennes n'est pas pondérée par la durée ; dernière valeur et somme portent ici sur les moyennes disponibles. Le chemin générique de l'Historique et des cartes Lovelace est inchangé. Le scénario dédié teste le dialogue natif et 288 valeurs de démonstration injectées temporairement dans son composant, donnant six barres sur 24 h avec un intervalle de 4 h, dans les deux orientations.
@@ -25,8 +38,8 @@ npm test
 npm run package
 scripts/start-lab.sh installed
 node tests/lab/provision.mjs --install
-node tests/lab/persistence.mjs
 npx playwright install chromium firefox webkit
+node tests/lab/persistence.mjs
 npm run test:e2e
 ```
 
@@ -46,9 +59,9 @@ L’image officielle Playwright `mcr.microsoft.com/playwright:v1.61.0-noble` fou
 ## Traces et critères
 
 - Le scénario d’installation retire puis réinstalle l’entrée du banc. Il compare la carte Entités pixel par pixel. Pour la barre du dashboard, il tolère de faibles écarts d’anticrénelage sur au plus 0,05 % des pixels. Il vérifie ensuite la navigation avec les onglets natifs.
-- Les tests de portée combinent un profil partagé, personnel et un dashboard ciblé. Ils changent le thème actif sans recharger la page, vérifient l’héritage puis retirent les surcharges.
+- Les tests locaux vérifient la migration unique, l’isolation des navigateurs, l’enregistrement automatique, l’héritage, la suspension et la réinitialisation.
 - Le test des pages natives utilise Recorder et les états des entités du banc. Il contrôle les filtres et graphiques HA, l’essai temporaire et la restauration du style.
-- Le test de redémarrage écrit un profil, redémarre uniquement le conteneur lié à la configuration du banc, puis vérifie le document et sa révision.
+- Le test de redémarrage initialise les préférences locales une seule fois, redémarre uniquement le conteneur du banc et vérifie leur persistance ainsi que l’absence de modification du document serveur historique.
 - Les captures et traces de Playwright sont dans `test-results/`. Les tests Python utilisent le Python de l’image Home Assistant.
 - Le job de paquet vérifie le contenu des deux archives et leur intégrité. Hassfest valide le manifeste, les traductions et le Config Flow.
 
@@ -146,7 +159,3 @@ Le banc compare les valeurs lues dans le panneau au filtre calculé sur le voile
 Les 18 essais ciblés passent sur Core 2026.12.0 (frontend 20261125.4) et 2026.11.3 (frontend 20261028.8), avec Playwright 1.61.0 sous Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 dans l’image Linux Noble. Les 8 tests TypeScript et les 6 tests Python sur chaque Core passent également. Les essais utilisent des thèmes de test et des navigateurs de bureau. Safari sur macOS et Companion sur appareil physique restent à vérifier.
 
 La compensation automatique des dialogues natifs conserve le fond sous la surface translucide et applique la luminosité au pourtour. Le scénario compare la luminosité à 0 % et à 100 % avec une surface à 40 % d’opacité. Il vérifie aussi la mise à jour du contour au redimensionnement, la fermeture par clic extérieur et la restauration au retrait du réglage. Les 24 essais ciblés passent sur les mêmes versions de Core et les trois moteurs ci-dessus. La vérification des pixels du voile utilise Chromium, car les captures Linux sans interface de Firefox et WebKit ne restituent pas ce filtre, même sur un dialogue sans découpe. Le rendu natif s’applique aux panneaux inférieurs mobiles et aux voiles avec une couleur propre. Safari sur macOS reste à vérifier visuellement.
-
-## Refonte appareil local (v2)
-
-Les scénarios `device-only.spec.ts`, `visual-modules.spec.ts` et `module-toggle.spec.ts` utilisent le stockage local par navigateur. Les anciens scénarios qui écrivent via les commandes WebSocket `put`, `reset_all` ou `enable`, ou sélectionnent une portée serveur, doivent être adaptés à ce modèle avant de pouvoir être utilisés comme tests de régression du frontend. Ils sont conservés comme historique, pas comme validation du nouveau modèle.

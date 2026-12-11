@@ -12,6 +12,7 @@ test("native editor inherits live HA colors and card styling without storing ove
   try{
     const before=await ws.call({type:"mha_theme_park/get"});
     await page.goto("/mha-theme-park/cards?mha_safe=1");
+    await editor(page).locator("#module-suspension").click();
     const card=editor(page).locator(".module-section ha-card").first();
     await expect(card).toBeVisible();
     await theme(page,"Lab modes",false);
@@ -33,6 +34,7 @@ test("native editor inherits live HA colors and card styling without storing ove
 });
 test("editor typography follows HA tokens rather than a hardcoded font",async({page})=>{
   await page.goto("/mha-theme-park/palette?mha_safe=1");
+  await editor(page).locator("#module-suspension").click();
   await expect(editor(page).locator(".module-section ha-card").first()).toBeVisible();
   // A browser-local token change simulates theme typography, without altering HA configuration.
   await editor(page).evaluate(el=>{
@@ -54,7 +56,8 @@ test("native compositions remain within a mobile viewport",async({page})=>{
     await expect.poll(()=>editor(page).locator("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
   }
   await page.goto("/mha-theme-park/palette");
-  await editor(page).getByRole("button",{name:"Couleur primaire"}).click();
+  await editor(page).locator("#module-suspension").click();
+  await editor(page).getByRole("button",{name:"Couleur primaire",exact:true}).click();
   await expect(editor(page).locator("mha-color-sliders")).toBeVisible();
   await editor(page).locator("ha-dialog").getByRole("button",{name:"Annuler",exact:true}).click();
 });

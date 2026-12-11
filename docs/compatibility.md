@@ -6,7 +6,7 @@ The beta targets Home Assistant 2026.11.3 and 2026.12.0. The [test report](testi
 
 | Surface | Support condition | Fallback |
 | --- | --- | --- |
-| Home Assistant Home view (`/home`) | Home is offered in the per-dashboard profile and has its own `hui-root` (legacy scope model) | Home exposes its native commands according to account permissions |
+| Home Assistant Home view (`/home`) | Recognized native Home route and its own `hui-root` | Home exposes its native commands according to account permissions |
 | Palette and shapes | Frontend CSS variables and components consuming them | Cards defining their own local token or using a closed DOM retain their own style |
 | Cards, controls and fields | `ha-card`, recognized HA fields and controls, public CSS parts or verified selectors | Unrecognized controls retain their rendering. Disabled, invalid and focused field states use HA rules |
 | Tabs and header | `hui-root`, exposed toolbar and view configuration. Grouped menu uses `ha-dropdown` | Subviews retain native title and back navigation. Lovelace editor retains its navigation. A tab without an icon retains its name |
@@ -19,7 +19,8 @@ The beta targets Home Assistant 2026.11.3 and 2026.12.0. The [test report](testi
 | Dialog blur | Backdrop of a compatible `ha-dialog`, adaptive sheet or modal drawer with `backdrop-filter` | Windows with their own backdrop retain the rendering exposed by their component |
 | Activity | Native `/logbook` panel and HA timeline. Events, attribution and filters follow the account's logbook | Native view remains usable if a visual detail changes in another HA version |
 | History | Native `/history` panel and active Recorder. Chart groups retain HA units and tools | Incompatible charts retain native rendering |
-| Wall mode (legacy) | Home or Lovelace route selected per device, outside editing | MHA panel remains accessible. Pause or exit disables local rules |
+| Media | Native media browser and player | Player controls and source navigation remain native |
+| Activity animations | New live entries with compatible virtualizer, at the top of the list | Native updates when disabled, unsupported or reduced motion is requested |
 | Screensaver | Browser with modal dialog support | Screensaver is disabled if modal dialogs are unavailable |
 | Recovery and uninstallation | Diagnostics commands, URL parameter and Config Flow removal | After removing the code and restarting, the frontend loads its own resources. Store preferences are retained until explicitly erased |
 

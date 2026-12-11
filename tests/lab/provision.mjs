@@ -135,6 +135,9 @@ export async function provision(install = false) {
         title: "MHA Lab", icon: "mdi:flask", require_admin: false, show_in_sidebar: true });
     }
     await ws.call({ type: "lovelace/config/save", url_path: "lab-main", config: dashboard });
+    // The E2E suite asserts French editor labels and uses English names in
+    // the fixture dashboards. Make this locale independent of the host.
+    await ws.call({type:"frontend/set_user_data",key:"language",value:{language:"fr"}});
     if (install && !(await ws.call({ type: "config_entries/get", domain: "mha_theme_park" })).length) {
       await installIntegration(tokens);
     }

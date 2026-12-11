@@ -138,6 +138,8 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
   // Pure SVG: WebKit can detach a composited HTML child of foreignObject
   // from its SVG coordinates while animating. Measure vector text instead,
   // keeping layout transforms on a different group from the depth effect.
+  // Keep icons as transformed paths, not nested SVG viewports: Firefox
+  // includes the latter's viewport in client rectangles but not getBBox().
   const infoRow=(kind:"stack"|"date"|"weather",x:number,y:number,fill:string,maxWidth:number,withDate:boolean,withWeather:boolean)=>{
     if(!withDate&&!withWeather)return nothing;
     const arrange=(node:Element|undefined)=>{
@@ -164,7 +166,7 @@ export function renderClockface(values:Values,now:Date,hass?:Hass,namespace="cat
       <g data-mha-stack-info=${kind==="stack"?"":nothing} data-mha-info-row=${kind} ${ref(arrange)}>
         ${withDate?svg`<g><text data-mha-stack-date=${kind==="stack"?"":nothing} font-size="11" font-weight="500" fill=${fill}>${date}</text></g>`:nothing}
         ${withDate&&withWeather?svg`<g><text data-mha-stack-separator="" aria-hidden="true" font-size="11" font-weight="500" fill=${fill}>·</text></g>`:nothing}
-        ${withWeather&&weather?svg`<g data-mha-clock-weather=${weather.condition} color=${fill}><svg x="0" y="-12" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">${weatherIcon(weather.condition)}</svg><text x="18" y="0" font-size=${kind==="stack"?11:12} font-weight="500" fill=${fill}>${weather.temperature}</text></g>`:nothing}
+        ${withWeather&&weather?svg`<g data-mha-clock-weather=${weather.condition} color=${fill}><g transform="translate(0 -12) scale(.625)" aria-hidden="true">${weatherIcon(weather.condition)}</g><text x="18" y="0" font-size=${kind==="stack"?11:12} font-weight="500" fill=${fill}>${weather.temperature}</text></g>`:nothing}
       </g>`)}</g>`;
   };
   const stackMeta=()=>infoRow("stack",130,181,accent,250,showDate,!!weather);

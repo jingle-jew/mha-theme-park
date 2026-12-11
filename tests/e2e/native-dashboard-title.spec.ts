@@ -1,15 +1,12 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
-import type {Entries} from "../../frontend/src/registry";
-import type {Snapshot} from "../../frontend/src/preferences";
 
 test("native dashboard title visibility preserves action alignment",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const scope={owner:"personal",dashboard:""};
-  const read=async()=> (await ws.call<Snapshot>({type:"mha_theme_park/get"})).documents.find(d=>d.owner===scope.owner&&d.dashboard===scope.dashboard);
-  const old=(await read())?.entries??{};
+  const {read,write:put}=await localLab(page,auth,ws);
+  const old=(await read()).entries;
   const config=await ws.call<any>({type:"lovelace/config",url_path:"lab-main"});
-  const put=async(entries:Entries)=>ws.call({type:"mha_theme_park/put",...scope,revision:(await read())?.revision??0,entries});
   const saveConfig=(config:any)=>ws.call({type:"lovelace/config/save",url_path:"lab-main",config});
   const e=(value:boolean|string)=>({value,apply:"dashboards" as const});
   const toolbar=page.locator("hui-root .toolbar").first();

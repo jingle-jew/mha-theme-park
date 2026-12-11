@@ -1,22 +1,21 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 import {visualSlider,setVisualSlider,chooseColor} from "./visual-controls";
 test("automatic activation, queued saves, independent animations and resets",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents;
-  const before=await read();
-  const put=async(owner:string,entries:any)=>{const old=(await read()).find((d:any)=>d.owner===owner&&d.dashboard==="");return ws.call({type:"mha_theme_park/put",owner,dashboard:"",revision:old?.revision??0,entries});};
-  const personal=async()=> (await read()).find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const before=await ws.call({type:"mha_theme_park/get"});
+  const {read:personal,write}=await localLab(page,auth,ws);
   const saved=async(key:string,value:unknown)=>expect.poll(async()=> (await personal())?.entries[key]?.value).toEqual(value);
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   const editor=page.locator("mha-theme-park-editor"),toggle=editor.locator("#module-suspension"),title=editor.locator(".module-state h2");
   const status=editor.locator(".module-footer [role=status]");
   try{
-    await put("shared",{"shape.cards":{value:"30px",apply:"frontend"}});
-    await put("personal",{});
+    await write({});
     await page.goto("/mha-theme-park/animations");
     await expect(title).toHaveText("Animations");
     await expect(editor.getByRole("button",{name:"Enregistrer",exact:true})).toHaveCount(0);
+    await toggle.click();
     await setVisualSlider(visualSlider(page,"animations.duration"),240);
     await expect(title).toHaveText("Animations");
     await saved("animations.duration",240);
@@ -36,12 +35,14 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await toggle.click();await saved("module.animations.suspended",true);
     await saved("animations.duration",240);
     await page.goto("/mha-theme-park/palette");
+    await toggle.click();
     await chooseColor(page,"palette.primary","#123456");
     await saved("palette.primary","#123456");
     await saved("module.palette.suspended",false);
     await toggle.click();await saved("module.palette.suspended",true);
     await saved("palette.primary","#123456");
     await page.goto("/mha-theme-park/cards");
+    await toggle.click();
     const slider=visualSlider(page,"cards.opacity");
     await expect(slider).toBeVisible();
     await slider.evaluate(el=>{let host=el.getRootNode() as ShadowRoot;while(host.host.localName!=="ha-slider")host=host.host.getRootNode() as ShadowRoot;host.host.dispatchEvent(new PointerEvent("pointerdown",{pointerId:4,bubbles:true,composed:true}));});
@@ -58,15 +59,13 @@ test("automatic activation, queued saves, independent animations and resets",asy
     await page.goto("/mha-theme-park/screensaver");
     await expect(toggle).toBeVisible();if(!await toggle.evaluate((e:any)=>e.checked))await toggle.click();
     await expect(status).toHaveText("Modifications enregistrées");
-    await page.goto("/mha-theme-park/portee");
-    await editor.getByRole("button",{name:"Tout réinitialiser dans ce profil",exact:true}).click();
+    await page.goto("/mha-theme-park/diagnostics");
+    await editor.getByRole("button",{name:"Réinitialiser cet appareil",exact:true}).click();
     await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
-    await saved("module.animations.suspended",true);
-    await expect(status).toHaveText("Modifications enregistrées");
+    await expect.poll(async()=> (await personal()).entries).toEqual({});
     for(const id of ["shapes","screensaver","animations"]){await page.goto("/mha-theme-park/"+id);await expect(title).toHaveText(({shapes:"Mise en forme",screensaver:"Écran de veille",animations:"Animations"} as Record<string,string>)[id]!);}
-    expect((await read()).find((d:any)=>d.owner==="shared"&&d.dashboard==="").entries).toEqual({"shape.cards":{value:"30px",apply:"frontend"}});
+    expect(await ws.call({type:"mha_theme_park/get"})).toEqual(before);
   }finally{
-    for(const owner of ["shared","personal"]){const old=before.find((d:any)=>d.owner===owner&&d.dashboard==="");await put(owner,old?.entries??{});}
     ws.close();
   }
 });

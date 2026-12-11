@@ -1,12 +1,9 @@
+import {localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page,type Locator} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
 async function preferences(page:Page,values:Record<string,string|number|boolean>){
-  await page.evaluate(async({values,asset})=>{
-    const m=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset),r=Object.values(m).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-    r.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
-    r.loaded=true;r.refresh();r.changed();
-  },{values,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+  await writeValues(page,values);
 }
 async function geometry(locator:Locator){return locator.evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,direction:s.direction,radius:s.borderRadius,blur:s.backdropFilter,bg:s.backgroundColor};});}
 
@@ -28,7 +25,6 @@ test("sidebar and notification drawer follow the selected physical side and rest
       await preferences(page,{"sidebar.position":side,"sidebar.floating":floating,"sidebar.notificationsFloating":floating,"sidebar.radius":"24px","sidebar.floatingBorderWidth":"2px","sidebar.floatingBorder":"#112233","sidebar.color":"#123456","sidebar.opacity":70,"sidebar.blur":"8px"});
       await expect.poll(async()=>{
         const [s,h,p]=await Promise.all([geometry(shell),geometry(header),geometry(panel)]);
-        console.log("layout",side,floating,s.left,s.right,h.left,h.right,p.left,p.right);
         return side==="right"?s.right>=1279&&Math.abs(h.right-s.left)<3&&p.left<2&&Math.abs(p.right-s.left)<3:s.left<2&&Math.abs(h.left-s.right)<3&&p.right>1278;
       }).toBe(true);
       await expect(sidebar).toHaveCSS("direction","ltr");
@@ -62,7 +58,10 @@ test("sidebar and notification drawer follow the selected physical side and rest
   await expect(sidebarDialog).toBeVisible();
   await expect.poll(async()=>Math.round((await geometry(sidebarDialog)).right)).toBe(382);
   await open();
-  await expect.poll(async()=>{const r=await geometry(notification);return r.left>=7&&r.right<=383&&r.top>=7&&r.bottom<=837;}).toBe(true);
+  await expect.poll(async()=>{
+    const r=await geometry(notification);
+    return {left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom)};
+  }).toEqual({left:8,right:382,top:8,bottom:836});
   await close.click();await expect(notification).toHaveCount(0);
   await page.setViewportSize({width:1280,height:840});
   await page.goto("/lab-main/main");
@@ -72,22 +71,17 @@ test("sidebar and notification drawer follow the selected physical side and rest
 
 test("sidebar position and floating notifications can be stored independently",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const snapshot=await ws.call<any>({type:"mha_theme_park/get"});
-  const prior=snapshot.documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
-  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  const {read,write}=await localLab(page,auth,ws);
   try{
-    await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:prior?.revision??0,entries:{"sidebar.position":{value:"right",apply:"frontend"},"sidebar.notificationsFloating":{value:true,apply:"frontend"}}});
+    await write({"sidebar.position":{value:"right",apply:"frontend"},"sidebar.notificationsFloating":{value:true,apply:"frontend"}});
     await page.goto("/mha-theme-park/sidebar");
     const editor=page.locator("mha-theme-park-editor");
     await expect(editor.locator('[data-setting="sidebar.position"]')).toContainText("Position de la barre latérale");
     const toggle=editor.locator('[data-setting="sidebar.notificationsFloating"] ha-switch');
     await expect.poll(()=>toggle.evaluate((e:any)=>e.checked)).toBe(true);
     await toggle.click();
-    await editor.getByRole("button",{name:"Enregistrer",exact:true}).click();
-    await expect.poll(async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="").entries["sidebar.notificationsFloating"]?.value).toBe(false);
+    await expect.poll(async()=> (await read()).entries["sidebar.notificationsFloating"]?.value).toBe(false);
   }finally{
-    const current=(await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
-    if(current)await ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:current.revision,entries:prior?.entries??{}});
     ws.close();
   }
 });

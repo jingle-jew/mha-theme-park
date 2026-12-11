@@ -2,6 +2,19 @@
 
 [Français](testing.fr.md)
 
+## Beta 15 validation — December 11, 2026
+
+E2E fixtures use v2 browser-local preferences and the registry-defined application scopes. Legacy WebSocket write commands are only used to assert rejection.
+
+| Core | Chromium | Firefox | WebKit | Coverage |
+| --- | ---: | ---: | ---: | --- |
+| 2026.12.0 | 155 passed | 154 passed, 1 skipped | 154 passed, 1 skipped | Complete suite after corrected reruns |
+| 2026.11.3 | 12 passed | 12 passed | 12 passed | Essential scenarios after corrected reruns |
+
+The 499 distinct successful browser/Core combinations include real HA scenarios and isolated DOM fixtures. The touch scenario is Chromium-only. TypeScript checking, 115 Vitest tests, 9 Python tests on each Core, persistence after Core restart on each version, Hassfest, npm audit and reproducible archive checks pass. The final corrected regression group passes 18/18; initial failures and reruns are recorded in the [detailed report](public-beta-validation.md), with exact versions and archive hashes.
+
+The complete suite was not rerun after every test correction. The older Core received essential coverage, not a complete matrix. Real Safari and physical Companion devices remain untested. Sections below are historical development snapshots, not the beta 15 matrix.
+
 ## Modular redesign: charts and gauges
 
 More-info fix: the specialized adapter only activates under `ha-more-info-dialog > … > statistics-chart`. It recognizes the min/mean/max band and aggregates the actual minimum or maximum (not the stacked difference), or means according to the selected method. The mean of means is not duration-weighted; last value and sum operate on available means here. The generic History and Lovelace card path is unchanged. The dedicated scenario tests the native dialog and 288 demonstration values temporarily injected into its component, producing six bars over 24 hours with a four-hour interval, in both orientations.
@@ -25,8 +38,8 @@ npm test
 npm run package
 scripts/start-lab.sh installed
 node tests/lab/provision.mjs --install
-node tests/lab/persistence.mjs
 npx playwright install chromium firefox webkit
+node tests/lab/persistence.mjs
 npm run test:e2e
 ```
 
@@ -46,9 +59,9 @@ The official Playwright image `mcr.microsoft.com/playwright:v1.61.0-noble` provi
 ## Traces and criteria
 
 - The installation scenario removes and reinstalls the lab integration entry. It compares the Entities card pixel by pixel. For the dashboard toolbar, it tolerates minor antialiasing differences on at most 0.05% of pixels. It then verifies native tab navigation.
-- Legacy scope tests combine a shared profile, personal profile and targeted dashboard. They change the active theme without reloading, verify inheritance, and remove overrides.
+- Device tests exercise one-time legacy migration, browser isolation, local autosave, theme inheritance, module suspension and local reset.
 - Native page tests use Recorder and lab entity states. They check HA filters and charts, temporary preview and style restoration.
-- The restart test writes a profile, restarts only the container associated with the lab configuration, and checks the document and revision.
+- The restart test seeds browser-local preferences once, restarts only the lab container, verifies persisted overrides and checks that the legacy server snapshot is unchanged.
 - Playwright screenshots and traces are in `test-results/`. Python tests use Python from the Home Assistant image.
 - The package job checks both archives and their integrity. Hassfest validates the manifest, translations and Config Flow.
 
@@ -147,7 +160,3 @@ The lab compares panel readings to the computed filter on the backdrop of a real
 All 18 targeted runs pass on Core 2026.12.0 (frontend 20261125.4) and 2026.11.3 (frontend 20261028.8), with Playwright 1.61.0 under Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5 in the Linux Noble image. Eight TypeScript tests and six Python tests on each Core also pass. Tests use lab themes and desktop browsers. Safari on macOS and physical Companion devices remain to be checked.
 
 Automatic compensation for native dialogs retains the background under the translucent surface and applies brightness around it. The scenario compares brightness at 0% and 100% with surface opacity at 40%. It also checks outline updates on resize, closing via outside click and restoration when the setting is removed. All 24 targeted runs pass on the same Core versions and three engines above. Backdrop pixel verification uses Chromium because Linux headless Firefox and WebKit screenshots do not reproduce the filter even on an unclipped dialog. Native rendering applies to mobile bottom sheets and backdrops with their own color. Safari on macOS still needs visual verification.
-
-## Local-device redesign (v2)
-
-The `device-only.spec.ts`, `visual-modules.spec.ts` and `module-toggle.spec.ts` scenarios use per-browser local storage. Earlier scenarios writing through the `put`, `reset_all` or `enable` WebSocket commands, or selecting a server scope, must be adapted to this model before they can be used as frontend regression tests. They are retained as history, not validation of the new model.

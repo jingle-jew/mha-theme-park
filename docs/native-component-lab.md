@@ -1,5 +1,7 @@
 # Phase 3.1 — Native component lab
 
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+
 Reference: Home Assistant Core 2026.12.0 / official frontend 20261125.4.
 Probes use the existing MHA editor's shadow root, inside the HA application context.
 No frontend code is bundled or imported from hashed HA assets. No preferences or

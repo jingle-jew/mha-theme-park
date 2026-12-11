@@ -1,13 +1,9 @@
+import {writeValues} from "./local-preferences";
 import {expect,test,type Page,type Locator} from "@playwright/test";
 import {login} from "../lab/provision.mjs";
 
 async function preferences(page:Page,values:Record<string,string|boolean>){
-  await page.evaluate(async({values,asset})=>{
-    const module=await import((document.querySelector("home-assistant") as any).hass.panels["mha-theme-park"].config._panel_custom.module_url || asset);
-    const runtime=Object.values(module).find((v:any)=>v&&typeof v==="object"&&"frontendEnabled" in v) as any;
-    runtime.snapshot={schema:1,enabled:true,controlRevision:0,documents:[{owner:"personal",dashboard:"",revision:0,entries:Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,apply:"frontend"}]))}]};
-    runtime.loaded=true;runtime.refresh();runtime.changed();
-  },{values,asset:"/mha_theme_park/0.1.0-beta.14/mha-theme-park.js"});
+  await writeValues(page,values);
 }
 async function alpha(button:Locator,part=false){
   return button.evaluate((e,part)=>{

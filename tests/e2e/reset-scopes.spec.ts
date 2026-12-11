@@ -1,54 +1,32 @@
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
-test("personal resets suspend inherited shapes and local screen saver without individual reset buttons",async({page})=>{
-  const auth=await login(),ws=await connect(auth);
-  const before=await ws.call<any>({type:"mha_theme_park/get"});
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents;
-  const put=async(owner:string,entries:any)=>{const docs=await read();const old=docs.find((d:any)=>d.owner===owner&&d.dashboard==="");return ws.call({type:"mha_theme_park/put",owner,dashboard:"",revision:old?.revision??0,entries});};
-  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
-  const editor=page.locator("mha-theme-park-editor"),title=editor.locator(".module-state h2"),toggle=editor.locator("#module-suspension");
-  const shared={"shape.cards":{value:"30px",apply:"frontend"}};
-  try{
-    await put("shared",shared);await put("personal",{"shape.buttons":{value:"20px",apply:"frontend"}});
-    await page.goto("/mha-theme-park/shapes");
-    await expect(title).toHaveText("Mise en forme");
-    await expect(editor.locator(".module-state ha-icon-button")).toHaveCount(0);
-    await expect(editor.locator(".setting-tools ha-icon-button")).toHaveCount(0);
-    await expect(editor.getByRole("button",{name:"Réinitialiser ce module",exact:true})).toBeVisible();
-    await page.goto("/mha-theme-park/screensaver");
-    await expect(toggle).toBeVisible();
-    if(!await toggle.evaluate((e:any)=>e.checked)){await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");}
-    await expect(title).toHaveText("Écran de veille");
-    await page.goto("/mha-theme-park/portee");
-    await editor.getByRole("button",{name:"Réinitialiser tous les profils de ce propriétaire",exact:true}).click();
-    await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
-    await expect.poll(async()=> (await read()).find((d:any)=>d.owner==="personal"&&d.dashboard==="")?.entries["module.shapes.suspended"]?.value).toBe(true);
-    await expect(editor.getByRole("status")).toContainText("Préférences réinitialisées");
-    for(const id of ["shapes","screensaver"]){
-      await page.goto("/mha-theme-park/"+id);
-      await expect.poll(()=>toggle.evaluate((e:any)=>e.checked)).toBe(false);
-    }
-    expect((await read()).find((d:any)=>d.owner==="shared"&&d.dashboard==="").entries).toEqual(shared);
-    // Re-enable the screen saver, then exercise the staged profile reset even when
-    // all server-side flags already match the desired reset state.
-    await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
-    await expect(title).toHaveText("Écran de veille");
-    await page.goto("/mha-theme-park/portee");
-    await editor.getByRole("button",{name:"Tout réinitialiser dans ce profil",exact:true}).click();
-    await editor.getByRole("button",{name:"Confirmer",exact:true}).click();
-    await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
-    await expect(editor.getByRole("status")).toContainText("Modifications enregistrées");
-    await page.goto("/mha-theme-park/screensaver");
-    await expect(title).toHaveText("Écran de veille");
-    await page.goto("/mha-theme-park/shapes");
-    await expect(title).toHaveText("Mise en forme");
-    await toggle.click();await expect(editor.locator(".module-footer [role=status]")).toHaveText("Modifications enregistrées");
-    await expect(title).toHaveText("Mise en forme");
-  }finally{
-    for(const owner of ["shared","personal"]){
-      const old=before.documents.find((d:any)=>d.owner===owner&&d.dashboard==="");
-      await put(owner,old?.entries??{});
-    }
-    ws.close();
+import {localLab} from "./local-preferences";
+test("module resets are independent; device reset clears all local overrides",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ const server=await ws.call({type:"mha_theme_park/get"});
+ const {read,write}=await localLab(page,auth,ws);
+ const e=(value:string|number|boolean)=>({value,apply:"frontend" as const});
+ const prefs={"shape.cards":e("30px"),"shape.buttons":e("20px"),"screensaver.delay":e(45),"module.screensaver.suspended":e(false)};
+ const editor=page.locator("mha-theme-park-editor"),toggle=editor.locator("#module-suspension");
+ const confirm=()=>editor.getByRole("button",{name:"Confirmer",exact:true}).click();
+ try{
+  await write(prefs);
+  await page.goto("/mha-theme-park/shapes");
+  await expect(editor.locator(".setting-tools ha-icon-button")).toHaveCount(0);
+  await editor.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
+  await confirm();
+  await expect.poll(async()=> (await read()).entries).toEqual({"module.shapes.suspended":e(true),"screensaver.delay":e(45),"module.screensaver.suspended":e(false)});
+  await expect.poll(()=>toggle.evaluate((el:any)=>el.checked)).toBe(false);
+  await page.goto("/mha-theme-park/screensaver");
+  await expect.poll(()=>toggle.evaluate((el:any)=>el.checked)).toBe(true);
+  await page.goto("/mha-theme-park/diagnostics");
+  await editor.getByRole("button",{name:"Réinitialiser cet appareil",exact:true}).click();
+  await confirm();
+  await expect.poll(async()=> (await read()).entries).toEqual({});
+  for(const id of ["shapes","screensaver"]){
+   await page.goto("/mha-theme-park/"+id);
+   await expect.poll(()=>toggle.evaluate((el:any)=>el.checked)).toBe(false);
   }
+  expect(await ws.call({type:"mha_theme_park/get"})).toEqual(server);
+ }finally{ws.close();}
 });

@@ -1,5 +1,7 @@
 # Phase 3.5 — Specialized native tools
 
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+
 Reference: isolated official HA Core 2026.12.0 / frontend 20261125.4.
 The Portée, Importer/exporter, Diagnostics and Variables CSS pages now
 use the native control foundation, cards, buttons, selectors, checkboxes,

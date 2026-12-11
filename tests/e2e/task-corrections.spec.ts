@@ -1,16 +1,12 @@
+import {localLab} from "./local-preferences";
 import { expect, test } from "@playwright/test";
 import { connect, login } from "../lab/provision.mjs";
-import type { Entries } from "../../frontend/src/registry";
-import type { Snapshot } from "../../frontend/src/preferences";
 
 test("map and native settings use reversible MHA styles", async ({ page }) => {
   const auth = await login();
   const socket = await connect(auth);
-  const key = { owner: "personal", dashboard: "" };
-  const get = () => socket.call<Snapshot>({ type: "mha_theme_park/get" });
-  const doc = (s: Snapshot) => s.documents.find(d => d.owner === key.owner && d.dashboard === key.dashboard);
-  const initial = doc(await get())?.entries ?? {};
-  const save = async (entries: Entries) => socket.call({ type: "mha_theme_park/put", ...key, revision: doc(await get())?.revision ?? 0, entries });
+  const {read,write:save}=await localLab(page,auth,socket);
+  const initial=(await read()).entries;
   const setting = (value: string | boolean) => ({ value, apply: "frontend" as const });
   await page.addInitScript(a => localStorage.setItem("hassTokens", JSON.stringify(a)), auth);
   try {
@@ -42,11 +38,8 @@ test("map and native settings use reversible MHA styles", async ({ page }) => {
 
 test("dashboard pills, title alignment and filled button contrast", async ({ page }) => {
   const auth = await login(), socket = await connect(auth);
-  const key = { owner: "personal", dashboard: "" };
-  const get = () => socket.call<Snapshot>({ type: "mha_theme_park/get" });
-  const doc = (s: Snapshot) => s.documents.find(d => d.owner === key.owner && d.dashboard === key.dashboard);
-  const initial = doc(await get())?.entries ?? {};
-  const save = async (entries: Entries) => socket.call({type:"mha_theme_park/put",...key,revision:doc(await get())?.revision??0,entries});
+  const {read,write:save}=await localLab(page,auth,socket);
+  const initial=(await read()).entries;
   const setting = (value: string | boolean) => ({value,apply:"dashboards" as const});
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   try {

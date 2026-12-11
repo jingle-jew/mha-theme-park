@@ -1,12 +1,12 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
 test("home icons share native settings motion and respect animation preferences",async({page})=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const e=(value:any)=>({value,apply:"frontend"});
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
+  const e=(value:any)=>({value,apply:"frontend" as const});
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   const values={"module.animations.suspended":e(false),"animations.sidebarItems":e(true),"animations.settingsItems":e(true),"animations.duration":e(240)};
   try{

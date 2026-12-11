@@ -194,6 +194,10 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
     }
     wa-drawer { --size:min(var(--ha-sidebar-width,500px),calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))); }
     wa-drawer::part(dialog) {
+      /* HA can constrain the drawer to a full viewport width on mobile.
+         Cap the actual dialog as well as --size so both safe-area gaps
+         survive that native sizing rule. */
+      max-width:calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))!important;
       inset-block-start:var(--mha-notification-top);
       ${edge ? `${edge}:var(--mha-notification-${edge}); ${edge === "right" ? "left" : "right"}:auto;` : "inset-inline-start:max(var(--mha-notification-gap),var(--safe-area-inset-left,0px));"}
       height:calc(100% - var(--mha-notification-top) - var(--mha-notification-bottom));

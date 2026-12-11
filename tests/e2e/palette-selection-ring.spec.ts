@@ -1,15 +1,15 @@
+import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 test("palette border and native clipping share a radius, with keyboard focus",async({page},info)=>{
   const auth=await login(),ws=await connect(auth);
-  const read=async()=> (await ws.call<any>({type:"mha_theme_park/get"})).documents.find((d:any)=>d.owner==="personal"&&d.dashboard==="");
+  const {read,write:put}=await localLab(page,auth,ws);
   const old=await read();
-  const put=async(entries:any)=>ws.call({type:"mha_theme_park/put",owner:"personal",dashboard:"",revision:(await read())?.revision??0,entries});
-  const e=(value:any)=>({value,apply:"frontend"});
+  const e=(value:any)=>({value,apply:"frontend" as const});
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
   await page.emulateMedia({colorScheme:"dark"});
   try{
-    await put({"shape.buttons":e("28px")});
+    await put({"shape.buttons":e("28px"),"module.palette.suspended":e(false)});
     await page.goto("/mha-theme-park/palette");
     const tile=page.locator("mha-theme-park-editor ha-button.palette-preset").nth(1);
     await tile.click();
