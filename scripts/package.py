@@ -63,7 +63,7 @@ def main():
     files = {
         path.relative_to(INTEGRATION).as_posix(): path.read_bytes()
         for path in INTEGRATION.rglob("*")
-        if path.is_file() and path.suffix in {".py", ".json", ".png"}
+        if path.is_file() and not path.name.startswith("._") and path.suffix in {".py", ".json", ".png"}
         and not any(part in {"__pycache__", "frontend"} for part in path.relative_to(INTEGRATION).parts)
     }
     files.update({

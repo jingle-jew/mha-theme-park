@@ -631,5 +631,9 @@
   "short.accent": "Accent",
   "section.sidebar": "Sidebar",
   "short.sidebar_separator": "Dividers",
-  "ui.media_floating_description": "Detaches the media player from the bottom edge of the Media page."
+  "ui.media_floating_description": "Detaches the media player from the bottom edge of the Media page.",
+  "ui.update_all": "Update all",
+  "ui.confirm_update_all": "Install these updates now?\n\n{items}",
+  "ui.update_all_failed": "Could not start updates: {error}",
+  "ui.updates_requested": "Updates requested from Home Assistant."
 }

@@ -168,3 +168,21 @@ test("only leading settings icons translate while text and trailing controls sta
   await expect(toggles.nth(0)).toHaveAttribute("aria-expanded","false");
   await expect(toggles.nth(1)).toHaveAttribute("aria-expanded","false");
  });
+
+ test("update all confirms and sends eligible updates to Home Assistant",async({page})=>{
+  await page.goto(url+"?full");
+  await page.locator("[data-mha-alert=updates] [data-mha-alert-toggle]").click();
+  const button=page.locator("[data-mha-update-all]");
+  await expect(button).toHaveText("Tout mettre à jour");
+  page.once("dialog",dialog=>dialog.dismiss());
+  await button.click();
+  expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([]);
+  page.once("dialog",dialog=>dialog.accept());
+  await button.click();
+  await expect.poll(()=>page.evaluate(()=>window.alertLab.calls.length)).toBe(1);
+  const calls=await page.evaluate(()=>window.alertLab.calls) as any[];
+  expect(calls[0].domain).toBe("update");expect(calls[0].service).toBe("install");
+  expect(calls[0].data.entity_id).not.toContain("update.item_4");
+  expect(calls[0].data.entity_id).not.toContain("update.hidden");
+  await expect(page.locator("[data-mha-maintenance-status]").last()).toContainText("Impossible de lancer");
+ });

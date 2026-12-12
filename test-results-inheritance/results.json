@@ -1,0 +1,553 @@
+{
+  "config": {
+    "argv": [
+      "/usr/bin/node-22",
+      "/home/Julien/GitHub/mha-theme-park/node_modules/.bin/playwright",
+      "test",
+      "--project=chromium",
+      "tests/e2e/visual-modules.spec.ts",
+      "tests/e2e/module-opt-in.spec.ts",
+      "tests/e2e/module-toggle.spec.ts",
+      "tests/e2e/combined-header-tabs.spec.ts",
+      "tests/e2e/no-individual-scope.spec.ts"
+    ],
+    "configFile": "/home/Julien/GitHub/mha-theme-park/playwright.config.ts",
+    "rootDir": "/home/Julien/GitHub/mha-theme-park/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/Julien/GitHub/mha-theme-park/tests/e2e",
+        "testIgnore": [
+          "**/._*"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "firefox",
+        "name": "firefox",
+        "testDir": "/home/Julien/GitHub/mha-theme-park/tests/e2e",
+        "testIgnore": [
+          "**/._*"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webkit",
+        "name": "webkit",
+        "testDir": "/home/Julien/GitHub/mha-theme-park/tests/e2e",
+        "testIgnore": [
+          "**/._*"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "test-results-inheritance/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "combined-header-tabs.spec.ts",
+      "file": "combined-header-tabs.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "combined header and tabs page preserves independent preferences",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1700,
+                  "error": {
+                    "message": "Error: Unknown command.",
+                    "stack": "Error: Unknown command.\n    at WebSocket.<anonymous> (/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs:51:19)",
+                    "location": {
+                      "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                      "column": 19,
+                      "line": 51
+                    },
+                    "snippet": "   at ../lab/provision.mjs:51\n\n  49 |         pending.delete(msg.id);\n  50 |         if (msg.success) done(msg.result);\n> 51 |         else fail(new Error(msg.error.message, { cause: msg.error.code }));\n     |                   ^\n  52 |       }\n  53 |     });\n  54 |   });"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                        "column": 19,
+                        "line": 51
+                      },
+                      "message": "Error: Unknown command.\n\n   at ../lab/provision.mjs:51\n\n  49 |         pending.delete(msg.id);\n  50 |         if (msg.success) done(msg.result);\n> 51 |         else fail(new Error(msg.error.message, { cause: msg.error.code }));\n     |                   ^\n  52 |       }\n  53 |     });\n  54 |   });\n    at WebSocket.<anonymous> (/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs:51:19)"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:20.892Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/combined-header-tabs-combi-c2a59-ves-independent-preferences-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/combined-header-tabs-combi-c2a59-ves-independent-preferences-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/combined-header-tabs-combi-c2a59-ves-independent-preferences-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                    "column": 19,
+                    "line": 51
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "f9d35d8cf444e8b106ec-4cf16b29ea316a1431fc",
+          "file": "combined-header-tabs.spec.ts",
+          "line": 4,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "module-opt-in.spec.ts",
+      "file": "module-opt-in.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "new and reset profiles start suspended, saving dormant values requires explicit activation",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1281,
+                  "error": {
+                    "message": "Error: Unknown command.",
+                    "stack": "Error: Unknown command.\n    at WebSocket.<anonymous> (/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs:51:19)",
+                    "location": {
+                      "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                      "column": 19,
+                      "line": 51
+                    },
+                    "snippet": "   at ../lab/provision.mjs:51\n\n  49 |         pending.delete(msg.id);\n  50 |         if (msg.success) done(msg.result);\n> 51 |         else fail(new Error(msg.error.message, { cause: msg.error.code }));\n     |                   ^\n  52 |       }\n  53 |     });\n  54 |   });"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                        "column": 19,
+                        "line": 51
+                      },
+                      "message": "Error: Unknown command.\n\n   at ../lab/provision.mjs:51\n\n  49 |         pending.delete(msg.id);\n  50 |         if (msg.success) done(msg.result);\n> 51 |         else fail(new Error(msg.error.message, { cause: msg.error.code }));\n     |                   ^\n  52 |       }\n  53 |     });\n  54 |   });\n    at WebSocket.<anonymous> (/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs:51:19)"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:25.266Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/module-opt-in-new-and-rese-0030c-equires-explicit-activation-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/module-opt-in-new-and-rese-0030c-equires-explicit-activation-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/module-opt-in-new-and-rese-0030c-equires-explicit-activation-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/Julien/GitHub/mha-theme-park/tests/lab/provision.mjs",
+                    "column": 19,
+                    "line": 51
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "77da688fcf6c957ac272-03c58235a618473abff1",
+          "file": "module-opt-in.spec.ts",
+          "line": 4,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "module-toggle.spec.ts",
+      "file": "module-toggle.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "module toggle suspends only effects and restores saved customizations",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5430,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:28.854Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ef36e91e5faaebd5cbc9-dafba3b6f31dbfd2ba6a",
+          "file": "module-toggle.spec.ts",
+          "line": 3,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "no-individual-scope.spec.ts",
+      "file": "no-individual-scope.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "individual scope controls are removed without rewriting stored scope",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 13999,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:34.523Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "97ccd78ffe07ab131e53-b4cd53b31ffcc34da9c7",
+          "file": "no-individual-scope.spec.ts",
+          "line": 4,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "visual-modules.spec.ts",
+      "file": "visual-modules.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "More-info statistics aggregate the selected statistic without changing the dashboard chart",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8557,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:48.593Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5e4b0a3f87e7e828a704-d9029d4d76d1433f4bb1",
+          "file": "visual-modules.spec.ts",
+          "line": 6,
+          "column": 1
+        },
+        {
+          "title": "native visual variants, live values and suspension",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 9268,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:02:57.180Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5e4b0a3f87e7e828a704-501caad45242dc5ad412",
+          "file": "visual-modules.spec.ts",
+          "line": 69,
+          "column": 1
+        },
+        {
+          "title": "curve aggregation and smoothing update native chart and editor independently",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 9465,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:03:06.490Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5e4b0a3f87e7e828a704-58250603472e274f82f0",
+          "file": "visual-modules.spec.ts",
+          "line": 126,
+          "column": 1
+        },
+        {
+          "title": "native observations and unknown settings never materialize overrides on module activation",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 22245,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\nExpected: \u001b[32m\"1.5\"\u001b[39m\nReceived: \u001b[31m\"—\"\u001b[39m\nTimeout:  12000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 12000ms\u001b[22m\n\u001b[2m  - waiting for locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\u001b[22m\n\u001b[2m    28 × locator resolved to <output>…</output>\u001b[22m\n\u001b[2m       - unexpected value \"—\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\nExpected: \u001b[32m\"1.5\"\u001b[39m\nReceived: \u001b[31m\"—\"\u001b[39m\nTimeout:  12000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 12000ms\u001b[22m\n\u001b[2m  - waiting for locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\u001b[22m\n\u001b[2m    28 × locator resolved to <output>…</output>\u001b[22m\n\u001b[2m       - unexpected value \"—\"\u001b[22m\n\n    at /home/Julien/GitHub/mha-theme-park/tests/e2e/visual-modules.spec.ts:215:63",
+                    "location": {
+                      "file": "/home/Julien/GitHub/mha-theme-park/tests/e2e/visual-modules.spec.ts",
+                      "column": 63,
+                      "line": 215
+                    },
+                    "snippet": "  213 |     await expect(field(\"charts.axisX\")).toHaveAttribute(\"data-inheritance\",\"inherited\");\n  214 |     await expect.poll(()=>field(\"charts.axisX\").locator(\"ha-switch\").evaluate((el:any)=>el.checked)).toBe(true);\n> 215 |     await expect(field(\"charts.lineWidth\").locator(\"output\")).toHaveText(\"1.5\");\n      |                                                               ^\n  216 |     await expect(field(\"charts.fill\").locator(\"output\")).toHaveText(\"100 %\");\n  217 |     await expect.poll(async()=> (await read())?.entries).toEqual({\"module.charts.suspended\":{value:false,apply:\"frontend\"}});\n  218 |     await navigate(\"/mha-theme-park/gauges\");"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/Julien/GitHub/mha-theme-park/tests/e2e/visual-modules.spec.ts",
+                        "column": 63,
+                        "line": 215
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\nExpected: \u001b[32m\"1.5\"\u001b[39m\nReceived: \u001b[31m\"—\"\u001b[39m\nTimeout:  12000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 12000ms\u001b[22m\n\u001b[2m  - waiting for locator('mha-theme-park-editor').locator('[data-setting=\"charts.lineWidth\"]').locator('output')\u001b[22m\n\u001b[2m    28 × locator resolved to <output>…</output>\u001b[22m\n\u001b[2m       - unexpected value \"—\"\u001b[22m\n\n\n  213 |     await expect(field(\"charts.axisX\")).toHaveAttribute(\"data-inheritance\",\"inherited\");\n  214 |     await expect.poll(()=>field(\"charts.axisX\").locator(\"ha-switch\").evaluate((el:any)=>el.checked)).toBe(true);\n> 215 |     await expect(field(\"charts.lineWidth\").locator(\"output\")).toHaveText(\"1.5\");\n      |                                                               ^\n  216 |     await expect(field(\"charts.fill\").locator(\"output\")).toHaveText(\"100 %\");\n  217 |     await expect.poll(async()=> (await read())?.entries).toEqual({\"module.charts.suspended\":{value:false,apply:\"frontend\"}});\n  218 |     await navigate(\"/mha-theme-park/gauges\");\n    at /home/Julien/GitHub/mha-theme-park/tests/e2e/visual-modules.spec.ts:215:63"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T03:03:15.996Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/visual-modules-native-obse-dff81-rrides-on-module-activation-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/visual-modules-native-obse-dff81-rrides-on-module-activation-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/Julien/GitHub/mha-theme-park/test-results-inheritance/visual-modules-native-obse-dff81-rrides-on-module-activation-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/Julien/GitHub/mha-theme-park/tests/e2e/visual-modules.spec.ts",
+                    "column": 63,
+                    "line": 215
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "5e4b0a3f87e7e828a704-5dfbd8e3691fabd3094a",
+          "file": "visual-modules.spec.ts",
+          "line": 179,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-08T03:02:18.072Z",
+    "duration": 80937.281,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

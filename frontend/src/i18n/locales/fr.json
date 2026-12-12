@@ -631,5 +631,9 @@
   "short.accent": "Accent",
   "section.sidebar": "Barre latérale",
   "short.sidebar_separator": "Séparateurs",
-  "ui.media_floating_description": "Détache le lecteur du bord inférieur de la page Médias."
+  "ui.media_floating_description": "Détache le lecteur du bord inférieur de la page Médias.",
+  "ui.update_all": "Tout mettre à jour",
+  "ui.confirm_update_all": "Installer ces mises à jour maintenant ?\n\n{items}",
+  "ui.update_all_failed": "Impossible de lancer les mises à jour : {error}",
+  "ui.updates_requested": "Mises à jour demandées à Home Assistant."
 }

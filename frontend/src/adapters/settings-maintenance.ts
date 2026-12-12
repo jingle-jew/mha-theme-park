@@ -24,6 +24,10 @@ export class MaintenancePanel {
   #repairs?:NativeList;
   #status=owned("div");
   #open=false;
+  #installing=false;
+  #installStatus="";
+  #footer?:HTMLElement;
+  #install?:HTMLButtonElement;
   #timer?:number;
   #unsubscribe?:Unsubscribe;
   #epoch=0;
@@ -49,6 +53,11 @@ export class MaintenancePanel {
       this.#updates.dataset.mhaOwned="";
       this.#updates.narrow=original.narrow;
       this.element.append(this.#updates);
+      this.#footer=owned("div");this.#footer.dataset.mhaUpdateFooter="";
+      this.#install=owned("button") as HTMLButtonElement;
+      this.#install.type="button";this.#install.dataset.mhaUpdateAll="";
+      this.#install.addEventListener("click",()=>void this.#installAll());
+      this.#footer.append(this.#install);this.element.append(this.#footer);
     }
   }
   #hass(){return this.dashboard.hass??this.fallback;}
@@ -104,6 +113,28 @@ export class MaintenancePanel {
     const key=this.#repairStatus==="loading"?"ui.loading_repairs":this.#repairStatus==="empty"?"ui.no_repairs":this.#repairStatus==="error"?"ui.full_list_unavailable_open_the_repairs_page":undefined;
     this.#text(this.#status,key?t(key,{},this.#locale()):"");
   }
+  #eligible(hass:Hass){
+    return dashboardUpdates(hass).filter(state=>!state.attributes.in_progress &&
+      !(state.attributes.latest_version && state.attributes.latest_version===state.attributes.skipped_version));
+  }
+  async #installAll(){
+    const hass=this.#hass();
+    if(this.#installing||!this.#open||!hass.user?.is_admin||!hass.callService)return;
+    const states=this.#eligible(hass);
+    if(!states.length)return;
+    if(!window.confirm(t("ui.confirm_update_all",{items:states.map(s=>"• "+title(s)).join("\n")},this.#locale())))return;
+    // Re-check immediately after confirmation; HA remains authoritative.
+    const current=this.#hass(),ids=new Set(states.map(s=>s.entity_id));
+    const entities=this.#eligible(current).filter(s=>ids.has(s.entity_id)).map(s=>s.entity_id);
+    if(!entities.length||!current.user?.is_admin||!current.callService)return;
+    this.#installing=true;this.#refresh();
+    try{
+      await current.callService("update","install",{entity_id:entities});
+      this.#installStatus=t("ui.updates_requested",{},this.#locale());
+    }catch(error){
+      this.#installStatus=t("ui.update_all_failed",{error:error instanceof Error?error.message:String(error)},this.#locale());
+    }finally{this.#installing=false;this.#refresh();}
+  }
   #refresh(){
     const hass=this.#hass();
     if(this.kind==="repairs"){
@@ -114,7 +145,11 @@ export class MaintenancePanel {
     const previous=list.updateEntities;
     if(!previous||previous.length!==states.length||states.some((state,i)=>state!==previous[i]))
       list.updateEntities=states;
-    this.#text(this.#status,states.length?"":t("ui.no_updates_available",{},this.#locale()));
+    if(this.#install){
+      this.#text(this.#install,t("ui.update_all",{},this.#locale()));
+      this.#install.disabled=this.#installing||!hass.user?.is_admin||!hass.callService||!this.#eligible(hass).length;
+    }
+    this.#text(this.#status,this.#installStatus||(states.length?"":t("ui.no_updates_available",{},this.#locale())));
   }
   dispose(){this.#disposed=true;this.#open=false;this.#stop();this.element.remove();}
 }
