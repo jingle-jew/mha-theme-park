@@ -36,7 +36,9 @@ test("palette tiles are clipped and native card actions stay right aligned",asyn
       await expect(editor.locator(".mha-card-actions").first()).toBeVisible();
       const footers=editor.locator(".mha-card-actions,.mha-module-actions");
       for(const footer of await footers.all()){
-        await expect(footer).toHaveCSS("justify-content","flex-end");
+        // Keep the same flex layout and geometry across CSSOM alias spellings.
+        await expect(footer).toHaveCSS("display","flex");
+        await expect(footer).toHaveCSS("justify-content",/^(flex|flow)-end$/);
         await expect(footer).toHaveCSS("flex-wrap","wrap");
         const geometry=await footer.evaluate(el=>{
           const rect=el.getBoundingClientRect(),s=getComputedStyle(el);

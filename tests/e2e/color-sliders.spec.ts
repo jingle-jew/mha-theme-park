@@ -69,7 +69,9 @@ test("color dialog centers preview and sliders, native footer and exact palette 
     await editor.getByRole("button",{name:"Réinitialiser ce module",exact:true}).click();
     await expect(footer.getByRole("button",{name:"Confirmer",exact:true})).toBeVisible();
     await expect(modal.locator(".confirmation-dialog")).toHaveCSS("text-align","start");
-    await expect(footer).toHaveCSS("justify-content","flex-end");
+    // New CSSOM serialization uses flow-end for the equivalent flex-end alias.
+    await expect(footer).toHaveCSS("display","flex");
+    await expect(footer).toHaveCSS("justify-content",/^(flex|flow)-end$/);
     await footer.getByRole("button",{name:"Annuler",exact:true}).click();
     await page.goto("/mha-theme-park/palette");
     await editor.getByText("Créer à partir d’une couleur",{exact:true}).click();
