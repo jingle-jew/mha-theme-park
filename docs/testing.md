@@ -1,5 +1,7 @@
 # Testing
 
+The Theme Park page-width change was checked in a loopback-only Home Assistant Core 2026.12.2 laboratory with Chromium: all 15 pages had a 720 px content column at a 1920 px viewport and a 366 px column at 390 px, without horizontal overflow. A separate Chromium CSS fixture covered widths of 320, 390, 768, 1440 and 1920 px. Type checking, the frontend build and 117 unit tests passed. Physical devices and other browser engines were not checked for this change.
+
 [Français](testing.fr.md)
 
 ## Beta 15 validation — December 11, 2026
@@ -13,7 +15,7 @@ The full matrix below records checkpoint `4b9bf68`. Subsequent mobile settings c
 | 2026.12.0 | 155 passed | 154 passed, 1 skipped | 154 passed, 1 skipped | Complete suite after corrected reruns |
 | 2026.11.3 | 12 passed | 12 passed | 12 passed | Essential scenarios after corrected reruns |
 
-The 499 distinct successful browser/Core combinations include real HA scenarios and isolated DOM fixtures. The touch scenario is Chromium-only. TypeScript checking, 115 Vitest tests, 9 Python tests on each Core, persistence after Core restart on each version, Hassfest, npm audit and reproducible archive checks pass. The final corrected regression group passes 18/18; initial failures and reruns are recorded in the [detailed report](public-beta-validation.md), with exact versions and archive hashes.
+The 499 distinct successful browser/Core combinations include real HA scenarios and isolated DOM fixtures. The touch scenario is Chromium-only. TypeScript checking, 115 Vitest tests, 9 Python tests on each Core, persistence after Core restart on each version, Hassfest, npm audit and reproducible archive checks pass. The final corrected regression group passes 18/18; initial failures and reruns are recorded in the [detailed report](development/public-beta-validation.md), with exact versions and archive hashes.
 
 The complete suite was not rerun after every test correction. The older Core received essential coverage, not a complete matrix. Real Safari and physical Companion devices remain untested. Sections below are historical development snapshots, not the beta 15 matrix.
 
@@ -198,3 +200,15 @@ The regression scenarios use the loopback-only Core 2026.12.2 laboratory (fronte
 Validation: 12 distinct targeted browser scenarios pass after corrected reruns (four per engine), plus ten Chromium regression scenarios, 117 unit tests, type checking and the archive build. The initial scrolling-content test reproduced the missing underlap. Later fixture corrections avoid sampling toolbar text and retry a temporarily detached WebKit header; a run interrupted by the lab integration reload was repeated after readiness checks. This is targeted coverage, not a complete rerun of the earlier beta matrix.
 
 After the owner authorized deployment of this fix, the package was installed on Core 2026.12.2 with a retained integration backup. All backend files were unchanged, so only the Theme Park config entry was reloaded. The native configuration check passed; the integration was loaded with no MHA system-log entries. Read-only checks matched all 20 installed files and seven HTTP-served frontend assets to the validated package and confirmed unchanged legacy storage. Browser preferences were not changed. Clients must refresh the interface; physical Safari rendering remains unverified.
+
+## Public candidate stabilization — December 11, 2026
+
+The final stabilization checks use the loopback-only Core 2026.12.2 laboratory on port 18148 (frontend 20261125.5). The official latest stable Core release was rechecked as 2026.12.2. Type checking, all 121 unit tests, the frontend build, both installation archive checks and SHA-256 verification pass.
+
+All 30 targeted browser scenarios pass, ten per engine: dialog filter inheritance, translucent dialog brightness, independent surface/background blur, sidebar title edits with forced renders, settled sidebar/header geometry, native control interactions, disabled fallbacks, native and fallback text selection/replacements, and independent module/device resets. Text checks cover selection ranges, insertion in the middle, complete deletion and external value replacement; the sidebar scenario also verifies autosave and reset. Geometry assertions retain their original tolerances. Reset tests accept both supported interface languages.
+
+Pixel checks for actual backdrop blur run on Chromium; Linux headless Firefox and WebKit validate computed filters, transparency and unaffected content instead. Local WebKit uses the existing portable Playwright launcher and temporary Noble libraries without changing system libraries. An initial local run could not load copied assets because of SELinux labels; labels were restored to the laboratory context and the lab integration was reloaded before repeating validation. The default WebKit launch also lacked host dependencies, so its application tests were repeated with the portable launcher. These environment failures are not counted as passing tests. Physical Companion devices and Safari on Apple hardware remain unverified.
+
+The complete CI matrix separately covers Core 2026.11.3 and 2026.12.2 with Chromium, Firefox and WebKit, plus Hassfest, Python preference tests, packaging and Chromium persistence checks. Experimental gauge availability remains disabled on the public line and enabled on `dev`. No release or production deployment is part of this stabilization.
+
+The full CI matrix exposed one older combined-effects assertion that still expected dialog surface blur to stack with backdrop blur. The combined dashboard test now checks the independent 8px surface and 12px backdrop explicitly, and also verifies that removing backdrop blur retains the 8px surface blur. This additional combined scenario passes on Chromium, Firefox and WebKit in the 2026.12.2 lab, bringing targeted coverage to 33 passing cases. No tolerance or timeout was increased.

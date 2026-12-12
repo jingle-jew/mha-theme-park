@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { definitions } from "../src/registry";
-import { moduleIds, moduleKeys, moduleOf, suspensionKey } from "../src/modules/registry";
+import { availableModuleIds, moduleIds, moduleKeys, moduleOf, suspensionKey } from "../src/modules/registry";
+import { gaugesAvailable } from "../src/modules/availability";
 import { Draft } from "../src/draft";
 import { resolve, resolveRaw, resetEntries, type PreferenceDocument } from "../src/preferences";
 import type { Entry } from "../src/registry";
@@ -23,6 +24,18 @@ describe("module ownership", () => {
 });
 
 describe("scoped module suspension", () => {
+  it("keeps experimental overrides stored without activating them in public builds",()=>{
+    const doc:PreferenceDocument={owner:"device",dashboard:"",revision:1,entries:{
+      "module.gauges.suspended":{value:false,apply:"frontend"},
+      "gauges.style":{value:"graduated",apply:"frontend"},
+      "palette.primary":{value:"#123456",apply:"frontend"},
+    }};
+    const before=structuredClone(doc);
+    expect(availableModuleIds.includes("gauges")).toBe(gaugesAvailable);
+    expect(resolveRaw([doc],undefined,"light")["module.gauges.suspended"]).toBe(!gaugesAvailable);
+    expect(resolve([doc],undefined,"light")).toEqual({"palette.primary":"#123456",...(gaugesAvailable?{"gauges.style":"graduated"}:{})});
+    expect(doc).toEqual(before);
+  });
   it("explicit reset masks inherited preferences without changing the shared document", () => {
     const shared: PreferenceDocument = {owner:"shared",dashboard:"",revision:1,entries:{"shape.cards":{value:"30px",apply:"frontend"}}};
     const personal: PreferenceDocument = {owner:"personal",dashboard:"",revision:2,entries:resetEntries({owner:"personal",dashboard:""})};

@@ -1,6 +1,6 @@
 # Phase 3.2 — Native UI Foundation
 
-> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](../architecture.md) and [current testing](../testing.md).
 
 Reference: official HA Core 2026.12.0 / frontend 20261125.4.
 The foundation is isolated from the existing editor. No preferences are written,

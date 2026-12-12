@@ -39,11 +39,11 @@ export const panelStyles = css`
   .description { margin-block-start: var(--ha-space-1, 4px); max-width: 64ch; }
   a { color: var(--primary-color); }
   main {
-    width: min(100%, 1230px);
+    /* 720px content column, matching Home Assistant's Settings page. */
+    width: min(100%, calc(720px + 2 * clamp(12px, 3vw, 32px)));
     margin-inline: auto;
     padding: var(--ha-space-6, 24px) clamp(12px, 3vw, 32px) max(var(--ha-space-4, 16px), var(--safe-area-inset-bottom, 0px));
   }
-  .native-home { max-width: 780px; }
   .native-library, .settings-column, .native-settings, .variable-list { display: grid; gap: var(--ha-space-4, 16px); min-width: 0; }
   .native-library { grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-6, 24px); }
   .native-library > section { min-width: 0; }
@@ -64,8 +64,7 @@ export const panelStyles = css`
   .native-scope-button { margin-inline-end: var(--ha-space-2, 8px); max-width: min(220px, 40vw); }
   .native-scope-button span, .scope-button span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .page-description, main > ha-alert { display: block; margin-bottom: var(--ha-space-4, 16px); }
-  .layout { display:grid; grid-template-columns:minmax(0,1fr); max-width:920px; margin-inline:auto; gap:var(--ha-space-3,12px); }
-  .layout[data-module-inactive] { max-width:760px; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ha-space-3,12px); }
   .layout[data-module-inactive] .module-footer:not([data-pending]) { display:none; }
   .module-section, .module-card-content { min-width: 0; }
   .settings-subsection { display:grid;gap:var(--ha-space-2,8px);min-width:0; }

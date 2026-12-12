@@ -1,6 +1,6 @@
 # Phase 3.4 — Native module migration
 
-> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](../architecture.md) and [current testing](../testing.md).
 
 The shared module composition uses HA cards, settings rows, native buttons,
 selects, switches, sliders, inputs, specialized selectors, and expansion

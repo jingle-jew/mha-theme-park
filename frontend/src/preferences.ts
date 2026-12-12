@@ -1,7 +1,7 @@
 import { chartDefaults } from "./modules/chart-defaults";
 import type { Hass } from "./ha";
 import { dashboardPattern, definitions, setting, sanitizeEntries, migrateScreensaverEntries, type Entries, type Mode, type Values } from "./registry";
-import { moduleIds, moduleOf, suspensionKey } from "./modules/registry";
+import { moduleAvailable, moduleIds, moduleOf, suspensionKey } from "./modules/registry";
 import { saverDim } from "./screensaver/clockfaces/model";
 
 export type Owner = "shared" | "personal" | "device";
@@ -69,7 +69,8 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
     result["native.calendar"] = result["native.todo"];
   for (const module of moduleIds) {
     const key = suspensionKey(module);
-    if (result[key] === undefined) result[key] = !legacyConfigured.has(module);
+    if (!moduleAvailable(module)) result[key] = true;
+    else if (result[key] === undefined) result[key] = !legacyConfigured.has(module);
   }
   if(result[suspensionKey("charts")]===false){
     for(const [key,value] of Object.entries(chartDefaults(result)))result[key]??=value;
@@ -102,7 +103,7 @@ function activeValues(raw:Values):Values {
   const suspended = new Set(moduleIds.filter(id => raw[suspensionKey(id)] === true));
   return Object.fromEntries(Object.entries(raw).filter(([key]) => {
     const id = moduleOf(key);
-    return !key.startsWith("module.") && (!id || !suspended.has(id));
+    return !key.startsWith("module.") && (!id || (moduleAvailable(id) && !suspended.has(id)));
   }));
 }
 

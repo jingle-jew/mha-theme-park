@@ -4,7 +4,7 @@ Candidate: `0.1.0-beta.15`, branch `release/0.1.0-beta.15`.
 
 Historical checkpoint: `4b9bf68`, before the mobile settings cards and
 interface-wide background updates. Its matrix and archive hashes describe
-that checkpoint. See [current validation](testing.md) for the subsequent
+that checkpoint. See [current validation](../testing.md) for the subsequent
 Core 2026.12.2 checks and current archive hashes.
 Validation completed on December 11, 2026. This is a locally prepared
 candidate; no public push, tag, release, HACS submission or production
@@ -102,7 +102,7 @@ and `THIRD_PARTY_NOTICES.txt`.
 
 ## Reproduction and evidence
 
-Start with the [laboratory instructions](testing.md#reproduce). The final
+Start with the [laboratory instructions](../testing.md#reproduce). The final
 browser runs used `MHA_TEST_TIMEOUT=90000` and `--trace=off`; continuous
 tracing was disabled because it heavily slowed the runner. Assertions and
 per-expectation tolerances were retained. Failure screenshots and JSON

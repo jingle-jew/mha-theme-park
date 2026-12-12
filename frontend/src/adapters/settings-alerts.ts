@@ -18,6 +18,10 @@ const rules=`
   [data-mha-alert-original] {display:none!important}
   [data-mha-maintenance-status] {padding:8px 16px;color:var(--secondary-text-color);font-size:var(--ha-font-size-s,12px);overflow-wrap:anywhere}
   [data-mha-maintenance-status]:empty {display:none}
+  [data-mha-update-footer] {display:flex;justify-content:flex-end;padding:8px 16px 16px}
+  [data-mha-update-all] {border:0;border-radius:999px;padding:10px 18px;min-height:40px;background:var(--primary-color);color:var(--text-primary-color,white);font:inherit;cursor:pointer}
+  [data-mha-update-all]:disabled {opacity:.45;cursor:default}
+  [data-mha-update-all]:focus-visible {outline:2px solid var(--primary-color);outline-offset:2px}
   .dashboard-alert-card[data-mha-alert] > .dashboard-alert-title {
     display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:40px;
     box-sizing:content-box;font-size:var(--ha-font-size-m,14px);

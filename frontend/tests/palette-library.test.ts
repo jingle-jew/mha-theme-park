@@ -1,7 +1,13 @@
 import {describe,it,expect} from "vitest";
 import {generatePalette,palettes,parsePaletteLibrary,readPaletteLibrary,writePaletteLibrary,samePalette,nextPaletteId,paletteLibraryKey,type SavedPalette} from "../src/panel/palette";
+import {text} from "../src/i18n";
 const preset:SavedPalette={id:"saved-1",name:"My palette",seed:"#af478a",light:generatePalette("#af478a","light")!,dark:generatePalette("#af478a","dark")!};
 describe("saved palette library",()=>{
+  it("keeps the four built-in palettes in their original color order with localized names",()=>{
+    expect(palettes.map(p=>p.seed)).toEqual(["#6d8e7a","#597aa7","#ac674f","#7567a9"]);
+    expect(palettes.map(p=>text(p.name,"fr"))).toEqual(["Forêt","Océan","Argile","Lavande"]);
+    expect(palettes.map(p=>text(p.name,"en"))).toEqual(["Forest","Ocean","Clay","Lavender"]);
+  });
   it("persists exact light and dark colors per local user, independently of overrides",()=>{
     const map=new Map<string,string>();
     const storage={getItem:(key:string)=>map.get(key)??null,setItem:(key:string,value:string)=>{map.set(key,value);}};

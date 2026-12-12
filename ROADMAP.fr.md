@@ -14,7 +14,7 @@ consultez les [tests](docs/testing.fr.md).
 | Cartes et tuiles | Opacité, flou, ombres, bordures, curseurs Natif/OneUI/Material |
 | Barre latérale et en-tête | Position, surfaces flottantes, onglets, commandes natives regroupées et cadre |
 | Pages natives | Activités, Historique, calendrier, tâches, médias, paramètres et alertes |
-| Graphiques et jauges | Séries compatibles, agrégation, familles graphiques et repli natif |
+| Graphiques | Séries compatibles, agrégation et repli natif |
 | Animations | Icônes de navigation, transitions des nouvelles activités, réduction des mouvements |
 | Écran de veille | Délai, 15 ClockFaces, fonds, météo, déplacement OLED |
 | Transfert et diagnostic | Presets JSON, variables YAML compatibles, mode sans échec et récupération |

@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import { expect, test } from "@playwright/test";
 import { connect, login, type LabSocket } from "../lab/provision.mjs";
 import type { Entries } from "../../frontend/src/registry";
@@ -97,7 +98,7 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     ] as const) {
       await write(settings({"charts.style":chartStyle,"gauges.style":gaugeStyle,"charts.grid":false}));
       await expect.poll(readChart).toMatchObject({type:expected,grid:false,...(chartStyle==="horizontal-bars"?{x:"value",y:"time"}:{x:"time",y:"value"}),...(chartStyle==="filled"?{fill:.24}:{})});
-      if(gaugeStyle==="native"){
+      if(!gaugesAvailable||gaugeStyle==="native"){
         await expect(gauge.locator("svg.gauge")).toBeVisible();
         await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
       }else{
@@ -107,7 +108,12 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     }
     await write(settings({"charts.style":"filled","gauges.style":"graduated"}));
     await ws.call({type:"call_service",domain:"input_number",service:"set_value",service_data:{value:31},target:{entity_id:"input_number.lab_temperature"}});
-    await expect(gauge.locator(".mha-gauge")).toContainText("31");
+    if(gaugesAvailable) await expect(gauge.locator(".mha-gauge")).toContainText("31");
+    else {
+      await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
+      await expect(gauge.locator("svg.gauge")).toBeVisible();
+      expect((await read()).entries["gauges.style"]?.value).toBe("graduated");
+    }
     await write(settings({"charts.style":"filled","gauges.style":"graduated","module.charts.suspended":true,"module.gauges.suspended":true}));
     await expect.poll(readChart).toMatchObject({type:"line",hooked:false});
     await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
@@ -118,6 +124,7 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await page.locator("#module-suspension").click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Plein","Barres verticales","Barres horizontales"]);
     await page.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
+    if(gaugesAvailable){
     await page.locator('[data-mha-page="gauges"]').click();
     await page.locator("#module-suspension").click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Thermomètre","Capsule","Digital"]);
@@ -127,6 +134,9 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await demo.press("End");
     for(let i=0;i<12;i++)await demo.press("ArrowLeft");
     await expect(page.locator(".visual-live")).toContainText(/88\s*%/);
+    }else{
+      await expect(page.locator('[data-mha-page="gauges"]')).toHaveCount(0);
+    }
   } finally {
     await ws.call({type:"call_service",domain:"input_number",service:"set_value",service_data:{value:21},target:{entity_id:"input_number.lab_temperature"}});
     await write(old?.entries ?? {});
@@ -218,11 +228,16 @@ test("native observations and unknown settings never materialize overrides on mo
     await expect(field("charts.fill").locator("output")).toHaveText("0 %");
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"}});
     await navigate("/mha-theme-park/gauges");
+    if(gaugesAvailable){
     await expect(editor.locator("#preview-dashboard")).toHaveCount(0);
     await expect(field("gauges.thickness")).toHaveCount(0);
     await editor.locator("#module-suspension").click();
     await expect(field("gauges.thickness").locator("output")).toHaveText("12");
     await expect.poll(()=>field("gauges.thresholdColors").locator("ha-switch").evaluate((el:any)=>el.checked)).toBe(true);
     await expect.poll(async()=> (await read())?.entries).toEqual({"module.charts.suspended":{value:false,apply:"frontend"},"module.gauges.suspended":{value:false,apply:"frontend"}});
+    }else{
+      await expect(editor.getByRole("heading",{name:"Theme Park",exact:true,level:1})).toBeVisible();
+      await expect(field("gauges.thickness")).toHaveCount(0);
+    }
   }finally{await write(old?.entries??{});ws.close();}
 });

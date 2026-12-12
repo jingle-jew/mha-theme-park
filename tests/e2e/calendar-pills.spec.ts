@@ -1,4 +1,4 @@
-import {localLab,writeValues} from "./local-preferences";
+import {coreVersion,localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
@@ -8,6 +8,7 @@ async function appearance(page:Page,enabled:boolean,todo=false){
 test("calendar pills retain native selection and use the individual calendar color",async({page})=>{
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
   await page.goto("/calendar");
+  test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy calendar components retain native fallback.");
   const panel=page.locator("ha-panel-calendar");
   const row=panel.locator('ha-list-selectable[slot="pane"] ha-list-item-option').first();
   await expect(row).toBeVisible();
@@ -104,6 +105,7 @@ test("calendar toggle can be saved independently in Global",async({page})=>{
     await toggle.click();
     await expect.poll(async()=> (await read()).entries["native.calendar"]?.value).toBe(false);
     await page.goto("/calendar");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy calendar components retain native fallback.");
     await expect(page.locator('ha-panel-calendar ha-list-item-option [part="checkbox"]').first()).toBeVisible();
   }finally{
     ws.close();

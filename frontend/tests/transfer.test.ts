@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exportYaml, makePreset, parsePreset, planImport } from "../src/modules/transfer";
+import { gaugesAvailable } from "../src/modules/availability";
 import type { Entries } from "../src/registry";
 
 const entries: Entries = {
@@ -9,6 +10,17 @@ const entries: Entries = {
   "advanced.css.--my-radius": { value: "var(--ha-card-border-radius)", apply: "frontend" },
 };
 describe("preset transfer", () => {
+  it("excludes unavailable experimental modules from transfers without deleting stored values",()=>{
+    const preferences:Entries={"gauges.style":{value:"graduated",apply:"frontend"}};
+    const raw={format:"mha-theme-park-preset" as const,schemaVersion:1 as const,name:"dev",modules:{gauges:{preferences}}};
+    const parsed=parsePreset(JSON.stringify(raw));
+    expect(Object.hasOwn(parsed.modules,"gauges")).toBe(gaugesAvailable);
+    expect(Object.hasOwn(makePreset("dev",preferences,["gauges"]).modules,"gauges")).toBe(gaugesAvailable);
+    expect(planImport(raw,["gauges"],{}, {owner:"device",dashboard:""},false)).toHaveLength(gaugesAvailable?1:0);
+    expect(planImport({...raw,modules:{gauges:{preferences:{}}}},["gauges"],preferences,{owner:"device",dashboard:""},true)).toHaveLength(gaugesAvailable?1:0);
+    expect(preferences["gauges.style"]?.value).toBe("graduated");
+    expect(exportYaml("dev",preferences).requiresMha.includes("gauges.style")).toBe(gaugesAvailable);
+  });
   it("migrates old card radius exports without deleting other shape settings", () => {
     const radius = {value:"30px",apply:"frontend"};
     const legacy = {format:"mha-theme-park-preset",schemaVersion:1,name:"old",modules:{cards:{preferences:{"shape.cards":radius,"cards.opacity":entries["cards.opacity"]}}}};

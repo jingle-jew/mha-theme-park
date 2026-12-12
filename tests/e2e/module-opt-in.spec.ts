@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {localLab} from "./local-preferences";
 import {expect,test} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
@@ -14,7 +15,7 @@ test("new and reset devices start suspended and retain dormant overrides until a
   const primary=editor.locator('[data-setting="palette.primary"]');
   try{
     await write({});
-    for(const id of ["cards","sidebar","header","tabs","palette","shapes","background","charts","gauges","global","screensaver","animations","advanced"]){
+    for(const id of ["cards","sidebar","header","tabs","palette","shapes","background","charts",...(gaugesAvailable?["gauges"]:[]),"global","screensaver","animations","advanced"]){
       await page.goto("/mha-theme-park/"+id);
       await expect(toggle).toBeVisible();
       await expect.poll(checked).toBe(false);

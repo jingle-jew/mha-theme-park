@@ -13,7 +13,7 @@ verified on every HA release or client; see [testing](docs/testing.md).
 | Cards and tiles | Opacity, blur, shadow, borders, Native/OneUI/Material tile sliders |
 | Sidebar and header | Position, floating surfaces, tabs, grouped native actions and frame |
 | Native pages | Activity, History, calendar, tasks, media, settings and alerts |
-| Charts and gauges | Compatible native series, configurable aggregation, graphical families and native fallbacks |
+| Charts | Compatible native series, configurable aggregation and native fallbacks |
 | Animations | Sidebar/settings icon motion, live activity transitions, reduced motion |
 | Screensaver | Idle delay, 15 ClockFaces, backgrounds, weather, OLED movement |
 | Transfer and diagnostics | JSON presets, compatible YAML variables, local safe mode, recovery |

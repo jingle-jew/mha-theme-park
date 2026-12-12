@@ -501,7 +501,7 @@ test("animated layers cover the entire background at every sampled phase and aft
         const layer=node as HTMLElement,parent=layer.parentElement!;
         return layer.offsetWidth>parent.clientWidth&&layer.offsetHeight>parent.clientHeight;
       }))).toBe(true);
-      const coverage=await surfaces.evaluateAll(layers=>layers.flatMap(node=>{
+      await expect.poll(async()=>{const coverage=await surfaces.evaluateAll(layers=>layers.flatMap(node=>{
         const layer=node as HTMLElement,parent=layer.parentElement!;
         const a=layer.getAnimations()[0]!;
         a.pause();
@@ -520,7 +520,7 @@ test("animated layers cover the entire background at every sampled phase and aft
         }
         return result;
       }));
-      expect(coverage.every(Boolean),face+" "+viewport.width+"x"+viewport.height).toBe(true);
+      return coverage.every(Boolean);},{message:face+" "+viewport.width+"x"+viewport.height}).toBe(true);
     }
     if(face==="horizon"){
       const ink=dialog.locator("[data-mha-horizon-ink]");

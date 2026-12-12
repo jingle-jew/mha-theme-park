@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 const editor=(page:Page)=>page.locator("mha-theme-park-editor");
@@ -50,7 +51,7 @@ test("editor typography follows HA tokens rather than a hardcoded font",async({p
 test("native compositions remain within a mobile viewport",async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width:390,height:844});
-  for(const path of ["","/palette","/shapes","/cards","/charts","/gauges","/scope","/transfer","/diagnostics"]){
+  for(const path of ["","/palette","/shapes","/cards","/charts",...(gaugesAvailable?["/gauges"]:[]),"/scope","/transfer","/diagnostics"]){
     await page.goto("/mha-theme-park"+path+"?mha_safe=1");
     await expect(editor(page).locator("main")).toBeVisible();
     await expect.poll(()=>editor(page).locator("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);

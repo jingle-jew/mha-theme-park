@@ -1,4 +1,5 @@
 import { nativeChartInputs, auxiliaryStatisticBoundary } from "./charts";
+import { gaugesAvailable } from "../modules/availability";
 import type { Values } from "../registry";
 
 type Options = Record<string, unknown>;
@@ -101,7 +102,7 @@ export function observeVisuals(root: HTMLElement, overrides: Values): Observatio
     }
     if(node instanceof HTMLElement && node.localName==="ha-gauge"){
       if(!node.getClientRects().length)return;
-      if(overrides["gauges.style"]===undefined||overrides["gauges.style"]==="native")gauges.push(gaugeObservation(node));
+      if(gaugesAvailable&&(overrides["gauges.style"]===undefined||overrides["gauges.style"]==="native"))gauges.push(gaugeObservation(node));
       return;
     }
     if(node instanceof Element && node.shadowRoot)walk(node.shadowRoot);

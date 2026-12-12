@@ -4,6 +4,7 @@ import {model,demoModel} from "../src/adapters/gauges/model";
 import {definitions,validValue,sanitizeEntries} from "../src/registry";
 import {resolveDevice} from "../src/preferences";
 import {makePreset,parsePreset} from "../src/modules/transfer";
+import {gaugesAvailable} from "../src/modules/availability";
 describe("contextual gauges",()=>{
  it("uses device class and safe unit fallback, never guesses a reservoir from consumption or name",()=>{
   const c=(device_class:string,unit_of_measurement="%",state_class="measurement")=>classify({attributes:{device_class,unit_of_measurement,state_class}});
@@ -27,10 +28,10 @@ describe("contextual gauges",()=>{
   for(const bad of [{"sensor.foo":"bogus"},{"not-an-entity":"liquid"},{"sensor.foo":3},["liquid"]])expect(validValue(d,bad)).toBe(false);
   const entries=sanitizeEntries({"gauges.exceptions":{value:{"sensor.fuel":"liquid"},apply:"frontend"},"gauges.style.liquid":{value:"immersion",apply:"frontend"}},true,false);
   const doc={owner:"device" as const,dashboard:"",revision:1,entries};
-  expect(resolveDevice(doc,"home","light")).toMatchObject({"gauges.style.liquid":"immersion","gauges.exceptions":{"sensor.fuel":"liquid"}});
+  expect(resolveDevice(doc,"home","light")).toEqual(gaugesAvailable?{"gauges.style.liquid":"immersion","gauges.exceptions":{"sensor.fuel":"liquid"}}:{});
   expect(resolveDevice({...doc,entries:{...entries,"module.gauges.suspended":{value:true,apply:"frontend"}}},"home","light")).toEqual({});
   // Preset registry supports new enum and typed exception map.
-  expect(parsePreset(JSON.stringify(makePreset("Gauge styles",entries,["gauges"]))).modules.gauges?.preferences).toEqual(entries);
+  expect(parsePreset(JSON.stringify(makePreset("Gauge styles",entries,["gauges"]))).modules.gauges?.preferences).toEqual(gaugesAvailable?entries:undefined);
  });
  it("uses exact native range and threshold semantics",()=>{
   const m=model("thermometer","temperature",-10,-20,40,"−10 °C","°C",{},[{level:-20,stroke:"blue"},{level:30,stroke:"red"}]);

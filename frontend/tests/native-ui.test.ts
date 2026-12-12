@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactiveControllerHost } from "lit";
 import { NativeCompatibility, supportsNative } from "../src/panel/native/compatibility";
-import { booleanValue, detailValue, fieldValue, numberValue, rgbValue, sameValue, stringValue, valueHandler } from "../src/panel/native/events";
+import { booleanValue, detailValue, fieldValue, textFieldValue, numberValue, rgbValue, sameValue, stringValue, valueHandler } from "../src/panel/native/events";
 
 function session(timeout=100) {
   const entries = new Map<string, CustomElementConstructor>();
@@ -85,5 +85,16 @@ describe("native value contracts",()=>{
   it("reads the controlled field rather than an inner shadow target",()=>{
     expect(fieldValue({currentTarget:{value:"a"},target:{value:"b"}} as unknown as Event)).toBe("a");
     expect(detailValue({detail:{wrong:"a"}} as unknown as Event)).toBeUndefined();
+  });
+  it("reads text edits before the native wrapper synchronizes and deduplicates commits",()=>{
+    const host={value:"old"};
+    const inner={localName:"input",value:"new"};
+    const event={currentTarget:host,composedPath:()=>[inner,host]} as unknown as Event;
+    const changed=vi.fn();
+    const handler=valueHandler("old",stringValue,textFieldValue,changed);
+    handler(event);handler(event);
+    expect(changed.mock.calls).toEqual([["new"]]);
+    inner.value="";handler(event);
+    expect(changed.mock.calls).toEqual([["new"],[""]]);
   });
 });

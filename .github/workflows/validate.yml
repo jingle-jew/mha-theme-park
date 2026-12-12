@@ -1,8 +1,13 @@
 name: Validate
 on:
   push:
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -12,6 +17,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+      - name: Check experimental module availability
+        shell: bash
+        run: |
+          target="${GITHUB_BASE_REF:-$GITHUB_REF_NAME}"
+          case "$target" in
+            main) grep -Fx 'export const gaugesAvailable = false as boolean;' frontend/src/modules/availability.ts ;;
+            dev) grep -Fx 'export const gaugesAvailable = true as boolean;' frontend/src/modules/availability.ts ;;
+          esac
       - uses: actions/setup-node@v6
         with:
           node-version: 22.22.2
@@ -44,6 +57,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.11.3", "2026.12.2"]
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     env:
       MHA_HA_VERSION: ${{ matrix.ha }}
@@ -56,13 +70,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: scripts/start-lab.sh installed
       - run: node tests/lab/provision.mjs --install
-      - run: node tests/lab/persistence.mjs
-      - run: npm run test:e2e
+      - if: matrix.browser == 'chromium'
+        run: node tests/lab/persistence.mjs
+      - run: npm run test:e2e -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ha-${{ matrix.ha }}-test-results
+          name: ha-${{ matrix.ha }}-${{ matrix.browser }}-test-results
           path: test-results/

@@ -25,6 +25,7 @@ export interface Hass {
   user?: { id: string; name: string; is_admin: boolean };
   connection: Connection;
   callWS<T>(message: Message): Promise<T>;
+  callService?(domain:string,service:string,data:Record<string,unknown>):Promise<unknown>;
   loadBackendTranslation?(category:string,integrations:string[]):Promise<unknown>;
   entities?:Record<string,{hidden?:boolean|string|null}>;
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;

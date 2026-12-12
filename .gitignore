@@ -9,3 +9,9 @@ __pycache__/
 *.pyc
 .DS_Store
 ._*
+
+# Local review and test artifacts
+test-results*/
+.codex-attachments/
+MHA screenshots/
+HANDOFF*.md
