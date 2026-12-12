@@ -22,6 +22,18 @@ test("More-info statistics aggregate the selected statistic without changing the
     const label=page.locator("ha-more-info-history [data-mha-aggregation]");
     const nativeLabel=page.locator("ha-more-info-history .header-secondary:not([data-mha-aggregation])");
     await expect(chart).toBeVisible();
+    // A fresh Recorder may not have compiled a five-minute statistics bucket.
+    // Keep HA's native series metadata and renderer, but supply the same
+    // deterministic samples used by the calculation checks below.
+    await expect.poll(()=>chart.evaluate((e:any)=>e.data?.map((s:any)=>s.id.split("-").at(-1)).sort())).toEqual(["max","mean","min"]);
+    await chart.evaluate(async (e:any)=>{
+      const start=Date.now()-86400000;
+      const raw=Array.from({length:288},(_,i)=>[start+i*300000,10+i%4]);
+      e.options={...e.options,xAxis:[{...e.options.xAxis[0],min:new Date(start),max:new Date(start+86400000)},e.options.xAxis[1]]};
+      e.data=e.data.map((s:any)=>({...s,data:raw.map(([t,v])=>s.id.endsWith("-min")?[t,v!-2]:s.id.endsWith("-max")?[t,5,v!+3]:[t,v])}));
+      await e.updateComplete;
+      await e._setupChart();
+    });
     await expect.poll(()=>chart.evaluate((e:any)=>e.chart?.getOption()?.series?.map((s:any)=>s.type))).toEqual(["bar"]);
     await expect(label).toHaveText(/4\s(heures|hours)/);
     await expect(nativeLabel).toBeHidden();
