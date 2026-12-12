@@ -400,7 +400,8 @@ for(const native of [false,true])test("transfer and diagnostics use right-aligne
  const rows=editor.locator(".native-transfer :is(.transfer-inline-actions,.mha-card-actions)");
  const checkRows=async()=>{
   for(const row of await rows.all()){
-   await expect(row).toHaveCSS("justify-content","flex-end");
+   await expect(row).toHaveCSS("display","flex");
+   await expect(row).toHaveCSS("justify-content",/^(flex|flow)-end$/);
    const box=await row.boundingBox();
    const last=await row.locator(":scope > :is(button,ha-button)").last().boundingBox();
    const padding=await row.evaluate(e=>parseFloat(getComputedStyle(e).paddingRight));
@@ -422,7 +423,8 @@ for(const native of [false,true])test("transfer and diagnostics use right-aligne
  await navigate(page,"diagnostic");
  const footer=editor.locator(".mha-card-actions");
  await expect(footer).toHaveCount(1);
- await expect(footer).toHaveCSS("justify-content","flex-end");
+ await expect(footer).toHaveCSS("display","flex");
+ await expect(footer).toHaveCSS("justify-content",/^(flex|flow)-end$/);
  await expect(footer.locator(":scope > :is(button,ha-button)")).toHaveCount(3);
  await expect(footer.locator(":scope > :is(button,ha-button)").last()).toHaveText("Reset this device");
 });

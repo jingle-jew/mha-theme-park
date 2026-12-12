@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { base, connect, login } from "./provision.mjs";
 
@@ -38,8 +41,11 @@ const fixture={revision:7,enabled:true,entries:{
   "cards.opacity":{apply:"frontend",value:0}
 }};
 const browser=await chromium.launch();
+let context,page;
 try{
- const page=await browser.newPage({baseURL:base});
+ context=await browser.newContext({baseURL:base});
+ await context.tracing.start({screenshots:true,snapshots:true});
+ page=await context.newPage();
  await page.addInitScript(({auth,key,fixture})=>{
   if(!localStorage.getItem("hassTokens"))localStorage.setItem("hassTokens",JSON.stringify(auth));
   // Seed exactly once per browser context; do not recreate missing storage
@@ -50,13 +56,16 @@ try{
   }
  },{auth:first.auth,key,fixture});
  const assertLocal=async()=>{
-  await page.waitForFunction(()=>getComputedStyle(document.documentElement).getPropertyValue("--primary-color").trim()==="#137970");
   assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),fixture);
+  await page.waitForFunction(()=>getComputedStyle(document.documentElement).getPropertyValue("--primary-color").trim()==="#137970");
  };
  await page.goto("/lab-main/main");
  await assertLocal();
  first.ws.close();
- execFileSync(engine,["restart",name],{stdio:"inherit"});
+ // Keep the Playwright transport responsive while Core closes browser sockets.
+ const restarted=await promisify(execFile)(engine,["restart",name]);
+ process.stdout.write(restarted.stdout);
+ process.stderr.write(restarted.stderr);
  const second=await ready();
  try{
   assert.deepEqual(second.snapshot,first.snapshot,"The legacy migration snapshot must remain unchanged across restart");
@@ -64,6 +73,28 @@ try{
   await assertLocal();
   console.log("Browser-local sparse preferences survived an isolated Core restart; legacy snapshot unchanged.");
  }finally{second.ws.close();}
+ await context.tracing.stop();
+}catch(error){
+ // A failed pre-suite probe otherwise leaves no artifact to distinguish lost
+ // storage, a disconnected native HA page and an unapplied appearance effect.
+ try{
+  const output=join(process.env.MHA_TEST_OUTPUT??"test-results","persistence");
+  await mkdir(output,{recursive:true});
+  if(page){
+   const state=await page.evaluate(key=>{
+    const hass=document.querySelector("home-assistant")?.hass;
+    return {url:location.href,connected:hass?.connection?.connected,user:hass?.user?.id,
+     version:hass?.config?.version,bootstrap:!!customElements.get("mha-theme-park-panel"),
+     primary:getComputedStyle(document.documentElement).getPropertyValue("--primary-color").trim(),
+     stored:localStorage.getItem(key),seeded:sessionStorage.getItem("mha-persistence-seeded")};
+   },key).catch(()=>({pageUnavailable:true}));
+   console.error("Persistence probe state:",JSON.stringify(state));
+   await writeFile(join(output,"state.json"),JSON.stringify(state,null,2));
+   await page.screenshot({path:join(output,"failure.png"),timeout:5000}).catch(()=>{});
+  }
+  await context?.tracing.stop({path:join(output,"trace.zip")}).catch(()=>{});
+ }catch(diagnosticError){console.error("Unable to save persistence diagnostics:",diagnosticError);}
+ throw error;
 }finally{
  first.ws.close();
  await browser.close();

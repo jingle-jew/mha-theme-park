@@ -225,3 +225,11 @@ The isolated update-all test now waits for both the click and the completion of 
 Local validation on the loopback-only Core 2026.12.2 laboratory passes all five targeted scenarios: dialog brightness, calendar settings, module activation/reset, native-page wallpapers, and update confirmation. Type checking, all 121 unit tests, the build, archive integrity and SHA-256 checks pass. These changes affect test tooling and tests; Safari on Apple hardware and physical Companion devices remain unverified.
 
 The confirmation scenario additionally passes ten consecutive runs per engine (30/30 executions across Chromium, Firefox and WebKit), without retries.
+
+### Chromium CSSOM and lifecycle follow-up
+
+The first 1.66.0 matrix passes all Firefox and WebKit jobs on both Core versions without reruns. Chromium 160 serializes `justify-content: flex-end` as `flow-end`; [Chromium's alignment change](https://issues.chromium.org/issues/555299635) defines these as aliases. Alignment checks accept only those two spellings, additionally require flex layout, and retain the existing measured edge/overflow assertions and tolerances. All four affected Chromium scenarios pass locally.
+
+The native Map overview renders nothing when its location-entity snapshot is empty. Its test now waits for the lab's real `zone.home` coordinates and opens Map through HA's native sidebar, including the native `/map/0` default route. Appearance, layout and restoration checks are unchanged. This scenario passes locally on all three engines.
+
+One main/Chromium persistence probe timed out after the lab container restart while the corresponding dev probe passed. The probe now restarts the owned container asynchronously so Node can continue servicing Playwright transport, checks stored data before waiting for its visual effect, and saves state, screenshot and trace artifacts on failure. It still uses the same browser context, never reseeds missing data, verifies the unchanged legacy snapshot, and retains the original CSS wait budget. A separate local diagnostic passed across a real Core restart via HA's native restart service; the local container CLI was unresponsive, so the exact container-restart probe must pass in CI.

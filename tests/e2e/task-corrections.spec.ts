@@ -9,9 +9,19 @@ test("map and native settings use reversible MHA styles", async ({ page }) => {
   const initial=(await read()).entries;
   const setting = (value: string | boolean) => ({ value, apply: "frontend" as const });
   await page.addInitScript(a => localStorage.setItem("hassTokens", JSON.stringify(a)), auth);
+  const openMap = async () => {
+    // HA's native overview renders nothing without location entities. Navigate
+    // from a ready HA state instead of mounting Map during a cold state fetch.
+    await page.waitForFunction(() => {
+      const zone=(document.querySelector("home-assistant") as any)?.hass?.states?.["zone.home"];
+      return typeof zone?.attributes.latitude==="number" && typeof zone?.attributes.longitude==="number";
+    });
+    await page.locator("ha-sidebar").getByRole("link",{name:/^(Map|Carte)$/}).click();
+    await expect(page).toHaveURL(url=>/^\/map(?:\/0)?$/.test(url.pathname));
+  };
   try {
     await save({});
-    await page.goto("/map");
+    await openMap();
     const map = page.locator("hui-map-card ha-map").first();
     const overview = page.locator("hui-map-overview .panel").first();
     await expect(map).toBeVisible();
@@ -31,7 +41,7 @@ test("map and native settings use reversible MHA styles", async ({ page }) => {
     await expect(about).toHaveCSS("color", "rgb(170, 187, 204)");
     await save({});
     await expect(about).not.toHaveCSS("color", "rgb(170, 187, 204)");
-    await page.goto("/map");
+    await openMap();
     await expect.poll(async () => Math.round((await map.boundingBox())?.x ?? 0)).toBe(Math.round(nativeLeft));
   } finally { await save(initial); socket.close(); }
 });
