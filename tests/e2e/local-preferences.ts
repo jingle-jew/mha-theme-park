@@ -4,6 +4,10 @@ import type {Application,Entries,Values} from "../../frontend/src/registry";
 import type {LabSocket} from "../lab/provision.mjs";
 const registry=JSON.parse(readFileSync(new URL("../../custom_components/mha_theme_park/registry.json",import.meta.url),"utf8")) as Record<string,{application?:Application}>;
 export type LocalDocument={revision:number;enabled:boolean;entries:Entries};
+export async function coreVersion(page:Page):Promise<string>{
+  await page.waitForFunction(()=>!!(document.querySelector("home-assistant") as any)?.hass?.config?.version);
+  return page.evaluate(()=>(document.querySelector("home-assistant") as any).hass.config.version);
+}
 export async function readLocal(page:Page):Promise<LocalDocument>{
   await page.waitForFunction(()=>!!(document.querySelector("home-assistant") as any)?.hass?.user?.id);
   return page.evaluate(()=>{

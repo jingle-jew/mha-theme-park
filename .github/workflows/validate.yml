@@ -49,6 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.11.3", "2026.12.2"]
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     env:
       MHA_HA_VERSION: ${{ matrix.ha }}
@@ -61,13 +62,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: scripts/start-lab.sh installed
       - run: node tests/lab/provision.mjs --install
-      - run: node tests/lab/persistence.mjs
-      - run: npm run test:e2e
+      - if: matrix.browser == 'chromium'
+        run: node tests/lab/persistence.mjs
+      - run: npm run test:e2e -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ha-${{ matrix.ha }}-test-results
+          name: ha-${{ matrix.ha }}-${{ matrix.browser }}-test-results
           path: test-results/

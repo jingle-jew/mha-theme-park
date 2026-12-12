@@ -1,4 +1,4 @@
-import {readLocal,writeLocal} from "./local-preferences";
+import {coreVersion,readLocal,writeLocal} from "./local-preferences";
 import {chooseColor,expectSwatch,setVisualSlider,visualSlider} from "./visual-controls";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -704,7 +704,7 @@ test("native task list styling preserves navigation and create actions", async (
   await write(page, { "native.todo": setting(true, "frontend") });
   await page.goto("/todo");
   const panel = page.locator("ha-panel-todo");
-  test.skip(await page.evaluate(()=>String((document.querySelector("home-assistant") as any)?.hass?.config?.version).startsWith("2026.11.")),"Legacy HA task lists retain their native fallback; this scenario covers the new list components.");
+  test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy HA task lists retain their native fallback; this scenario covers the new list components.");
   const rows = panel.locator("ha-list-base[slot=pane] ha-list-item-button");
   await expect(rows.first()).toBeVisible();
   const selected = panel.locator("ha-list-item-button.selected");

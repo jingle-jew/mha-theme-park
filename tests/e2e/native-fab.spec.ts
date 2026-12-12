@@ -1,4 +1,4 @@
-import {writeValues} from "./local-preferences";
+import {coreVersion,writeValues} from "./local-preferences";
 import {expect,test,type Page,type Locator} from "@playwright/test";
 import {login} from "../lab/provision.mjs";
 
@@ -20,7 +20,7 @@ test("floating creation buttons have opaque backing in all styles without affect
   await page.setViewportSize({width:1280,height:840});
   for(const path of ["/calendar","/todo"]){
     await page.goto(path);
-    test.skip(await page.evaluate(()=>String((document.querySelector("home-assistant") as any)?.hass?.config?.version).startsWith("2026.11.")),"Legacy creation controls retain native fallback.");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy creation controls retain native fallback.");
     const panel=page.locator("ha-panel-"+path.slice(1));
     const buttons=[panel.locator('ha-button[slot="pane-footer"]'),panel.locator(path==="/calendar"?'ha-full-calendar ha-button[slot="fab"]':'ha-button.fab')];
     for(const b of buttons)await expect(b).toBeVisible();

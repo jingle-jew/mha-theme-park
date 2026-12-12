@@ -5,7 +5,7 @@ import { login } from "../lab/provision.mjs";
 async function gap(group:Locator,selector:string){
   return group.evaluate((e,selector)=>{
     const rects=[...e.querySelectorAll(selector)].filter(n=>n.parentElement===e).map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height).sort((a,b)=>a.left-b.left);
-    return rects.length>=2?Math.round(rects[1]!.left-rects[0]!.right):-999;
+    return rects.length>=2?Math.round(rects[1]!.left-rects[0]!.right)+0:-999;
   },selector);
 }
 test("ordinary action rows receive reversible spacing without separating segmented buttons",async({page})=>{
