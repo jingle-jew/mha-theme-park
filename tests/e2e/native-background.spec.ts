@@ -14,10 +14,11 @@ test("global wallpaper covers native pages, filters consistently and restores na
   const base:Entries={"module.background.suspended":entry(false),"background.kind":entry("solid"),"background.color":entry("#2468a0"),"background.dim":entry(0),"background.blur":entry("0px"),"module.global.suspended":entry(false),"native.settingsCards":entry(true)};
   await local.write(base);
   const panel=page.locator("home-assistant-main partial-panel-resolver");
+  const app=page.locator("home-assistant-main");
   for(const path of ["/config","/config/integrations","/config/automation/dashboard","/config/system","/history","/logbook","/todo","/calendar","/media-browser/browser","/developer-tools/state","/mha-theme-park/background"]){
    await page.goto(path);await expect(panel).toBeVisible();
-   await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").backgroundColor)).toBe("rgb(36, 104, 160)");
-   await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").pointerEvents)).toBe("none");
+   await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").backgroundColor)).toBe("rgb(36, 104, 160)");
+   await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").pointerEvents)).toBe("none");
    if(path==="/calendar") {
     await expect(page.locator("ha-full-calendar #calendar")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect.poll(async()=>{const [r,,b]=await marginPixel();return b!-r!;}).toBeGreaterThan(70);
@@ -45,19 +46,20 @@ test("global wallpaper covers native pages, filters consistently and restores na
   await expect.poll(marginPixel).toEqual([36,104,160]);
   await page.setViewportSize({width:390,height:844});
   await local.write({...base,"background.kind":entry("gradient"),"background.end":entry("#112233"),"background.angle":entry(0),"background.blur":entry("8px"),"background.dim":entry(50)});
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").backgroundImage)).toContain("linear-gradient(0deg");
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").filter)).toBe("blur(8px)");
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").backgroundImage)).toContain("0.5");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").backgroundImage)).toContain("linear-gradient(0deg");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").filter)).toBe("blur(8px)");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").backgroundImage)).toContain("0.5");
   await local.write({...base,"background.kind":entry("image"),"background.image":entry("/static/icons/favicon-192x192.png")});
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").backgroundImage)).toContain("/static/icons/favicon-192x192.png");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").backgroundImage)).toContain("/static/icons/favicon-192x192.png");
   await local.write({...base,"module.background.suspended":entry(true)});
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").content)).toBe("none");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").content)).toBe("none");
   await local.write({});
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").content)).toBe("none");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").content)).toBe("none");
   await expect.poll(marginPixel).not.toEqual([36,104,160]);
   await local.write(base);await page.goto("/lab-main/main");
   const wallpaper=page.locator("hui-root hui-view-background");await expect(wallpaper).toBeAttached();
   await expect.poll(()=>wallpaper.evaluate(e=>getComputedStyle(e).getPropertyValue("--view-background").trim())).toBe("#2468a0");
-  await expect.poll(()=>panel.evaluate(e=>getComputedStyle(e,"::after").content)).toBe("none");
+  await expect.poll(()=>app.evaluate(e=>getComputedStyle(e,"::before").backgroundColor)).toBe("rgb(36, 104, 160)");
+  await expect(wallpaper).toHaveCSS("opacity","0");
  }finally{ws.close();}
 });

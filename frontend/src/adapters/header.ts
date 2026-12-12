@@ -268,6 +268,45 @@ export function nativeHeaderRules(root: ShadowRoot, values: Values, floating: bo
   return headerRules(values, floating, target);
 }
 
+/** Native scroll containers normally begin below their toolbar, so there is
+ * nothing for a translucent header to reveal or blur. Opt in only for explicit
+ * translucent/blurred headers and known single-pane scroll layouts. Padding
+ * preserves the initial content position and the native scroll range. */
+export function nativeHeaderScrollRules(root: ShadowRoot, values: Values): string {
+  if (!nativeHeaderTarget(root)) return "";
+  const opacity = values["header.opacity"], blur = values["header.blur"], color = values["header.color"];
+  const translucentColor = typeof color === "string" && (color === "transparent" ||
+    /^#[\da-f]{3}[\da-e]$/i.test(color) || /^#[\da-f]{6}(?!ff$)[\da-f]{2}$/i.test(color));
+  if (!(typeof opacity === "number" && opacity < 100) &&
+    !(typeof blur === "string" && parseFloat(blur) > 0) && !translucentColor) return "";
+  const height = `calc(var(--header-height,56px) + ${pageHeaderTop})`;
+  switch (root.host.localName) {
+    case "ha-top-app-bar-fixed":
+    case "ha-two-pane-top-app-bar-fixed":
+      // Split panes own independent scrolling and retain their native layout.
+      return `.top-app-bar-fixed-adjust:not(.top-app-bar-fixed-adjust--pane) {
+        top:0!important;
+        padding-top:calc(var(--total-top-app-bar-height,0px) + ${pageHeaderTop})!important;
+        scroll-padding-top:calc(var(--total-top-app-bar-height,0px) + ${pageHeaderTop});
+      }`;
+    case "hass-subpage":
+      return `.toolbar:has(+ .content:not(.not-scrollable)) {
+        position:absolute;top:0;inset-inline:0;z-index:4;
+      }
+      .content:not(.not-scrollable) {
+        box-sizing:border-box;
+        height:calc(100% - 1px - var(--safe-area-inset-bottom,0px))!important;
+        padding-top:${height}!important;scroll-padding-top:${height};
+      }`;
+    case "hass-tabs-subpage":
+      return `.toolbar:has(+ .container:not(:has(> .pane))) { position:absolute;top:0;inset-inline:0;z-index:4; }
+      .container:not(:has(> .pane)) { height:100%!important; }
+      .container:not(:has(> .pane)) > .content { padding-top:${height}!important;scroll-padding-top:${height}; }`;
+    default:
+      return "";
+  }
+}
+
 export const nativeHeaderBandRules = `
   @media (min-width:871px) {
     [data-mha-native-header-band] {

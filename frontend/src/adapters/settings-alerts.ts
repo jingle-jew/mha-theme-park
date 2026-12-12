@@ -61,6 +61,21 @@ export class SettingsAlerts {
   #memory=new Map<string,boolean>();
   #duration=220;
   #serial=0;
+  #path=location.pathname;
+
+  constructor(){
+    const navigate=()=>{
+      if(location.pathname===this.#path)return;
+      this.#path=location.pathname;
+      this.#memory.clear();
+      for(const entry of this.#cards.values()){
+        entry.open=false;
+        this.#render(entry,false);
+      }
+    };
+    window.addEventListener("location-changed",navigate);
+    window.addEventListener("popstate",navigate);
+  }
 
   apply(hosts:ReadonlySet<HTMLElement>,values:Values,user:string,language:string,hass?:Hass):number{
     if(values["native.collapsibleAlerts"]!==true){this.clear();return 0;}
@@ -98,7 +113,6 @@ export class SettingsAlerts {
           const mounted=entry;
           button.addEventListener("click",()=>{
             mounted.open=!mounted.open;this.#memory.set(key,mounted.open);
-            try{localStorage.setItem(key,mounted.open?"1":"0");}catch{/* blocked storage: keep in memory */}
             this.#render(mounted,true);
           });
           card.dataset.mhaAlert=kind;body.dataset.mhaAlertContent="";
@@ -134,7 +148,7 @@ export class SettingsAlerts {
 
   #read(key:string){
     if(this.#memory.has(key))return this.#memory.get(key)!;
-    try{return localStorage.getItem(key)==="1";}catch{return false;}
+    return false;
   }
 
   #label(entry:Card){

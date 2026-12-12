@@ -18,16 +18,18 @@ export function pageBackgroundRules(root: ShadowRoot, values: Values): string {
   const host=root.host, name=host.localName;
   if (acrossShadow(host,"ha-panel-lovelace,ha-panel-home,ha-sidebar,notification-drawer,ha-dialog,wa-dialog")) return "";
   if (name==="home-assistant-main") {
-    const panel='partial-panel-resolver:not(:has(> :is(ha-panel-lovelace,ha-panel-home)))';
     const veil=`linear-gradient(rgb(0 0 0 / ${dim??0}%),rgb(0 0 0 / ${dim??0}%))`;
     return `
-      ${panel} { isolation:isolate; }
-      ${panel}::after {
-        content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-        background:${veil},${paint??"var(--primary-background-color)"};
+      :host { isolation:isolate; }
+      :host::before {
+        content:""; position:fixed; z-index:-1; pointer-events:none;
+        inset:var(--mha-frame-top,0px) var(--mha-frame-right,0px) var(--mha-frame-bottom,0px) var(--mha-frame-left,0px);
+        border-radius:var(--mha-frame-radius,0px);
+        background:${veil},${paint??"var(--ha-panel-background,var(--primary-background-color))"};
         background-position:center; background-size:cover; background-repeat:no-repeat;
         filter:blur(${blur??"0px"});
       }
+      partial-panel-resolver::before { background:transparent!important; }
     `;
   }
   if (name==="ha-full-calendar" && acrossShadow(host,"ha-panel-calendar"))

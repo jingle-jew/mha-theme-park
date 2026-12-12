@@ -6,7 +6,7 @@ import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, pageHeaderGeometry } from "./header";
+import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { profileModeRules } from "./profile-mode";
@@ -125,6 +125,10 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
     ["hui-view-background", css({
       "--view-background": background,
       "--view-background-opacity": background ? "1" : undefined,
+      // The application shell paints an explicit wallpaper once across the
+      // panel and sidebar. Keep the native component and its configuration
+      // intact without painting its dimming/transparent layers a second time.
+      opacity: background !== undefined ? "0" : undefined,
       "background-size": background ? "cover" : undefined,
       "background-position": background ? "center" : undefined,
       filter: blur === undefined ? undefined : `blur(${blur})`,
@@ -338,5 +342,6 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
-      name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "");
+      name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
+    (flags.header ? nativeHeaderScrollRules(root, values) : "");
 }

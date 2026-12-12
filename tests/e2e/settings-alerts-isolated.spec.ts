@@ -5,7 +5,7 @@ declare global {interface Window {alertLab:{actions:number;links:string[];calls:
 let server:ViteDevServer,url:string;
 test.beforeAll(async()=>{server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0},logLevel:"error"});await server.listen();url="http://127.0.0.1:"+(server.httpServer!.address() as AddressInfo).port+"/tests/lab/settings-alerts.html";});
 test.afterAll(async()=>{await server?.close();});
-test("native alert cards are independent, accessible, persistent and reversible",async({page})=>{
+test("native alert cards are independent, accessible and reversible",async({page})=>{
   await page.goto(url);
   const card=(kind:string)=>page.locator("ha-config-dashboard [data-mha-alert="+kind+"]");
   const repair=card("repairs"),update=card("updates");
@@ -32,7 +32,8 @@ test("native alert cards are independent, accessible, persistent and reversible"
   await expect(toggle("repairs")).toHaveAttribute("aria-label","Afficher ou masquer : 9 corrections");
   await expect(toggle("repairs")).toHaveCount(1);
   await page.reload();
-  await expect(toggle("repairs")).toHaveAttribute("aria-expanded","true");
+  await expect(toggle("repairs")).toHaveAttribute("aria-expanded","false");
+  await toggle("repairs").click();
   await expect(toggle("updates")).toHaveAttribute("aria-expanded","false");
   await page.evaluate(()=>window.alertLab.counts(0,8));
   await expect(repair).toHaveCount(0);
@@ -155,3 +156,15 @@ test("only leading settings icons translate while text and trailing controls sta
   await page.evaluate(()=>window.alertLab.motion(false));
   await expect(row.locator('[part="start"]')).toHaveCSS("transform","none");
 });
+
+ test("navigation closes both alert cards even when the dashboard stays mounted",async({page})=>{
+  await page.goto(url);
+  const toggles=page.locator("[data-mha-alert-toggle]");
+  await toggles.nth(0).click();await toggles.nth(1).click();
+  await page.evaluate(()=>{history.pushState({},"","/other");window.dispatchEvent(new Event("location-changed"));});
+  await expect(toggles.nth(0)).toHaveAttribute("aria-expanded","false");
+  await expect(toggles.nth(1)).toHaveAttribute("aria-expanded","false");
+  await page.evaluate(()=>{history.pushState({},"","/tests/lab/settings-alerts.html");window.dispatchEvent(new Event("location-changed"));});
+  await expect(toggles.nth(0)).toHaveAttribute("aria-expanded","false");
+  await expect(toggles.nth(1)).toHaveAttribute("aria-expanded","false");
+ });
