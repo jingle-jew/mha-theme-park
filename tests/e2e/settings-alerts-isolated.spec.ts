@@ -172,6 +172,11 @@ test("only leading settings icons translate while text and trailing controls sta
  test("update all confirms and sends eligible updates to Home Assistant",async({page})=>{
   await page.goto(url+"?full");
   await page.locator("[data-mha-alert=updates] [data-mha-alert-toggle]").click();
+  // The footer can have a stable box while its parent is still expanding and
+  // clipping it. Wait for the real expansion before sending the pointer click.
+  const content=page.locator("[data-mha-alert=updates] [data-mha-alert-content]");
+  await expect(content).toBeVisible();
+  await expect(content).not.toHaveAttribute("data-mha-alert-moving","");
   const button=page.locator("[data-mha-update-all]");
   await expect(button).toHaveText("Tout mettre à jour");
   const confirm = async (accept: boolean) => {
