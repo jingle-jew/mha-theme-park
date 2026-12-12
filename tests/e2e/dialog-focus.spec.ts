@@ -48,6 +48,13 @@ test("pointer focus is inert with empty preferences, hidden while styling is act
   const shadow = await badge.evaluate(e => getComputedStyle(e).boxShadow);
   const closeDrawer = page.locator("notification-drawer ha-icon-button-prev");
   const closeMoreInfo = page.locator("ha-more-info-dialog ha-icon-button[slot=headerNavigationIcon]").first();
+  const closeInfo = async () => {
+    await closeMoreInfo.click({timeout:8000});
+    await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+    // HA completes its asynchronous URL cleanup after the host becomes hidden.
+    // Wait before moving focus or navigating to another page.
+    await expect(page).toHaveURL(url=>!url.searchParams.has("more-info-entity-id"));
+  };
 
   await row.click();
   await expect(closeDrawer).toBeVisible();
@@ -56,8 +63,10 @@ test("pointer focus is inert with empty preferences, hidden while styling is act
   await expect.poll(() => hiddenRing(row)).toBe(true);
   await expect.poll(() => row.evaluate(e => e.matches(":focus-within"))).toBe(true);
   await badge.click();
-  await closeMoreInfo.click({timeout:8000});
-  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  await closeInfo();
+  // The host can become invisible before HA completes its close transition
+  // and restores focus. Starting keyboard navigation then races that restore.
+  await expect(badge).toBeFocused();
   await expect(badgeHost).toHaveAttribute(marker, "");
   await expect(badge).toHaveCSS("border-color", border);
   await expect(badge).toHaveCSS("box-shadow", shadow);
@@ -86,8 +95,7 @@ test("pointer focus is inert with empty preferences, hidden while styling is act
   await expect.poll(() => badge.evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe("rgb(255, 255, 255)");
   const soft = await badge.evaluate(e => getComputedStyle(e).backgroundColor);
   await badge.click();
-  await closeMoreInfo.click({timeout:8000});
-  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  await closeInfo();
   await expect(badgeHost).toHaveAttribute(marker, "");
   await expect(badge).toHaveCSS("background-color", soft);
   await expect(badge).toHaveCSS("border-color", border);
@@ -97,13 +105,11 @@ test("pointer focus is inert with empty preferences, hidden while styling is act
   await expect(badgeHost).not.toHaveAttribute(marker, "");
   await expect(badgeHost.locator("style[data-mha=pointer-focus]")).toHaveCount(0);
   await badge.click();
-  await closeMoreInfo.click({timeout:8000});
-  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  await closeInfo();
   await expect(badgeHost).not.toHaveAttribute(marker, "");
   await preferences(page,styling);
   await badge.click();
-  await closeMoreInfo.click({timeout:8000});
-  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  await closeInfo();
   await expect(badgeHost).toHaveAttribute(marker, "");
 
   // Native settings update rows use the same component as Notifications.
@@ -123,8 +129,7 @@ test("pointer focus is inert with empty preferences, hidden while styling is act
   const updateRow = page.locator("#focus-test-update ha-list-item-button");
   await expect(updateRow).toBeVisible();
   await updateRow.click();
-  await closeMoreInfo.click({timeout:8000});
-  await expect(page.locator("ha-more-info-dialog")).not.toBeVisible();
+  await closeInfo();
   await expect(updateRow).toHaveAttribute(marker,"");
   await expect.poll(() => hiddenRing(updateRow)).toBe(true);
   await page.keyboard.press("Tab");
