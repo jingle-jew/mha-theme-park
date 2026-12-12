@@ -19,6 +19,16 @@ export function detailValue(event: Event): unknown {
 export function fieldValue(event: Event): unknown {
   return (event.currentTarget as (EventTarget & { value?: unknown }) | null)?.value;
 }
+/** The nested native input can emit before ha-input synchronizes its value.
+ * Read the edited text from the event path, falling back to the public host. */
+export function textFieldValue(event: Event): unknown {
+  for (const target of event.composedPath?.() ?? []) {
+    if (target === event.currentTarget) break;
+    const field = target as EventTarget & { localName?: string; value?: unknown };
+    if ((field.localName === "input" || field.localName === "wa-input") && typeof field.value === "string") return field.value;
+  }
+  return fieldValue(event);
+}
 export function checkedValue(event: Event): unknown {
   return (event.currentTarget as (EventTarget & { checked?: unknown }) | null)?.checked;
 }

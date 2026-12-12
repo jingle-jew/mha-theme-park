@@ -3,7 +3,7 @@ import { live } from "lit/directives/live.js";
 import { ref } from "lit/directives/ref.js";
 import type { Hass } from "../../ha";
 import type { NativeCompatibility, SelectorKind } from "./compatibility";
-import { booleanValue, checkedValue, detailValue, fieldValue, numberValue, rgbValue, stringValue, valueHandler, type Decoder } from "./events";
+import { booleanValue, checkedValue, detailValue, fieldValue, textFieldValue, numberValue, rgbValue, stringValue, valueHandler, type Decoder } from "./events";
 
 export interface Field<T> {
   id: string;
@@ -28,17 +28,22 @@ export type Choice = { value: string; label: string };
 type SliderField = Field<number> & { min: number; max: number; step?: number; tooltip?: boolean };
 
 export function input(ui: NativeCompatibility, field: InputField): TemplateResult {
-  const change = valueHandler(field.value, stringValue, fieldValue, field.changed, field.disabled);
+  const change = valueHandler(field.value, stringValue, textFieldValue, field.changed, field.disabled);
+  // Unlike live(), Lit's normal property binding does not write the same
+  // model value back on every render. Keep uncommitted native text and its
+  // selection intact while HA state/preview updates rerender the editor.
   return ui.available("ha-input") ? html`
-    <ha-input id=${field.id} .accessibleLabel=${field.label} .type=${field.type ?? "text"} .value=${live(field.value)}
+    <ha-input id=${field.id} .accessibleLabel=${field.label} .type=${field.type ?? "text"} .value=${field.value}
       .placeholder=${field.placeholder ?? ""} .min=${field.min} .max=${field.max}
       .step=${field.step ?? "any"} .inputmode=${field.inputmode ?? ""} .inputSuffix=${field.suffix ?? ""} .spellcheck=${false} .disabled=${!!field.disabled} .invalid=${!!field.invalid}
       aria-describedby=${field.description ? field.id+"-description" : nothing}
-      @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}></ha-input>` : html`
-    <input aria-label=${field.label} id=${field.id} type=${field.type ?? "text"} .value=${live(field.value)}
+      @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}
+      @focusout=${field.commitOnChange ? change : nothing}></ha-input>` : html`
+    <input aria-label=${field.label} id=${field.id} type=${field.type ?? "text"} .value=${field.value}
       placeholder=${field.placeholder ?? ""} min=${field.min ?? nothing} max=${field.max ?? nothing}
       step=${field.step ?? "any"} inputmode=${field.inputmode ?? nothing} ?disabled=${field.disabled} aria-invalid=${!!field.invalid}
-      aria-describedby=${field.description ? field.id+"-description" : nothing} @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}>`;
+      aria-describedby=${field.description ? field.id+"-description" : nothing} @input=${field.commitOnChange ? nothing : change} @change=${field.commitOnChange ? change : nothing}
+      @focusout=${field.commitOnChange ? change : nothing}>`;
 }
 
 export function select(ui: NativeCompatibility, field: Field<string> & { choices: readonly Choice[] }): TemplateResult {

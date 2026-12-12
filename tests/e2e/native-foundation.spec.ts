@@ -66,3 +66,31 @@ test("foundation fallback preserves typed values and disabled behavior",async({p
   await expect(fixture.locator("#native-text")).toBeDisabled();
   await expect(fixture.getByRole("button",{name:"Open dialog"})).toBeDisabled();
 });
+
+for (const fallback of [false, true]) test(`text edits survive renders, selection and external replacements (${fallback ? "fallback" : "native"})`, async ({ page }) => {
+  const fixture = await mount(page, fallback);
+  const field = fixture.locator(fallback ? "#native-text" : "#native-text input");
+  const rerender = () => fixture.evaluate(async (e: any) => { e.requestUpdate(); await e.updateComplete; });
+  await field.fill("alpha omega");
+  await expect.poll(() => fixture.evaluate((e: any) => e.values.text)).toBe("alpha omega");
+  await field.evaluate((node: HTMLInputElement) => node.setSelectionRange(6, 11));
+  await rerender();
+  expect(await field.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd])).toEqual([6, 11]);
+  await page.keyboard.insertText("beta");
+  await expect.poll(() => fixture.evaluate((e: any) => e.values.text)).toBe("alpha beta");
+  await field.evaluate((node: HTMLInputElement) => node.setSelectionRange(6, 6));
+  for (const char of "new ") {
+    await page.keyboard.insertText(char);
+    await rerender();
+  }
+  await expect(field).toHaveValue("alpha new beta");
+  expect(await field.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd])).toEqual([10, 10]);
+  await field.fill("");
+  await expect.poll(() => fixture.evaluate((e: any) => e.values.text)).toBe("");
+  await rerender();
+  await expect(field).toHaveValue("");
+  await fixture.evaluate(async (e: any) => { e.programmatic(); await e.updateComplete; });
+  await expect(field).toHaveValue("external");
+  await fixture.evaluate(async (e: any) => { e.values.text = ""; e.requestUpdate(); await e.updateComplete; });
+  await expect(field).toHaveValue("");
+});
