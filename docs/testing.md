@@ -15,7 +15,7 @@ The full matrix below records checkpoint `4b9bf68`. Subsequent mobile settings c
 | 2026.12.0 | 155 passed | 154 passed, 1 skipped | 154 passed, 1 skipped | Complete suite after corrected reruns |
 | 2026.11.3 | 12 passed | 12 passed | 12 passed | Essential scenarios after corrected reruns |
 
-The 499 distinct successful browser/Core combinations include real HA scenarios and isolated DOM fixtures. The touch scenario is Chromium-only. TypeScript checking, 115 Vitest tests, 9 Python tests on each Core, persistence after Core restart on each version, Hassfest, npm audit and reproducible archive checks pass. The final corrected regression group passes 18/18; initial failures and reruns are recorded in the [detailed report](public-beta-validation.md), with exact versions and archive hashes.
+The 499 distinct successful browser/Core combinations include real HA scenarios and isolated DOM fixtures. The touch scenario is Chromium-only. TypeScript checking, 115 Vitest tests, 9 Python tests on each Core, persistence after Core restart on each version, Hassfest, npm audit and reproducible archive checks pass. The final corrected regression group passes 18/18; initial failures and reruns are recorded in the [detailed report](development/public-beta-validation.md), with exact versions and archive hashes.
 
 The complete suite was not rerun after every test correction. The older Core received essential coverage, not a complete matrix. Real Safari and physical Companion devices remain untested. Sections below are historical development snapshots, not the beta 15 matrix.
 

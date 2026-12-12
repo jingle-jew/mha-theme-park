@@ -1,6 +1,6 @@
 # Phase 3.6 — Native Styling Cleanup
 
-> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](../architecture.md) and [current testing](../testing.md).
 
 Reference: HA Core 2026.12.0 / official frontend 20261125.4.
 

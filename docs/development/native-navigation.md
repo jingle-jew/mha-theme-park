@@ -1,6 +1,6 @@
 # Phase 3.3 — Native Navigation
 
-> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](architecture.md) and [current testing](testing.md).
+> Historical development report (pre-public beta). Earlier editor layouts, server scopes, dashboard trials and validation results are not current release claims. See [current architecture](../architecture.md) and [current testing](../testing.md).
 
 The editor now uses HA's native top app bar, list navigation, list item buttons,
 cards, icon button and scope button when available. The landing page groups
