@@ -1,5 +1,7 @@
 # Testing
 
+The Theme Park page-width change was checked in a loopback-only Home Assistant Core 2026.12.2 laboratory with Chromium: all 15 pages had a 720 px content column at a 1920 px viewport and a 366 px column at 390 px, without horizontal overflow. A separate Chromium CSS fixture covered widths of 320, 390, 768, 1440 and 1920 px. Type checking, the frontend build and 117 unit tests passed. Physical devices and other browser engines were not checked for this change.
+
 [Français](testing.fr.md)
 
 ## Beta 15 validation — December 11, 2026
