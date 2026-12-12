@@ -420,7 +420,7 @@ test("editor automatically saves, reloads and resets with accessible controls", 
   await openPanel(page);
   await changeTheme(page, "default", false);
   await expand(page,"Couleurs individuelles");
-  await expect(page.getByRole("button", { name: "Brume" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Océan" })).toBeVisible();
   await expand(page,"Rayons individuels");
   await expect(visualSlider(page,"shape-preset")).toBeVisible();
   await expand(page, "Couleurs individuelles");
