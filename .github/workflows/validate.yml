@@ -71,6 +71,9 @@ jobs:
       - run: npm ci
       - run: npm run package
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify fixed WebKit network library
+        if: matrix.browser == 'webkit' && runner.os == 'Linux'
+        run: node scripts/check-webkit-linux.mjs
       - run: scripts/start-lab.sh installed
       - run: node tests/lab/provision.mjs --install
       - if: matrix.browser == 'chromium'

@@ -58,7 +58,7 @@ MHA_HA_URL=http://127.0.0.1:18124 npm run test:e2e
 
 On a fresh Core, restarting also materializes the lab Lovelace dashboard. Tests open that dedicated dashboard.
 
-The official Playwright image `mcr.microsoft.com/playwright:v1.61.0-noble` provides Linux dependencies for Firefox and WebKit. The browser container must be able to reach the lab loopback interface. CI installs these dependencies on Ubuntu.
+The official Playwright image `mcr.microsoft.com/playwright:v1.66.0-noble` provides Linux dependencies for Firefox and WebKit. The browser container must be able to reach the lab loopback interface. CI installs these dependencies on Ubuntu.
 
 ## Traces and criteria
 
@@ -212,3 +212,16 @@ Pixel checks for actual backdrop blur run on Chromium; Linux headless Firefox an
 The complete CI matrix separately covers Core 2026.11.3 and 2026.12.2 with Chromium, Firefox and WebKit, plus Hassfest, Python preference tests, packaging and Chromium persistence checks. Experimental gauge availability remains disabled on the public line and enabled on `dev`. No release or production deployment is part of this stabilization.
 
 The full CI matrix exposed one older combined-effects assertion that still expected dialog surface blur to stack with backdrop blur. The combined dashboard test now checks the independent 8px surface and 12px backdrop explicitly, and also verifies that removing backdrop blur retains the 8px surface blur. This additional combined scenario passes on Chromium, Firefox and WebKit in the 2026.12.2 lab, bringing targeted coverage to 33 passing cases. No tolerance or timeout was increased.
+
+
+## CI networking and confirmation synchronization — December 12, 2026
+
+The documentation-only runs `48978270238` (`main`) and `48978272807` (`dev`) failed in WebKit. Their traces include `Network process crashed`; the old Playwright 1.61.0 Linux bundle contains libsoup 3.6.5. This matches the upstream networking defect tracked in [Playwright #42803](https://github.com/microsoft/playwright/issues/42803), fixed in libsoup 3.6.6 and included in Playwright releases from 1.64 onward.
+
+The test toolchain now pins Playwright and playwright-core to 1.66.0. Installed browsers are Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2. Both Linux WebKit bundles contain libsoup 3.6.6. The Linux WebKit CI jobs verify the bundled library before starting the laboratory, so a missing or older network library fails with an explicit diagnostic.
+
+The isolated update-all test now waits for both the click and the completion of each confirmation response. The cancel path must still make no service call; accepting must still make exactly one eligible native update request. No assertions were removed, no retry was added, and timeouts and geometry/pixel tolerances are unchanged. Historical results above retain their original browser versions.
+
+Local validation on the loopback-only Core 2026.12.2 laboratory passes all five targeted scenarios: dialog brightness, calendar settings, module activation/reset, native-page wallpapers, and update confirmation. Type checking, all 121 unit tests, the build, archive integrity and SHA-256 checks pass. These changes affect test tooling and tests; Safari on Apple hardware and physical Companion devices remain unverified.
+
+The confirmation scenario additionally passes ten consecutive runs per engine (30/30 executions across Chromium, Firefox and WebKit), without retries.

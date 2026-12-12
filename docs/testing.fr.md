@@ -56,7 +56,7 @@ MHA_HA_URL=http://127.0.0.1:18124 npm run test:e2e
 
 Sur un Core neuf, le redémarrage matérialise aussi le dashboard Lovelace du banc. Les tests ouvrent ce dashboard dédié.
 
-L’image officielle Playwright `mcr.microsoft.com/playwright:v1.61.0-noble` fournit les dépendances Linux pour Firefox et WebKit. Le conteneur de navigateur doit pouvoir atteindre la boucle locale du banc. Le job CI installe ces dépendances sur Ubuntu.
+L’image officielle Playwright `mcr.microsoft.com/playwright:v1.66.0-noble` fournit les dépendances Linux pour Firefox et WebKit. Le conteneur de navigateur doit pouvoir atteindre la boucle locale du banc. Le job CI installe ces dépendances sur Ubuntu.
 
 ## Traces et critères
 
@@ -188,3 +188,16 @@ Les scénarios utilisent uniquement le laboratoire en boucle locale Core 2026.12
 Validation : 12 scénarios navigateur ciblés distincts passent après reprises corrigées (quatre par moteur), ainsi que dix scénarios Chromium de régression, 117 tests unitaires, les types et la construction des archives. Le premier test de contenu défilant reproduisait bien le défaut. Les corrections ultérieures du test évitent de mesurer le texte de la barre et reprennent la mesure si WebKit remplace temporairement l’en-tête ; une exécution interrompue par le rechargement du laboratoire a été reprise après vérification de sa disponibilité. Cette couverture est ciblée et ne constitue pas une reprise complète de la matrice bêta précédente.
 
 Après autorisation de déployer ce correctif, le paquet a été installé sur Core 2026.12.2 avec conservation d’une sauvegarde de l’intégration. Les fichiers backend étant identiques, seule l’entrée de configuration Theme Park a été rechargée. Le contrôle natif de configuration a réussi ; l’intégration est chargée sans entrée MHA dans le journal système. Les vérifications en lecture seule confirment les empreintes des 20 fichiers installés et des sept ressources frontend servies, ainsi que la conservation du stockage historique. Les préférences des navigateurs n’ont pas été modifiées. Un rechargement de l’interface est nécessaire ; le rendu sur Safari physique reste à confirmer.
+
+
+## Réseau CI et synchronisation des confirmations — 12 décembre 2026
+
+Les exécutions documentaires `48978270238` (`main`) et `48978272807` (`dev`) échouent sous WebKit. Leurs traces signalent `Network process crashed` ; le paquet Linux de Playwright 1.61.0 contient libsoup 3.6.5. Ces symptômes correspondent au défaut réseau décrit dans [Playwright #42803](https://github.com/microsoft/playwright/issues/42803), corrigé dans libsoup 3.6.6 et intégré à Playwright à partir de la version 1.64.
+
+La chaîne de tests fixe maintenant Playwright et playwright-core à la version 1.66.0 : Chromium 160.0.8195.19, Firefox 162.0 et WebKit 27.2. Les deux paquets WebKit Linux contiennent libsoup 3.6.6. Les jobs WebKit Linux vérifient cette bibliothèque avant de lancer le laboratoire et échouent explicitement si elle manque ou si sa version est trop ancienne.
+
+Le scénario isolé de mise à jour attend désormais la fin du clic et de chaque réponse à la confirmation. L’annulation doit toujours produire zéro appel de service ; l’acceptation doit produire exactement une demande de mise à jour native des éléments éligibles. Aucune assertion n’est supprimée, aucune relance automatique n’est ajoutée et les délais comme les tolérances restent inchangés. Les résultats historiques conservent leurs versions de navigateurs d’origine.
+
+Sur le laboratoire Core 2026.12.2 accessible uniquement en boucle locale, les cinq scénarios ciblés passent : luminosité des dialogues, réglage du calendrier, activation et réinitialisation des modules, fonds des pages natives et confirmation des mises à jour. Le typage, les 121 tests unitaires, le build, l’intégrité des archives et les SHA-256 passent. Les changements portent sur l’outillage de test et les tests ; Safari sur matériel Apple et les appareils Companion physiques restent non vérifiés.
+
+Le scénario de confirmation passe également dix exécutions consécutives par navigateur (30/30 sur Chromium, Firefox et WebKit), sans relance automatique.
