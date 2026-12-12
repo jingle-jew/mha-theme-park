@@ -12,7 +12,7 @@ On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.15-manual.zip
 4. On the **Theme Park** home page, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
 5. Changes are saved automatically on this device. Contextual demonstrations show the selected styles; open your dashboard normally to see them applied.
 
-The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by HACS and Marketplace. Local distribution uses the manual archive. After a GitHub release is published, HACS users can add this repository as a custom Integration repository. This beta is not yet listed in the default HACS catalog. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
+The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by the Marketplace. Local distribution uses the manual archive. After a GitHub release is published, add this repository to the Marketplace from a link. This beta is not yet listed in the default Marketplace catalog. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Customize this device
 

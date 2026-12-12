@@ -35,7 +35,7 @@ browser image). No production instance was modified or restarted.
 ## Results already verified
 
 TypeScript check; 48/48 Vitest tests; 9/9 Python tests on each Core version.
-Manual and HACS archive creation, matching integration contents,
+Manual and Marketplace archive creation, matching integration contents,
 CRC/SHA-256 and deterministic rebuild. No version bump or publication.
 
 Current HA Chromium: all 47 original browser scenarios passed across the
@@ -82,7 +82,7 @@ Actual contrast of arbitrary custom themes is not guaranteed.
 The final package was rebuilt after the mobile width correction and verified
 again. Manual ZIP: 90,363 bytes, SHA-256
 d7ba74b1d024fbbc986e0377fddb5739de4fc00807e75cfaae47b9f5e5073733.
-HACS ZIP: 89,109 bytes, SHA-256
+Marketplace ZIP: 89,109 bytes, SHA-256
 005e47732a1fa6d09086d1790bb555763aff6f81db5cdbb6261e4d86adb27187.
 
 Final total: 48 TypeScript + 18 Python executions + 159 applicable
