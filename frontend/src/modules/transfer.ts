@@ -1,6 +1,6 @@
 import { sameValue } from "../draft";
 import { setting, validValue, migrateScreensaverEntries, type Entries, type Entry } from "../registry";
-import { moduleIds, moduleOf, type ModuleId } from "./registry";
+import { moduleAvailable, moduleIds, moduleOf, type ModuleId } from "./registry";
 import type { DocumentKey } from "../preferences";
 import { cssNameForKey } from "../advanced/validation";
 import { directPreference } from "../advanced/catalog";
@@ -21,6 +21,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
 export function makePreset(name: string, entries: Entries, selected: readonly ModuleId[]): Preset {
   const modules: Preset["modules"] = {};
   for (const id of selected) {
+    if (!moduleAvailable(id)) continue;
     const preferences = Object.fromEntries(Object.entries(entries).filter(([key]) => moduleOf(key) === id));
     if (Object.keys(preferences).length) modules[id] = { preferences };
   }
@@ -64,6 +65,7 @@ export function parsePreset(text: string): Preset {
       preferences[key] = { value: raw.value, apply: raw.apply };
     }
   }
+  for (const id of moduleIds) if (!moduleAvailable(id)) delete modules[id];
   return { format: "mha-theme-park-preset", schemaVersion: 1, name: data.name, modules,
     ...(migratedCardRadius && !Object.hasOwn(data.modules, "shapes") ? { partialModules: ["shapes"] as ModuleId[] } : {}) };
 }
@@ -72,6 +74,7 @@ export interface TransferChange { key: string; before?: Entry; after?: Entry }
 export function planImport(preset: Preset, selected: readonly ModuleId[], current: Entries, target: DocumentKey, replace: boolean): TransferChange[] {
   const incoming: Entries = {};
   for (const id of selected) {
+    if (!moduleAvailable(id)) continue;
     const preferences = preset.modules[id]?.preferences;
     if (!preferences) continue;
     for (const [key, entry] of Object.entries(preferences)) {
@@ -85,7 +88,7 @@ export function planImport(preset: Preset, selected: readonly ModuleId[], curren
   const keys = new Set(Object.keys(incoming));
   if (replace) for (const key of Object.keys(current)) {
     const id = moduleOf(key);
-    if (id && selected.includes(id) && preset.modules[id] && !preset.partialModules?.includes(id)) keys.add(key);
+    if (id && moduleAvailable(id) && selected.includes(id) && preset.modules[id] && !preset.partialModules?.includes(id)) keys.add(key);
   }
   const changes = [...keys].sort().map(key => ({ key, before: current[key], after: incoming[key] }));
   const result = { ...current };
@@ -112,6 +115,7 @@ export function exportYaml(name: string, entries: Entries): YamlReport {
   const ordered = Object.entries(entries).sort(([a], [b]) => Number(a.startsWith("advanced.css.")) - Number(b.startsWith("advanced.css.")));
   for (const [key, entry] of ordered) {
     const id = moduleOf(key);
+    if (id && !moduleAvailable(id)) continue;
     const [pref, mode] = key.split("@");
     const definition = setting(key);
     if (typeof entry.value === "string" && (/var\(/i.test(entry.value) || definition?.type === "image")) report.references.push(key);
@@ -126,7 +130,7 @@ export function exportYaml(name: string, entries: Entries): YamlReport {
     if (entry.apply === "dashboards" || pref === "palette.primary" || pref === "palette.secondaryBackground" || pref === "palette.onPrimary") report.approximate.push(key);
     else report.faithful.push(key);
   }
-  const lines = ["# MHA Theme Park — variables exportables uniquement; ne contient pas le thème source.", JSON.stringify(name || "MHA export") + ":"];
+  const lines = ["# myHA Theme Park — variables exportables uniquement; ne contient pas le thème source.", JSON.stringify(name || "MHA export") + ":"];
   const write = (values: Record<string, string>, indent: string) =>
     Object.entries(values).sort(([a], [b]) => a.localeCompare(b)).forEach(([key, value]) => lines.push(indent + JSON.stringify(key) + ": " + JSON.stringify(value)));
   write(base, "  ");

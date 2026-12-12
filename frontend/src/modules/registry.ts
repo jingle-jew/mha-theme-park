@@ -1,4 +1,5 @@
 import { definitions, setting } from "../registry";
+import { gaugesAvailable } from "./availability";
 
 export const modules = {
   cards: { label: "Cartes", icon: "mdi:card-outline", description: "Surfaces, contours et tuiles", groups: ["Cartes", "Formes"] },
@@ -18,6 +19,8 @@ export const modules = {
 
 export type ModuleId = keyof typeof modules;
 export const moduleIds = Object.keys(modules) as ModuleId[];
+export const moduleAvailable = (id: ModuleId): boolean => id !== "gauges" || gaugesAvailable;
+export const availableModuleIds = moduleIds.filter(moduleAvailable);
 
 export function moduleOf(key: string): ModuleId | undefined {
   const base = key.split("@")[0]!;

@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {test,expect,type Page} from "@playwright/test";
 import {createServer,type ViteDevServer} from "vite";
 import type {AddressInfo} from "node:net";
@@ -25,7 +26,7 @@ for(const native of [false,true])test("rounded preview tiles share one clipping 
   await page.goto(url+"?page=screensaver"+(native?"&nativePresets=1":""));
   await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
   await page.evaluate(()=>document.documentElement.style.setProperty("--ha-button-border-radius","28px"));
-  for(const module of ["screensaver","charts","gauges","palette"]){
+  for(const module of ["screensaver","charts",...(gaugesAvailable?["gauges"]:[]),"palette"]){
     await navigate(page,module);
     const toggle=control(page,"module-suspension");
     if(!(await toggle.isChecked()))await toggle.check();
@@ -365,6 +366,7 @@ test("active charts use deterministic controls and reset to defaults without dis
 });
 
 test("gauge family styles and manual exceptions are independently saved and rendered",async({page})=>{
+ test.skip(!gaugesAvailable,"Gauge module is experimental on dev");
  await page.goto(url+"?page=gauges&lang=en");
  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
  await control(page,"module-suspension").check();
@@ -457,7 +459,7 @@ test("contextual demos replace the dashboard mockup and never store demonstratio
   await expect(editor.locator('[data-preview="dialog"]')).toBeVisible();
   await editor.getByRole("button",{name:"Close",exact:true}).click();
   await expect(editor.locator('[data-preview="dialog"]')).toHaveCount(0);
-  for(const [id,selector] of [["palette","palette"],["background","background"],["charts","charts"],["gauges","gauges"]]){
+  for(const [id,selector] of [["palette","palette"],["background","background"],["charts","charts"],...(gaugesAvailable?[["gauges","gauges"]]:[])]){
     await enable(id!);
     await expect(editor.locator(`[data-preview="${selector}"]`)).toHaveCount(1);
   }
@@ -612,7 +614,7 @@ test("dashboard trial controls are removed while saved settings and contextual d
  await page.goto(url+"?page=cards&lang=en&cardEffects=1&nativeTileSlider=1");
  await page.waitForFunction(()=>!!window.visibilityLab);
  const editor=page.locator("mha-theme-park-editor");
- for(const id of ["cards","shapes","background","charts","gauges","global","screensaver"]){
+ for(const id of ["cards","shapes","background","charts",...(gaugesAvailable?["gauges"]:[]),"global","screensaver"]){
   await navigate(page,id);
   const toggle=control(page,"module-suspension");
   await expect(toggle).toBeVisible();

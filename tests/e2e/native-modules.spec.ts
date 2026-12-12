@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {localLab} from "./local-preferences";
 import {swatch,chooseColor,expectSwatch,visualSlider} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
@@ -22,7 +23,7 @@ test("all twelve module pages use native composition without storing defaults",a
   try{
     const before=await ws.call({type:"mha_theme_park/get"});
     const {read}=await localLab(page,auth,ws);
-    for(const id of ["cards","sidebar","header","tabs","palette","shapes","background","charts","gauges","global","screensaver","advanced"]){
+    for(const id of ["cards","sidebar","header","tabs","palette","shapes","background","charts",...(gaugesAvailable?["gauges"]:[]),"global","screensaver","advanced"]){
       await page.goto("/mha-theme-park/"+id);
       const toggle=editor(page).locator("#module-suspension");
       await expect(toggle).toBeVisible();

@@ -1,85 +1,55 @@
-# MHA Theme Park
+<p align="center">
+  <img src="brand/logo@2x.png" alt="myHA Theme Park — Your Home. Your Interface." width="768">
+</p>
 
-[English](README.md)
+<h1 align="center">myHA Theme Park</h1>
+<p align="center"><strong>Un Home Assistant qui vous ressemble.</strong></p>
+<p align="center"><a href="README.md">English</a> · <a href="#premiers-pas">Premiers pas</a> · <a href="docs/usage.fr.md">Guide d’utilisation</a></p>
 
-![MHA Theme Park](brand/logo.png)
+**Vos dashboards. Vos appareils. Votre style.**
 
-**Personnalisez Home Assistant lui-même, sans remplacer vos dashboards.** MHA Theme Park ajoute un studio de personnalisation d’apparence native. Gardez vos dashboards, cartes et thème existants. Modifiez uniquement les propriétés souhaitées et suspendez chaque module indépendamment, sans réécrire le YAML Lovelace.
+myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. Donnez à votre interface une apparence qui vous ressemble, sans reconstruire vos dashboards, remplacer vos cartes ou écrire du YAML. Ouvrez **Theme Park** dans la barre latérale, choisissez un module et personnalisez-le.
 
-La candidate à la bêta publique `0.1.0-beta.15` cible Home Assistant 2026.12.2, avec une couverture antérieure de 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.fr.md) et la [matrice de couverture](ROADMAP.fr.md).
+> Candidate à la bêta publique · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
 
-## Installer la bêta
+<!-- SCREENSHOTS: vitrine dashboard / avant et après. Insérer ici les captures réelles anonymisées dès leur réception. -->
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.15-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les profils enregistrés sont réutilisés.
+## Explorez votre style
 
-1. Redémarrez cette instance.
-2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **Theme Park**.
-3. Ouvrez **Theme Park** dans la barre latérale. Actualisez l’onglet si la barre latérale était déjà chargée.
-4. Sur la page d’accueil **Theme Park**, ouvrez le module souhaité. **Palette** et **Mise en forme** regroupent notamment les couleurs et les rayons. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
-5. Les choix sont enregistrés automatiquement sur cet appareil. Les aperçus contextuels montrent les styles sélectionnés ; ouvrez normalement votre dashboard pour les voir appliqués.
+| | |
+| --- | --- |
+| **Palette**<br>Choisissez Forêt, Océan, Argile ou Lavande, créez une palette à partir d’une couleur ou ajustez chaque teinte. Personnalisez les modes clair et sombre. | **Mise en forme et cartes**<br>Des lignes nettes aux formes douces : ajustez les rayons, bordures, ombres, transparence, flou et curseurs de tuiles. |
+| **Sidebar, en-tête et onglets**<br>Repensez la navigation grâce aux surfaces flottantes, aux icônes personnalisées, aux dispositions et aux onglets en pilules. | **Arrière-plan**<br>Créez une ambiance cohérente avec des couleurs, des dégradés ou des images, du flou et de l’assombrissement. |
+| **Graphiques**<br>Transformez les graphiques compatibles en courbes pleines, barres verticales ou horizontales. Ajustez le quadrillage, les axes et plus encore. | **Pages natives**<br>Appliquez votre style aux paramètres, au calendrier, aux tâches, aux activités, à l’historique et aux médias compatibles. |
+| **Animations**<br>Ajoutez des mouvements discrets à la navigation et aux activités en direct, en respectant les préférences de réduction des animations. | **Écran de veille et ClockFaces**<br>Transformez un écran inactif en horloge parmi 15 cadrans, avec couleurs, fonds et météo facultative. |
 
-Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par HACS et Marketplace. La distribution locale utilise l’archive manuelle. Après publication d’une release GitHub, le dépôt pourra être ajouté comme dépôt personnalisé de type Intégration dans HACS. Cette bêta ne figure pas encore au catalogue HACS par défaut. La disponibilité dans les catalogues nécessite une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
+<!-- SCREENSHOTS: Palette / Mise en forme / pages natives / galerie ClockFaces. -->
 
-## Personnaliser cet appareil
+## Conçu pour le Home Assistant que vous utilisez déjà
 
-MHA enregistre automatiquement les surcharges explicites dans ce navigateur, séparément pour chaque compte Home Assistant et origine. Il n’existe plus de portée partagée, personnelle ou par dashboard. Les fonctions propres aux dashboards restent limitées à ces surfaces ; les autres suivent l’interface entière. Les valeurs claires et sombres sont conservées.
+- **Aucun YAML nécessaire.** Un éditeur visuel familier, des aperçus contextuels et la sauvegarde automatique.
+- **Le rendu natif comme point de départ.** Activez uniquement les modules souhaités ; désactivez-les pour retrouver l’apparence native sans perdre vos choix.
+- **Un style pour chaque écran.** Les préférences restent dans ce navigateur, pour votre compte Home Assistant. Personnalisez séparément votre ordinateur, tablette ou écran mural.
+- **Emportez votre style.** Exportez et importez vos presets pour retrouver vos réglages sur un autre appareil.
 
-Au premier chargement du modèle de préférences locales, MHA fusionne les anciennes préférences du dashboard par défaut avec celles de l’appareil, suivant l’ancienne priorité. Les anciennes données serveur et locales restent intactes. Les réglages spécifiques aux autres dashboards ne sont pas repris automatiquement. Une réinitialisation locale ne réexécute pas cette migration. Utilisez les presets JSON pour transférer les réglages à un autre navigateur.
+## Premiers pas
 
-Dans **Cartes → Style des curseurs de tuile**, choisissez **Natif** pour le rendu Home Assistant, **OneUI** pour arrondir la piste en pilule ou **Material** pour la piste segmentée et la poignée verticale de Material Design 3. Avec Material, les curseurs à dégradé comme la température de couleur gardent leur rendu Home Assistant.
+myHA Theme Park est actuellement une **candidate à la bêta**, pas encore publiée dans le catalogue HACS. Essayez-la d’abord sur une instance de test. Les archives et l’état des publications sont accessibles depuis [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) et [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
 
-Dans **Global → Pages natives**, activez **Mise en forme des listes de tâches** pour arrondir les listes, masquer leurs séparateurs et mettre en valeur la création d’une liste.
+1. Installez le ZIP manuel selon le [guide d’installation](docs/usage.fr.md#installer-la-bêta), puis redémarrez Home Assistant.
+2. Accédez à **Paramètres → Appareils et services → Ajouter une intégration → Theme Park**.
+3. Ouvrez **Theme Park** dans la barre latérale, activez un module et explorez ses réglages.
 
-Les contrôles affichent leurs valeurs héritées : couleurs, rayons, bordures, opacité du fond, flou et ombres du thème HA actif. Les contrôles non modifiés reflètent les valeurs natives observées lorsqu’elles sont disponibles. Une valeur inconnue ne devient pas une surcharge. Ces indications ne créent aucune surcharge enregistrée. Une valeur native qui varie selon les composants ou la configuration est signalée ; une ombre personnalisée conserve sa définition CSS dans la liste.
+Après publication d’une release, le dépôt pourra aussi être ajouté à HACS comme dépôt d’intégration personnalisé. L’inclusion au catalogue HACS est une étape distincte.
 
-## Interface et pages natives
+## En savoir plus
 
-Dans **Global**, réglez le cadre flottant ; dans **Mise en forme**, le flou derrière les dialogues ; dans **En-tête**, le regroupement des actions. Les boutons de la barre latérale suivent le **Rayon des boutons** dans **Mise en forme**.
+| | |
+| --- | --- |
+| [Guide d’utilisation](docs/usage.fr.md) | Installation, personnalisation, presets, récupération et désinstallation |
+| [Compatibilité](docs/compatibility.fr.md) | Composants natifs pris en charge et limites |
+| [Feuille de route](ROADMAP.fr.md) · [Changelog](CHANGELOG.md) | Évolution du projet |
+| [Signaler un problème](https://github.com/jingle-jew/mha-theme-park/issues) | Suggestions et rapports de bogues |
+| [Contribuer](CONTRIBUTING.md) · [Documentation technique](docs/architecture.fr.md) | Développement, architecture et tests |
 
-Dans **Sidebar**, activez **Barre latérale flottante** pour détacher la barre des bords de l’écran. Le rayon des coins suit le thème actif tant que vous ne le personnalisez pas. Vous pouvez ajuster l’épaisseur et la couleur du contour, ainsi que l’ombre. Le **Titre de la barre latérale** s’affiche dans la barre déployée, avec ou sans mode flottant.
-
-Dans **Global → Pages natives**, activez la mise en forme des Activités, de l’Historique, des tâches ou du calendrier, le lecteur médias flottant, les cartes des paramètres sur mobile, les icônes des paramètres ou les alertes repliables. Les cartes des paramètres retrouvent leurs coins arrondis et leurs marges jusqu’à 600 px de largeur. Le lecteur flottant reprend l’apparence et l’ombre des cartes. Dans **Animations**, activez le mouvement des icônes ou le fondu et le glissement des nouvelles activités. La durée est commune et les préférences de réduction des animations sont respectées. Les filtres, données et commandes restent natifs.
-
-Dans **Arrière-plan**, une couleur, un dégradé ou une image globale s’applique aux dashboards et aux pages natives de Home Assistant. Le flou et l’atténuation agissent sur le fond. Les préférences globales existantes sont conservées ; les surcharges propres à un dashboard restent locales. La suspension ou la réinitialisation du module restaure le fond natif. Les applications externes intégrées et les contenus opaques comme les cartes géographiques gardent leur propre rendu.
-
-## Graphiques et jauges
-
-Le module **Graphiques** propose Natif, Plein, Barres verticales et Barres horizontales. Les options indépendantes contrôlent le quadrillage, les axes, le tracé, le remplissage et les info-bulles. Le module **Jauges** propose Natif, Graduée, Slider vertical et Slider horizontal, ainsi que des familles contextuelles compatibles comme les thermomètres et les réservoirs. Les sliders sont des indicateurs, pas des commandes d’entités. Les composants incompatibles gardent leur rendu HA. La transposition horizontale neutralise le zoom horizontal natif jusqu’au retour à un autre style.
-
-Les séries temporelles numériques compatibles peuvent être regroupées avec les courbes comme avec les barres selon la place disponible et la période du graphique. L’intervalle manuel (5 à 240 minutes), la méthode (moyenne des échantillons, minimum, maximum, dernière valeur ou somme) et l’espacement (30 % par défaut) sont réglables. La somme doit être réservée aux quantités additives ; les températures, puissances instantanées et compteurs cumulatifs ne doivent pas être additionnés. Les horodatages des barres représentent le centre de leur intervalle. Les données Recorder ne sont jamais réécrites. Les séries incompatibles ou déjà agrégées gardent leur comportement natif lorsque nécessaire. Les séries complexes conservent leurs valeurs d’origine.
-
-## Modules, variables et transferts
-
-Les changements sont enregistrés automatiquement sur cet appareil. La suspension conserve les surcharges enregistrées mais retire les effets du module. Le module **Avancé** inspecte les variables CSS accessibles et accepte des surcharges validées ; les variables associées à un réglage typé peuvent rediriger vers leur module.
-
-**Importer / exporter** permet de sélectionner des modules pour exporter les surcharges enregistrées de cet appareil en JSON. Un import présente les changements à confirmer avant enregistrement local. L’export YAML ne contient que les variables compatibles, pas une copie complète du thème actif ; consultez son rapport de compatibilité. Les effets propres à MHA exigent toujours l’intégration.
-
-## Écran de veille
-
-Dans **Écran de veille**, activez le module pour cet appareil et choisissez le délai d’inactivité, l’horloge, l’assombrissement et le fond. La veille couvre toute l’interface Home Assistant, avec une pause pendant l’édition Lovelace. Elle absorbe la première interaction qui la réveille. Le premier démarrage laisse le module suspendu. La configuration reste locale à ce compte et navigateur.
-
-Les fonds d’image acceptent un chemin local, par exemple `/local/scene.jpg`, ou une URL HTTPS. Une image HTTPS est chargée par le navigateur depuis son hébergeur. Les anciennes préférences de veille du mode mural sont reprises ; les fonctions de plein écran, de masquage, de verrouillage de l’écran et de gestion jour/nuit sont retirées.
-
-La galerie ClockFaces propose quinze cadrans : Classic, Air, Outline, Editorial, Stack, Monolith, Split, Aurora, Dial, Dot, Flip, Orbit, Eclipse, Horizon et Liquid Glass. La palette, les deux couleurs, la taille, l’opacité, la position verticale, la date et le format horaire sont personnalisables. Le fond artistique est facultatif ; lorsqu’il est désactivé, le fond configuré de la veille reste utilisé. Classic reste le cadran par défaut. L’option météo affiche l’état et la température d’une entité `weather.*` choisie, dans son unité native, sans API supplémentaire. L’affichage météo disparaît si l’entité n’est plus disponible. La protection OLED déplace légèrement le cadran chaque minute ; elle réduit l’immobilité du cadran sans garantir l’absence de marquage, notamment pour les fonds statiques.
-
-## Récupérer ou désinstaller
-
-- Ajoutez `?mha_safe=1` à l’URL d’une page Home Assistant, ou `&mha_safe=1` si elle contient déjà des paramètres. La suspension reste active dans cet onglet jusqu’à sa réactivation dans **Diagnostics**.
-- L’interrupteur général de **Diagnostics** suspend les effets sur cet appareil seulement. Les préférences restent disponibles.
-- Pour désinstaller, supprimez **Theme Park** dans **Paramètres → Appareils et services**. Retirez ensuite son dossier sous `custom_components` et redémarrez l’instance.
-- Pour effacer les réglages avant une désinstallation, réinitialisez cet appareil dans **Diagnostics**. La désinstallation conserve le fichier de préférences pour une éventuelle réinstallation. Pour l’effacer manuellement, sauvegardez puis retirez le fichier `.storage/mha_theme_park` pendant que l’instance est arrêtée. Rechargez les autres onglets après désinstallation.
-
-## Développer
-
-Avec Node.js 22.12 ou plus récent et Python 3, exécutez les commandes suivantes.
-
-```sh
-npm ci
-npm run check
-npm test
-npm run package
-```
-
-Les archives et leurs sommes SHA-256 sont dans `dist/`. Les [tests en isolation](docs/testing.fr.md) décrivent le banc Home Assistant et les différents navigateurs.
-
-L’implémentation est originale. Les obligations de redistribution des dépendances sont incluses dans les archives. Le projet est distribué sous [licence MIT](LICENSE). Voir les [décisions](docs/decisions.fr.md).
+myHA Theme Park est un projet indépendant et open source, sous [licence MIT](LICENSE). Ce n’est pas un produit officiel Home Assistant. Home Assistant conserve le contrôle de vos données, appareils et actions. Les cartes tierces et les nouvelles versions du frontend peuvent nécessiter des adaptations.

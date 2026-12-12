@@ -1,11 +1,12 @@
 import { setLanguage } from "../src/i18n";
 import { describe,it,expect } from "vitest";
 import { groups,pageFromPath,pagePath,pageLink,plainNavigation,tools,pageModules,ownsPage,pageInfo } from "../src/panel/navigation";
-import { moduleIds } from "../src/modules/registry";
+import { availableModuleIds } from "../src/modules/registry";
+import { gaugesAvailable } from "../src/modules/availability";
 describe("native navigation",()=>{
   it("includes every visible page and tool exactly once",()=>{
     const pages=groups.flatMap(group=>group.pages);
-    expect([...pages].sort()).toEqual([...moduleIds.filter(id=>id!=="tabs"),...Object.keys(tools)].sort());
+    expect([...pages].sort()).toEqual([...availableModuleIds.filter(id=>id!=="tabs"),...Object.keys(tools)].sort());
     expect(new Set(pages).size).toBe(pages.length);
     for(const id of pages) expect(pageFromPath(pagePath(id))).toBe(id);
   });
@@ -19,6 +20,7 @@ describe("native navigation",()=>{
     expect(ownsPage("header","header.divider")).toBe(true);
     expect(ownsPage("header","cards.blur")).toBe(false);
     expect(pageFromPath("/mha-theme-park/charts/")).toBe("charts");
+    expect(pageFromPath("/mha-theme-park/gauges")).toBe(gaugesAvailable?"gauges":"home");
     expect(pageFromPath("/mha-theme-park/scope")).toBe("home");
     expect(pageFromPath("/mha-theme-park/portee")).toBe("home");
     expect(pageFromPath("/mha-theme-park/diagnostics")).toBe("diagnostic");

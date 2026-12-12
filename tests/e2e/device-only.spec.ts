@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 import {chooseColor,expectSwatch} from "./visual-controls";
@@ -70,7 +71,7 @@ test("activation across every module persists only local suspension flags",async
   const {localLab}=await import("./local-preferences");
   const {read}=await localLab(page,tokens,ws);
   try{
-    for(const id of ["cards","sidebar","header","palette","shapes","background","charts","gauges","global","screensaver","animations","advanced"]){
+    for(const id of ["cards","sidebar","header","palette","shapes","background","charts",...(gaugesAvailable?["gauges"]:[]),"global","screensaver","animations","advanced"]){
       await page.goto("/mha-theme-park/"+id);
       await expect(toggle(page)).toBeVisible();
       await expect.poll(()=>toggle(page).evaluate((el:any)=>el.checked)).toBe(false);
@@ -83,7 +84,7 @@ test("activation across every module persists only local suspension flags",async
       }
     }
     const entries=(await read()).entries;
-    expect(Object.keys(entries)).toHaveLength(13);
+    expect(Object.keys(entries)).toHaveLength(gaugesAvailable?13:12);
     expect(Object.keys(entries).every(k=>k.startsWith("module."))).toBe(true);
   }finally{ws.close();}
 });

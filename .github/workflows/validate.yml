@@ -1,7 +1,7 @@
 name: Validate
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -17,6 +17,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+      - name: Check experimental module availability
+        shell: bash
+        run: |
+          target="${GITHUB_BASE_REF:-$GITHUB_REF_NAME}"
+          case "$target" in
+            main) grep -Fx 'export const gaugesAvailable = false as boolean;' frontend/src/modules/availability.ts ;;
+            dev) grep -Fx 'export const gaugesAvailable = true as boolean;' frontend/src/modules/availability.ts ;;
+          esac
       - uses: actions/setup-node@v6
         with:
           node-version: 22.22.2

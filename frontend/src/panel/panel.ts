@@ -9,7 +9,7 @@ import { AutoSaveQueue } from "../autosave";
 import { isDashboard, navigate, type Hass } from "../ha";
 import { getDocument, resolveDevice, resolveDeviceRaw, deviceScope, sameKey, type DocumentKey } from "../preferences";
 import { definitions, setting, validValue, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
-import { moduleIds, moduleOf, modules, owns, suspensionKey, visualKeys, type ModuleId } from "../modules/registry";
+import { availableModuleIds, moduleOf, modules, owns, suspensionKey, visualKeys, type ModuleId } from "../modules/registry";
 import { exportYaml, makePreset, parsePreset, planImport, type Preset, type TransferChange } from "../modules/transfer";
 import { cssNameForKey, validCssName } from "../advanced/validation";
 import { cssCycles, directPreference, discoverVariables, mappedVariables, variableKey, type VariableInfo } from "../advanced/catalog";
@@ -101,7 +101,7 @@ let lastActor: string | undefined;
 function configTab(tab: Tab): tab is ConfigTab { return Object.hasOwn(modules, tab); }
 function tabName(tab: Tab): string { return configTab(tab) ? pageInfo(tab).label : text(tabNames[tab]); }
 function matchesTab(tab: Tab): (key: string) => boolean { return configTab(tab) ? key => ownsPage(tab, key) : () => true; }
-const availableModules = () => moduleIds.filter(id => id === "advanced" || visualKeys(id).length > 0);
+const availableModules = () => availableModuleIds.filter(id => id === "advanced" || visualKeys(id).length > 0);
 function keyOf(key: DocumentKey): string { return `${key.owner}:${key.dashboard}`; }
 
 class ThemeParkEditor extends LitElement {
@@ -197,7 +197,7 @@ class ThemeParkEditor extends LitElement {
   #variableLimit = 60;
   #newVariable = "";
   #exportName = "Theme Park";
-  #exportModules = new Set<ModuleId>(moduleIds);
+  #exportModules = new Set<ModuleId>(availableModuleIds);
   #importModules = new Set<ModuleId>();
   #importText = "";
   #importPreset?: Preset;

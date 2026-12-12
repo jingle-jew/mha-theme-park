@@ -1,5 +1,6 @@
 import { text } from "../i18n";
-import { moduleIds, modules, owns, type ModuleId } from "../modules/registry";
+import { availableModuleIds, modules, owns, type ModuleId } from "../modules/registry";
+import { gaugesAvailable } from "../modules/availability";
 
 export const panelPath="/mha-theme-park";
 export const tools = {
@@ -10,14 +11,14 @@ export type PageId="home"|ModuleId|keyof typeof tools;
 export const groups: readonly {label:string;pages:readonly Exclude<PageId,"home">[]}[]=[
   {label:"Apparence",pages:["palette","shapes","cards","background"]},
   {label:"Interface",pages:["sidebar","header","global","animations","screensaver"]},
-  {label:"Visualisation",pages:["charts","gauges"]},
+  {label:"Visualisation",pages:gaugesAvailable?["charts","gauges"]:["charts"]},
   {label:"Outils",pages:["advanced","transfer","diagnostic"]},
 ];
 export function pageFromPath(pathname:string):PageId {
   const parts=pathname.replace(/\/+$/,"").split("/");
   if(parts[1]!=="mha-theme-park" || parts.length!==3) return "home";
   const id=parts[2]==="tabs"?"header":parts[2]==="wall"?"screensaver":parts[2]==="diagnostics"?"diagnostic":parts[2];
-  return id && (moduleIds.includes(id as ModuleId)||Object.hasOwn(tools,id)) ? id as PageId : "home";
+  return id && (availableModuleIds.includes(id as ModuleId)||Object.hasOwn(tools,id)) ? id as PageId : "home";
 }
 export function pagePath(page:PageId):string {return page==="home"?panelPath:panelPath+"/"+(page==="tabs"?"header":page==="diagnostic"?"diagnostics":page);}
 export const pageModules = (page:ModuleId): readonly ModuleId[] =>

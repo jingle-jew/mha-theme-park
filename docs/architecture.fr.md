@@ -18,7 +18,7 @@ Les rôles CSS reconnus utilisent une unique feuille ajoutée à la racine du do
 
 Un module différé découvre les Shadow DOM ouverts et les nouveaux sous-arbres. Il retire les observateurs des composants démontés et les styles devenus inutiles. Les adaptateurs ciblent des composants HA connus, vérifient les propriétés nécessaires et traitent indépendamment styles, commandes du dashboard, icônes, graphiques, jauges et écran de veille. Le menu regroupé utilise le composant natif `ha-dropdown` et déclenche les callbacks des commandes d’origine. Le cadre adapte la géométrie de `home-assistant-main`, `ha-drawer` et `hui-root` sur Accueil et Lovelace. Le flou utilise le jeton du voile des dialogues HA.
 
-Les graphiques et jauges utilisent les composants et données de Home Assistant. Les anciens réglages correspondants sont ignorés lors du chargement des préférences.
+Les graphiques utilisent les composants et données de Home Assistant. Le rendu expérimental des jauges est réservé à `dev` ; la version publique conserve leurs préférences enregistrées mais les exclut des valeurs actives, de la navigation et des transferts de presets. Leur disponibilité est définie dans `frontend/src/modules/availability.ts`.
 
 ## Activités, Historique, médias et écran de veille
 

@@ -13,6 +13,7 @@ import { SidebarTitle, DrawerPosition } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
+import { gaugesAvailable } from "../modules/availability";
 import { RecordsPeriod } from "./records-period";
 import { ActivityFade } from "./activity-fade";
 import { SettingsAlerts } from "./settings-alerts";
@@ -22,7 +23,7 @@ const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
   "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
-  "hui-heading-card", "ha-card", "ha-chart-base", "ha-gauge", "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
+  "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
   "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
@@ -117,9 +118,11 @@ export class Effects {
     } catch {this.#settingsAlerts.clear();this.runtime.report("Alertes des paramètres","erreur");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
     const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
-    const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values, this.runtime.hass??env.hass);
     this.runtime.report("Graphiques", !chartRequested(env.values) ? "inactif" : charts.count ? "actif" : charts.fallback ? "repli natif" : "cible absente");
-    this.runtime.report("Jauges", !gaugeRequested(env.values) ? "inactif" : gauges.count ? "actif" : gauges.fallback ? "repli natif" : "cible absente");
+    if (gaugesAvailable) {
+      const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values, this.runtime.hass??env.hass);
+      this.runtime.report("Jauges", !gaugeRequested(env.values) ? "inactif" : gauges.count ? "actif" : gauges.fallback ? "repli natif" : "cible absente");
+    }
     const enabled = Object.values(flags).some(Boolean);
     if (!enabled && this.#cssEnabled) this.#styles.prune();
     if (enabled) {

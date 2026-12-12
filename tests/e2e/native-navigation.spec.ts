@@ -1,3 +1,4 @@
+import { gaugesAvailable } from "../../frontend/src/modules/availability";
 import {localLab} from "./local-preferences";
 import {chooseColor,expectSwatch} from "./visual-controls";
 import {expect,test,type Page} from "@playwright/test";
@@ -17,6 +18,7 @@ test("native categorized home, history and direct routes",async({page})=>{
   await expect(item(page,"portee")).toHaveCount(0);
   await expect(item(page,"transfer")).toBeVisible();
   await expect(item(page,"charts")).toBeVisible();
+  await expect(item(page,"gauges")).toHaveCount(gaugesAvailable?1:0);
   await item(page,"charts").click();
   await expect(page).toHaveURL(/\/mha-theme-park\/charts$/);
   await expect(title(page,"Graphiques")).toBeVisible();
@@ -31,7 +33,7 @@ test("native categorized home, history and direct routes",async({page})=>{
   await page.goto("/mha-theme-park/scope");
   await expect(title(page,"Theme Park")).toBeVisible();
   await page.goto("/mha-theme-park/gauges");
-  await expect(title(page,"Jauges")).toBeVisible();
+  await expect(title(page,gaugesAvailable?"Jauges":"Theme Park")).toBeVisible();
   await page.goto("/mha-theme-park/unknown");
   await expect(title(page,"Theme Park")).toBeVisible();
 });

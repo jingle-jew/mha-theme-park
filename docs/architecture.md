@@ -18,7 +18,7 @@ Recognized CSS roles use a single stylesheet added to the document root, which d
 
 A lazy-loaded module discovers open shadow DOM roots and new subtrees. It removes observers from unmounted components and unnecessary styles. Adapters target known HA components, check required properties and independently handle styles, dashboard commands, icons, charts, gauges and screensaver effects. The grouped menu uses native `ha-dropdown` and invokes the original command callbacks. The frame adapts the geometry of `home-assistant-main`, `ha-drawer` and `hui-root` on Home and Lovelace. Blur uses the HA dialog backdrop token.
 
-Charts and gauges use Home Assistant components and data. Legacy settings for these features are ignored when loading preferences.
+Charts use Home Assistant components and data. Experimental gauge rendering is available only on `dev`; the public build retains saved gauge preferences but excludes them from active values, navigation and preset transfers. The availability flag is defined in `frontend/src/modules/availability.ts`.
 
 ## Activity, History and screensaver effects
 
