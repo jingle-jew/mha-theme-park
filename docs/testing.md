@@ -247,3 +247,9 @@ This scenario passes two consecutive local runs per engine (6/6), and type check
 Run `49014978319` passes seven main jobs; dev run `49014978247` passes all eight. The remaining main/WebKit 2026.11.3 trace shows the update-all pointer click occurring while its ancestor still has `data-mha-alert-moving`: the footer itself passes Playwright stability checks while the expanding parent still clips its contents. The confirmation test now also waits for that actual expansion to finish. It retains the real animation, real pointer click, native confirmation cancel/accept paths and exact service-call assertions; no retry or timeout increase is introduced.
 
 With the expansion wait, confirmation passes ten consecutive runs per engine locally (30/30), without retries; type checking passes.
+
+### Persistence laboratory readiness
+
+Run `49017797314` fails before the browser suite on Core 2026.11.3/Chromium: its persistence artifact retains the exact browser-local fixture, but the integration never becomes ready after container restart and the page receives a native 404. This does not demonstrate lost browser preferences. The probe previously accepted integration availability without checking completed HA startup or deferred storage writes. Its existing 90-attempt readiness loop now also requires HA state `RUNNING` and verifies, inside the already ownership-checked container, that the integration entry, named dashboard and main view exist on disk. The same assertions still run after the restart, without reseeding or reinstalling anything. Failed readiness reports its last underlying error; CI also saves the lab Core log and container state.
+
+Syntax and type checks pass. The disk predicate returns all three expected flags on the local owned Core 2026.12.2 fixture, whose live WebSocket config reports `RUNNING`. Exact container-restart validation remains a CI check because the local container CLI is unresponsive.

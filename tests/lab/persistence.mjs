@@ -15,25 +15,48 @@ const source = fileURLToPath(new URL(`../../.lab/config-${port}`, import.meta.ur
 const details = JSON.parse(execFileSync(engine, ["inspect", name], { encoding: "utf8" }));
 const mount = details[0].Mounts.find(({ Destination }) => Destination === "/config");
 assert.equal(realpathSync(mount.Source), realpathSync(source), "Only restart the project-owned Home Assistant fixture");
-async function ready() {
+const run = promisify(execFile);
+const persistedFixture = `
+import json
+from pathlib import Path
+root = Path('/config/.storage')
+def data(name):
+    path = root / name
+    return json.loads(path.read_text()).get('data', {}) if path.exists() else {}
+print(json.dumps({
+    'integration': any(entry.get('domain') == 'mha_theme_park' for entry in data('core.config_entries').get('entries', [])),
+    'dashboard': any(item.get('url_path') == 'lab-main' for item in data('lovelace_dashboards').get('items', [])),
+    'view': any(view.get('path') == 'main' for view in data('lovelace.lab_main').get('config', {}).get('views', [])),
+}))
+`;
+async function ready(phase) {
+  let lastError;
   for (let attempt = 0; attempt < 90; attempt++) {
     let ws;
     try {
       if (!(await fetch(`${base}/auth/providers`)).ok) throw Error("HA still booting");
       const auth=await login();
       ws=await connect(auth);
+      const config=await ws.call({type:"get_config"});
+      if(config.state!=="RUNNING")throw Error("HA startup has not finished");
       const snapshot=await ws.call({type:"mha_theme_park/get"});
       if(!snapshot.available)throw Error("Integration still booting");
+      // Config entries and storage dashboards can be usable before their
+      // deferred disk writes finish. Do not restart a half-prepared fixture.
+      const {stdout}=await run(engine,["exec",name,"python3","-c",persistedFixture]);
+      const persisted=JSON.parse(stdout);
+      assert.deepEqual(persisted,{integration:true,dashboard:true,view:true},"The lab fixture must be saved before restart");
       return {ws,auth,snapshot};
-    } catch {
+    } catch (error) {
+      lastError=error;
       ws?.close();
       await new Promise(done=>setTimeout(done,1000));
     }
   }
-  throw Error("The isolated integration did not become ready after restart");
+  throw Error(`The isolated integration did not become ready (${phase}): ${lastError?.message}`,{cause:lastError});
 }
 
-const first=await ready();
+const first=await ready("before restart");
 const user=await first.ws.call({type:"auth/current_user"});
 const key="mha-theme-park:v2:"+user.id;
 const fixture={revision:7,enabled:true,entries:{
@@ -63,10 +86,10 @@ try{
  await assertLocal();
  first.ws.close();
  // Keep the Playwright transport responsive while Core closes browser sockets.
- const restarted=await promisify(execFile)(engine,["restart",name]);
+ const restarted=await run(engine,["restart",name]);
  process.stdout.write(restarted.stdout);
  process.stderr.write(restarted.stderr);
- const second=await ready();
+ const second=await ready("after restart");
  try{
   assert.deepEqual(second.snapshot,first.snapshot,"The legacy migration snapshot must remain unchanged across restart");
   await page.reload();
