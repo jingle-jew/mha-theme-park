@@ -6,4 +6,5 @@
 - Each setting has one module owner. Suspension preserves overrides; resets remove only the selected overrides. Local module changes must not silently commit other drafts.
 - Contextual demos use demonstration values only. Exports contain sparse saved overrides; YAML must distinguish faithful native tokens from MHA-specific effects.
 - Native actions, permissions, data and Recorder remain authoritative. Use native fallback for unsupported targets. Respect reduced motion, keyboard interaction and responsive layout.
+- Develop and validate against the latest stable Home Assistant release; verify the current release before deployment.
 - Test changes against project-owned loopback-only HA laboratories, never production. Record versions, test results and limitations. Do not publish or deploy without owner authorization.

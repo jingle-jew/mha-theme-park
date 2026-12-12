@@ -6,7 +6,7 @@
 
 **Personnalisez Home Assistant lui-même, sans remplacer vos dashboards.** MHA Theme Park ajoute un studio de personnalisation d’apparence native. Gardez vos dashboards, cartes et thème existants. Modifiez uniquement les propriétés souhaitées et suspendez chaque module indépendamment, sans réécrire le YAML Lovelace.
 
-La candidate à la bêta publique `0.1.0-beta.15` cible Home Assistant 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.fr.md) et la [matrice de couverture](ROADMAP.fr.md).
+La candidate à la bêta publique `0.1.0-beta.15` cible Home Assistant 2026.12.2, avec une couverture antérieure de 2026.11.3 et 2026.12.0. Les composants essayés et leurs limites sont décrits dans la [compatibilité](docs/compatibility.fr.md) et la [matrice de couverture](ROADMAP.fr.md).
 
 ## Installer la bêta
 
@@ -38,7 +38,9 @@ Dans **Global**, réglez le cadre flottant ; dans **Mise en forme**, le flou der
 
 Dans **Sidebar**, activez **Barre latérale flottante** pour détacher la barre des bords de l’écran. Le rayon des coins suit le thème actif tant que vous ne le personnalisez pas. Vous pouvez ajuster l’épaisseur et la couleur du contour, ainsi que l’ombre. Le **Titre de la barre latérale** s’affiche dans la barre déployée, avec ou sans mode flottant.
 
-Dans **Global → Pages natives**, activez la mise en forme des Activités, de l’Historique, des tâches ou du calendrier, le lecteur médias flottant, les icônes des paramètres ou les alertes repliables. Le lecteur flottant reprend l’apparence et l’ombre des cartes. Dans **Animations**, activez le mouvement des icônes ou le fondu et le glissement des nouvelles activités. La durée est commune et les préférences de réduction des animations sont respectées. Les filtres, données et commandes restent natifs.
+Dans **Global → Pages natives**, activez la mise en forme des Activités, de l’Historique, des tâches ou du calendrier, le lecteur médias flottant, les cartes des paramètres sur mobile, les icônes des paramètres ou les alertes repliables. Les cartes des paramètres retrouvent leurs coins arrondis et leurs marges jusqu’à 600 px de largeur. Le lecteur flottant reprend l’apparence et l’ombre des cartes. Dans **Animations**, activez le mouvement des icônes ou le fondu et le glissement des nouvelles activités. La durée est commune et les préférences de réduction des animations sont respectées. Les filtres, données et commandes restent natifs.
+
+Dans **Arrière-plan**, une couleur, un dégradé ou une image globale s’applique aux dashboards et aux pages natives de Home Assistant. Le flou et l’atténuation agissent sur le fond. Les préférences globales existantes sont conservées ; les surcharges propres à un dashboard restent locales. La suspension ou la réinitialisation du module restaure le fond natif. Les applications externes intégrées et les contenus opaques comme les cartes géographiques gardent leur propre rendu.
 
 ## Graphiques et jauges
 

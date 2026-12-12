@@ -1,6 +1,11 @@
 # Public beta 15 validation
 
 Candidate: `0.1.0-beta.15`, branch `release/0.1.0-beta.15`.
+
+Historical checkpoint: `4b9bf68`, before the mobile settings cards and
+interface-wide background updates. Its matrix and archive hashes describe
+that checkpoint. See [current validation](testing.md) for the subsequent
+Core 2026.12.2 checks and current archive hashes.
 Validation completed on December 11, 2026. This is a locally prepared
 candidate; no public push, tag, release, HACS submission or production
 installation was performed.

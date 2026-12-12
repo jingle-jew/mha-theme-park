@@ -37,13 +37,13 @@ jobs:
       - run: |
           docker run --rm -v "$PWD:/github/workspace:ro" ghcr.io/home-assistant/hassfest@sha256:5a218c94c1a9a4034993791eb11166174c1e86a24c9effcf5abe220e75a0ffe1
       - run: |
-          docker run --rm --entrypoint python3 -w /work -v "$PWD:/work:ro" ghcr.io/home-assistant/home-assistant:2026.12.0 -m unittest discover -s tests -v
+          docker run --rm --entrypoint python3 -w /work -v "$PWD:/work:ro" ghcr.io/home-assistant/home-assistant:2026.12.2 -m unittest discover -s tests -v
 
   home-assistant:
     strategy:
       fail-fast: false
       matrix:
-        ha: ["2026.11.3", "2026.12.0"]
+        ha: ["2026.11.3", "2026.12.2"]
     runs-on: ubuntu-24.04
     env:
       MHA_HA_VERSION: ${{ matrix.ha }}

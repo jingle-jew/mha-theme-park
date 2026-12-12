@@ -28,6 +28,18 @@ class ValidationTests(unittest.TestCase):
     def test_explicit_entries(self):
         self.assertEqual(validate_entries(REGISTRY, ENTRIES), ENTRIES)
 
+    def test_background_scope(self):
+        legacy = {
+            "module.background.suspended": {"value": False, "apply": "dashboards"},
+            "background.kind": {"value": "solid", "apply": "dashboards"},
+            "background.color": {"value": "transparent", "apply": "dashboards"},
+            "background.dim": {"value": 0, "apply": "dashboards"},
+        }
+        self.assertEqual(validate_entries(REGISTRY, legacy), {
+            key: {**entry, "apply": "frontend"} for key, entry in legacy.items()
+        })
+        self.assertEqual(validate_entries(REGISTRY, legacy, dashboard=True), legacy)
+
     def test_advanced_css(self):
         key = "advanced.css.--custom-radius@dark"
         for value in ("#123456", "0", "calc(2px + 3px)", "var(--primary-color)", "rgb(1 2 3 / 50%)", "linear-gradient(90deg, red, blue)"):

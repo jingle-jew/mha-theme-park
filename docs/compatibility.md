@@ -2,7 +2,7 @@
 
 [Français](compatibility.fr.md)
 
-The beta targets Home Assistant 2026.11.3 and 2026.12.0. The [test report](testing.md) distinguishes combinations tested on real Core instances, unit tests and physical devices still to be validated.
+The beta targets Home Assistant 2026.12.2, with earlier coverage on 2026.11.3 and 2026.12.0. The [test report](testing.md) distinguishes combinations tested on real Core instances, unit tests and physical devices still to be validated.
 
 | Surface | Support condition | Fallback |
 | --- | --- | --- |
@@ -13,8 +13,9 @@ The beta targets Home Assistant 2026.11.3 and 2026.12.0. The [test report](testi
 | Sidebar buttons | HA links use `ha-list-item-button` | External components drawing their own selection retain their shape |
 | Icons | Destination provides a path and a native icon in a recognized list | Reset removes the added icon. External application rows or unknown components retain their icon |
 | Lovelace background | A complete MHA background replaces the painting of `hui-view-background` after a type and values are selected | If incomplete, the view, Lovelace and theme backgrounds remain available through the HA cascade |
+| Native page background | The global MHA wallpaper also appears behind native page layouts; blur and dimming affect only its layer | Cards and controls keep their surfaces; opaque maps, media and embedded external apps retain native rendering |
 | Blur and dimming | Blur acts on the background layer, or behind a surface for card, header or sidebar blur | An opaque surface hides blur behind it. Adjust opacity separately if desired |
-| Header background matching the page | Solid background selected in MHA, otherwise the main HA surface color | Images and gradients remain on the dashboard background |
+| Header background matching the page | Solid background selected in MHA, otherwise the main HA surface color | Images and gradients remain on the page background |
 | Floating frame | Home Assistant shell on Home and Lovelace, margin limited to 4% of viewport dimensions with safe areas | Dialogs retain HA placement. Physical device safe areas remain to be tested |
 | Dialog blur | Backdrop of a compatible `ha-dialog`, adaptive sheet or modal drawer with `backdrop-filter` | Windows with their own backdrop retain the rendering exposed by their component |
 | Activity | Native `/logbook` panel and HA timeline. Events, attribution and filters follow the account's logbook | Native view remains usable if a visual detail changes in another HA version |

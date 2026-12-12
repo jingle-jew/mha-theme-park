@@ -2,7 +2,7 @@
 
 [English](compatibility.md)
 
-La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testing.fr.md) distingue les combinaisons exécutées sur un vrai Core, les tests unitaires et les appareils physiques à valider.
+La bêta cible Home Assistant 2026.12.2, avec une couverture antérieure de 2026.11.3 et 2026.12.0. Le [bilan de tests](testing.fr.md) distingue les combinaisons exécutées sur un vrai Core, les tests unitaires et les appareils physiques à valider.
 
 | Surface | Condition de prise en charge | Repli |
 | --- | --- | --- |
@@ -13,8 +13,9 @@ La bêta cible Home Assistant 2026.11.3 et 2026.12.0. Le [bilan de tests](testin
 | Boutons de la barre latérale | Les liens HA utilisent `ha-list-item-button` | Les composants externes qui dessinent leur propre sélection gardent leur forme |
 | Icônes | La destination fournit un chemin et une icône native dans une liste reconnue | La remise à zéro retire l’icône ajoutée. Les lignes d’applications externes ou de composants inconnus gardent leur icône |
 | Arrière-plan Lovelace | Le fond MHA complet remplace la peinture de `hui-view-background` après choix d’un type et de ses valeurs | Si le choix est incomplet, le fond de vue, le fond Lovelace puis celui du thème restent utilisables selon la cascade HA |
+| Arrière-plan des pages natives | Le fond global MHA apparaît aussi derrière les pages natives ; le flou et l’atténuation affectent uniquement sa couche | Les cartes et contrôles gardent leur surface ; cartes géographiques, médias opaques et applications externes intégrées conservent leur rendu |
 | Flou et atténuation | Le flou agit sur la couche de fond, ou derrière une surface pour le flou de carte, d’en-tête ou de barre latérale | Une surface opaque masque le flou derrière elle. Modifiez l’opacité séparément si cet effet est souhaité |
-| Fond d’en-tête identique à la page | Fond uni choisi dans MHA, sinon couleur de surface principale HA | Les images et dégradés restent sur le fond du dashboard |
+| Fond d’en-tête identique à la page | Fond uni choisi dans MHA, sinon couleur de surface principale HA | Les images et dégradés restent sur le fond de la page |
 | Cadre flottant | Enveloppe de Home Assistant sur Accueil et Lovelace, marge plafonnée à 4 % des dimensions du viewport avec zones sûres | Les dialogues gardent leur placement HA. Les zones sûres d’un appareil physique restent à essayer |
 | Flou des dialogues | Voile d’un `ha-dialog`, d’une feuille adaptative ou d’un tiroir modal compatible avec `backdrop-filter` | Les fenêtres qui utilisent leur propre voile gardent le rendu exposé par leur composant |
 | Activité | Panneau natif `/logbook` et chronologie HA. Les événements, leurs attributions et les filtres suivent le journal du compte | La vue native reste utilisable si un détail visuel change dans une autre version de Home Assistant |

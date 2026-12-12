@@ -6,6 +6,8 @@
 
 E2E fixtures use v2 browser-local preferences and the registry-defined application scopes. Legacy WebSocket write commands are only used to assert rejection.
 
+The full matrix below records checkpoint `4b9bf68`. Subsequent mobile settings cards and interface-wide backgrounds passed nine targeted browser checks on Core 2026.12.2 (frontend 20261125.5), plus 117 unit tests and ten Python tests. This is targeted validation of the updated candidate, not a complete rerun of that matrix. See the final sections below.
+
 | Core | Chromium | Firefox | WebKit | Coverage |
 | --- | ---: | ---: | ---: | --- |
 | 2026.12.0 | 155 passed | 154 passed, 1 skipped | 154 passed, 1 skipped | Complete suite after corrected reruns |
@@ -160,3 +162,27 @@ The lab compares panel readings to the computed filter on the backdrop of a real
 All 18 targeted runs pass on Core 2026.12.0 (frontend 20261125.4) and 2026.11.3 (frontend 20261028.8), with Playwright 1.61.0 under Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5 in the Linux Noble image. Eight TypeScript tests and six Python tests on each Core also pass. Tests use lab themes and desktop browsers. Safari on macOS and physical Companion devices remain to be checked.
 
 Automatic compensation for native dialogs retains the background under the translucent surface and applies brightness around it. The scenario compares brightness at 0% and 100% with surface opacity at 40%. It also checks outline updates on resize, closing via outside click and restoration when the setting is removed. All 24 targeted runs pass on the same Core versions and three engines above. Backdrop pixel verification uses Chromium because Linux headless Firefox and WebKit screenshots do not reproduce the filter even on an unclipped dialog. Native rendering applies to mobile bottom sheets and backdrops with their own color. Safari on macOS still needs visual verification.
+
+## Mobile settings cards and interface-wide backgrounds, December 11, 2026
+
+The isolated lab on port 18147 uses Core 2026.12.0 and frontend 20261125.4. Browser checks use Playwright 1.61.0 in the Linux Noble image: Chromium 149.0.7827.55, Firefox 151.0 and WebKit 26.5.
+
+The targeted scenarios cover opting into mobile settings cards from Global, native navigation, explicit false, module suspension, reset and unchanged desktop geometry. The background preview is measured at 320, 360, 390, 600, 768, 1024 and 1440 px, including gradient, blur and zero dimming without changing saved preferences. The native wallpaper scenario visits Settings, integrations, automations, System, History, Activity, tasks, calendar, media, developer tools and the MHA editor. Pixel checks confirm the wallpaper behind Settings on mobile and desktop and in the calendar content. The tests also exercise gradients, image URLs, blur, dimming, suspension, reset and the existing Lovelace background.
+
+All nine targeted browser scenarios pass across the three engines; the final WebKit wallpaper scenario was rerun after anchoring pixel samples to the visible card margin and accounting for screenshot scale. 117 TypeScript unit tests and 10 Python tests pass, as do type checking and the package build. Synthetic preference tests cover legacy global background normalization, dashboard-local overrides, reset and suspension precedence. Native pages use laboratory data, including empty history/calendar views. Embedded external documents and opaque map/media content retain native rendering. Physical Companion devices, Safari on Apple hardware and other Core versions have not been checked for these changes. No production deployment was performed.
+
+
+### Latest stable Home Assistant verification before deployment
+
+On December 11, 2026, the owner specified the latest stable Home Assistant release as the development target. Supervisor reported 2026.12.2 as the latest Core version. A new project-owned loopback lab on port 18148 ran Core 2026.12.2 and frontend 20261125.5. All nine targeted Chromium, Firefox and WebKit scenarios passed (Playwright 1.61.0, Linux Noble image, three workers), along with all ten Python tests. Browser preferences stayed local to each isolated context. Physical Companion devices remain unverified.
+
+After the owner's deployment authorization, the package was installed on Core 2026.12.2. The native configuration check passed, Core restarted, the integration was loaded, and no MHA integration log entries were reported. Read-only verification confirmed all 20 installed files and seven served frontend assets matched the package; the legacy store was unchanged and an integration backup was retained. No feature tests or preference changes were performed on production.
+
+### First public push preparation
+
+The official latest stable Core release was verified as 2026.12.2 through GitHub before publication. The default laboratory and CI now target 2026.12.2; CI retains the older 2026.11.3 compatibility job. Type checking, all 117 unit tests and the package build passed again. The rebuilt installation archives are:
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `mha-theme-park-0.1.0-beta.15-manual.zip` | 156179 | `f8c83aaa135059a515736ddd5e2bc1ac563a132f550e71ee0f5d77d68fabfcf3` |
+| `mha_theme_park.zip` | 154859 | `0ef89d6af34e43559f8d2dfc75a4e7d9dc0cfa627d3d63bbcc25971cd65ad077` |

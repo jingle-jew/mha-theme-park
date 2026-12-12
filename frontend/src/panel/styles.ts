@@ -140,7 +140,9 @@ export const panelStyles = css`
   .controls-demo {display:grid;gap:12px;}
   .demo-controls-row {display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
   .demo-badge {padding:6px 10px;border:1px solid var(--divider-color);border-radius:var(--ha-badge-border-radius,18px);}
-  .background-demo {position:relative;overflow:hidden;isolation:isolate;min-height:120px;aspect-ratio:4/1;}
+  /* A definite width keeps the aspect ratio's 120px minimum height from
+     imposing a 480px automatic width on the grid item on phones. */
+  .background-demo {position:relative;overflow:hidden;isolation:isolate;width:100%;max-width:100%;min-height:120px;aspect-ratio:4/1;}
   .demo-background-layer,.demo-background-veil {position:absolute;inset:0;background-size:cover!important;background-position:center!important;pointer-events:none;}
   .active-palette-demo {display:grid;gap:6px;}
   .palette-demo-swatches {display:flex;gap:8px;flex-wrap:wrap;}

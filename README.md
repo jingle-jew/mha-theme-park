@@ -6,7 +6,7 @@
 
 **Customize Home Assistant itself, not a replacement dashboard.** MHA Theme Park adds a native-style customization studio to Home Assistant. Keep your existing dashboards, cards and theme. Adjust only the appearance you choose, and suspend each module independently. No Lovelace YAML rewrite is required.
 
-Public beta candidate `0.1.0-beta.15` targets Home Assistant 2026.11.3 and 2026.12.0. Tested components and limitations are documented in [Compatibility](docs/compatibility.md) and the [coverage matrix](ROADMAP.md).
+Public beta candidate `0.1.0-beta.15` targets Home Assistant 2026.12.2, with earlier coverage on 2026.11.3 and 2026.12.0. Tested components and limitations are documented in [Compatibility](docs/compatibility.md) and the [coverage matrix](ROADMAP.md).
 
 ## Install the beta
 
@@ -38,7 +38,9 @@ Use **Global** to configure the floating frame, **Shapes** for dialog backdrop b
 
 Under **Sidebar**, enable the floating sidebar to detach it from the screen edges. Corner radii follow the active theme until customized. Adjust the border thickness, color and shadow. The sidebar title is displayed when the sidebar is expanded, with or without floating mode.
 
-Under **Global → Native pages**, enable Activity, History, task list and calendar styling, floating media player, settings icons or collapsible alerts. The floating media player inherits the card surface and shadow. Under **Animations**, enable sidebar/settings icon motion or fading and sliding of new live activities; duration is shared and reduced-motion preferences are respected. Home Assistant remains responsible for filters, data and commands.
+Under **Global → Native pages**, enable Activity, History, task list and calendar styling, floating media player, mobile settings cards, settings icons or collapsible alerts. Mobile settings cards restore rounded groups with margins on the native Settings home page at widths up to 600 px. The floating media player inherits the card surface and shadow. Under **Animations**, enable sidebar/settings icon motion or fading and sliding of new live activities; duration is shared and reduced-motion preferences are respected. Home Assistant remains responsible for filters, data and commands.
+
+Under **Background**, a global color, gradient or image applies to dashboards and native Home Assistant pages. Blur and dimming affect the background layer. Existing global background preferences are kept; dashboard-specific overrides stay local. Suspending or resetting the module restores the native background. Embedded external apps and opaque content such as maps keep their own rendering.
 
 ## Charts and gauges
 

@@ -187,7 +187,7 @@ export class Effects {
     this.#presence("Contrôles", !!flags.controls, controls.some((tag) => watch.of(tag).size));
     this.#presence("Champs", !!flags.fields, fields.some((tag) => watch.of(tag).size));
     this.#presence("Onglets", Object.keys(env.values).some((key) => key.startsWith("tabs.")), !!dashboard?.shadowRoot?.querySelector(".toolbar ha-tab-group"));
-    this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background"));
+    this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background") || !!main?.shadowRoot?.querySelector("partial-panel-resolver"));
     this.#presence("Cadre flottant", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
     this.#presence("Flou des dialogues", !!flags.dialog, !!watch.of("ha-dialog").size);
     this.#dialogScrims.apply(watch.of("wa-dialog"), !!flags.dialog);

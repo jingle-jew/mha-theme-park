@@ -1,4 +1,5 @@
-import { makeBackground, type Values } from "../registry";
+import { type Values } from "../registry";
+import { pageBackground, pageBackgroundRules } from "./page-background";
 import { frameRules } from "./frame";
 import { surfaceShadow, cardPaint, sidebarSurfaceShadow } from "./shadows";
 import { animationRules } from "./animations";
@@ -70,10 +71,7 @@ function controlRules(type: string, selector: string, values: Values, suffix: st
 function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
   const tabs = get(values, "tabs.style");
   const header = ".header:where(:not(.edit-mode .header))";
-  const background = makeBackground(values["background.kind"], values["background.color"], values["background.end"],
-    values["background.image"], values["background.angle"]);
-  const blur = get(values, "background.blur");
-  const dim = get(values, "background.dim");
+  const {paint:background,blur,dim} = pageBackground(values);
   const appearance = headerAppearance(values, floatingSidebar, true);
   const tabsSelector = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group";
   const tab = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group-tab";
@@ -195,11 +193,12 @@ export function styleFlags(values: Values): Record<string, boolean> {
     floatingNotifications: values["sidebar.notificationsFloating"] === true,
     sidebarTitle: typeof values["sidebar.title"] === "string",
     header: hasHeaderAppearance(values),
+    pageBackground: has("background."),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "shape.fields"),
-    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || has("palette.primary", "palette.accent"),
+    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette.primary", "palette.accent"),
     controls: has("buttons.", "shape.chips"),
     buttonSpacing: !!controlPresets[get(values, "buttons.button") ?? ""] ||
       has("shape.buttons", "buttons.inactive", "buttons.active", "buttons.hover"),
@@ -330,7 +329,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   const profileModes = flags.profileMode && name === "ha-theme-settings" && acrossShadow(root.host,"ha-pick-theme-row")
     ? profileModeRules + (flags.controls && (controlPresets[get(values,"buttons.button") ?? ""] || values["buttons.inactive"] !== undefined) && values["buttons.active"] === undefined
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
-  return targeted + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
+  return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
     (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
     (flags.native ? nativePageRules(root, values) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +

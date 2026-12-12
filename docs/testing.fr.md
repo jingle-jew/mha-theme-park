@@ -6,6 +6,8 @@
 
 Les fixtures E2E utilisent les préférences locales v2 du navigateur et les surfaces définies par le registre. Les commandes WebSocket historiques d’écriture servent uniquement à vérifier leur rejet.
 
+La matrice complète ci-dessous décrit le checkpoint `4b9bf68`. Les ajouts ultérieurs de cartes mobiles des paramètres et de fonds sur les pages natives ont passé neuf scénarios ciblés sur Core 2026.12.2 (frontend 20261125.5), ainsi que 117 tests unitaires et dix tests Python. Il s’agit d’une validation ciblée du candidat actualisé, pas d’une reprise complète de cette matrice.
+
 | Core | Chromium | Firefox | WebKit | Couverture |
 | --- | ---: | ---: | ---: | --- |
 | 2026.12.0 | 155 réussis | 154 réussis, 1 ignoré | 154 réussis, 1 ignoré | Suite complète après reprises corrigées |
@@ -159,3 +161,18 @@ Le banc compare les valeurs lues dans le panneau au filtre calculé sur le voile
 Les 18 essais ciblés passent sur Core 2026.12.0 (frontend 20261125.4) et 2026.11.3 (frontend 20261028.8), avec Playwright 1.61.0 sous Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 dans l’image Linux Noble. Les 8 tests TypeScript et les 6 tests Python sur chaque Core passent également. Les essais utilisent des thèmes de test et des navigateurs de bureau. Safari sur macOS et Companion sur appareil physique restent à vérifier.
 
 La compensation automatique des dialogues natifs conserve le fond sous la surface translucide et applique la luminosité au pourtour. Le scénario compare la luminosité à 0 % et à 100 % avec une surface à 40 % d’opacité. Il vérifie aussi la mise à jour du contour au redimensionnement, la fermeture par clic extérieur et la restauration au retrait du réglage. Les 24 essais ciblés passent sur les mêmes versions de Core et les trois moteurs ci-dessus. La vérification des pixels du voile utilise Chromium, car les captures Linux sans interface de Firefox et WebKit ne restituent pas ce filtre, même sur un dialogue sans découpe. Le rendu natif s’applique aux panneaux inférieurs mobiles et aux voiles avec une couleur propre. Safari sur macOS reste à vérifier visuellement.
+
+## Cartes mobiles et fonds des pages natives — 11 décembre 2026
+
+Les trois scénarios ciblés de cartes mobiles, de leur aperçu et de fonds sur les pages natives passent dans Chromium 149.0.7827.55, Firefox 151.0 et WebKit 26.5 via Playwright 1.61.0, dans les laboratoires isolés Core 2026.12.0 et 2026.12.2. La validation 2026.12.2 utilise le frontend 20261125.5 et réussit les neuf combinaisons navigateur/scénario ainsi que dix tests Python. Les réglages restent locaux aux contextes de navigateur. Les appareils physiques Companion et Safari sur matériel Apple restent non vérifiés.
+
+Le 11 décembre 2026, une installation de ce paquet sur Core 2026.12.2 a été autorisée séparément par le propriétaire : contrôle de configuration, redémarrage, intégration chargée, comparaison des fichiers installés et des ressources servies avec le paquet, et conservation de l’ancien stockage vérifiés. Aucun test de fonctionnalité ni changement de préférences n’a été effectué sur la production.
+
+### Préparation de la première publication GitHub
+
+La dernière version stable officielle a été vérifiée sur GitHub : Core 2026.12.2. Le laboratoire par défaut et la CI ciblent désormais cette version ; la CI conserve aussi la vérification de compatibilité 2026.11.3. Les types, 117 tests unitaires et la reconstruction des archives passent à nouveau.
+
+| Archive | Octets | SHA-256 |
+| --- | ---: | --- |
+| `mha-theme-park-0.1.0-beta.15-manual.zip` | 156179 | `f8c83aaa135059a515736ddd5e2bc1ac563a132f550e71ee0f5d77d68fabfcf3` |
+| `mha_theme_park.zip` | 154859 | `0ef89d6af34e43559f8d2dfc75a4e7d9dc0cfa627d3d63bbcc25971cd65ad077` |

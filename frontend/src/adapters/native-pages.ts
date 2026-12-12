@@ -292,6 +292,20 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
   const icons = values["native.settingsIcons"] === true;
   const palette = typeof values["palette.accent"] === "string" || typeof values["palette.primary"] === "string";
   switch (host.localName) {
+    case "ha-config-dashboard":
+      // HA flattens these existing cards at 600px. Restore their card
+      // geometry only; retain native contents, navigation and alert actions.
+      return values["native.settingsCards"] === true ? `
+        @media (max-width:600px) {
+          :host ha-config-section { padding-inline:var(--ha-space-3,12px); }
+          :host ha-card {
+            width:100%; margin-inline:0; padding-inline:0;
+            border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));
+            border-width:var(--ha-card-border-width,1px);
+            box-shadow:var(--ha-card-box-shadow,none);
+          }
+        }
+      ` : "";
     case "ha-config-navigation-list":
     case "ha-config-info":
       return icons ? navigationIcons : "";
