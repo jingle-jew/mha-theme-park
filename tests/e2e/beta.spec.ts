@@ -1416,7 +1416,8 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const blur = () => dialog.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter);
   await expect(dialog).toBeVisible();
   await expect.poll(blur).toBe("brightness(0.68) blur(12px)");
-  await expect(dialog).toHaveCSS("backdrop-filter", "blur(12px) blur(8px)");
+  // Explicit surface blur stays independent of the 12px backdrop blur.
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(8px)");
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.266667 0.533333 0.6 / 0.5)");
   await write(page, { "palette.card": setting("#667788"), "dialog.surfaceOpacity": setting(50, "frontend") });
   await expect(dialog).toHaveCSS("background-color", "color(srgb 0.4 0.466667 0.533333 / 0.5)");
@@ -1424,6 +1425,7 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   await expect(dialog).toHaveCSS("background-color", "rgb(34, 68, 102)");
   await write(page, { ...preferences, "shape.buttons": setting("0px"), "dialog.blur": setting("0px", "frontend") });
   await expect.poll(blur).toBe("brightness(0.68) blur(0px)");
+  await expect(dialog).toHaveCSS("backdrop-filter", "blur(8px)");
   await expect(sidebar).toHaveCSS("border-radius", "0px");
   await expect.poll(() => sidebar.evaluate((node) => getComputedStyle(node, "::before").borderRadius)).toBe("0px");
 
