@@ -79,6 +79,12 @@ jobs:
       - if: matrix.browser == 'chromium'
         run: node tests/lab/persistence.mjs
       - run: npm run test:e2e -- --project=${{ matrix.browser }}
+      - name: Save laboratory startup diagnostics
+        if: failure()
+        run: |
+          mkdir -p test-results/lab
+          docker logs --tail 250 mha-theme-park-lab-18123 > test-results/lab/core.log 2>&1 || true
+          docker inspect --format '{{json .State}}' mha-theme-park-lab-18123 > test-results/lab/container-state.json 2>&1 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
