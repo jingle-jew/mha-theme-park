@@ -237,3 +237,9 @@ One main/Chromium persistence probe timed out after the lab container restart wh
 Run `49010057028` passes all eight main jobs, and all four container-restart persistence probes pass across main/dev and both Core versions. Dev run `49010060007` exposes one remaining keyboard-test race: its WebKit trace shows the more-info URL still active when the test focuses its keyboard anchor, then HA completes its close and restores focus during Tab. The test now waits for both the native URL cleanup and focus restoration before starting keyboard navigation. Focus, `:focus-visible`, border styling and reversibility assertions remain intact, with unchanged timeouts.
 
 The corrected focus scenario passes five consecutive executions per engine locally (15/15 across Chromium, Firefox and WebKit), without retries. Type checking passes.
+
+### Deterministic statistics input
+
+Run `49013292235` exposes an empty more-info statistics chart on Core 2026.11.3/Chromium: three fallback series remain instead of one aggregated series. The scenario assumed a freshly started Recorder had already produced usable statistics before it supplied its calculation fixtures. The test now supplies the same 288 known samples before the initial aggregation assertion, retaining HA's real min/mean/max series metadata, native chart component and renderer. It still requires exactly one aggregated series, the selected method, the exact six-bucket values and all native restoration checks. No product fallback or calculation code changes.
+
+This scenario passes two consecutive local runs per engine (6/6), and type checking passes. Dev run `49013292139` passes all eight jobs with the preceding focus correction.

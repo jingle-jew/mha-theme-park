@@ -213,3 +213,9 @@ Un contrôle de persistance main/Chromium a expiré après le redémarrage du co
 L’exécution `49010057028` réussit les huit jobs main, et les quatre contrôles de persistance après redémarrage de conteneur passent sur main/dev et les deux versions de Core. L’exécution dev `49010060007` révèle une dernière course dans le test clavier : sa trace WebKit conserve encore l’URL more-info lorsque le test donne le focus à son point de départ, puis HA termine la fermeture et restaure le focus pendant Tab. Le test attend maintenant le nettoyage de l’URL native et la restauration du focus avant de commencer la navigation au clavier. Les contrôles de focus, de `:focus-visible`, de bordure et de réversibilité restent présents, avec les mêmes délais.
 
 Le scénario de focus corrigé passe cinq exécutions consécutives par navigateur en local (15/15 sur Chromium, Firefox et WebKit), sans relance automatique. Le typage passe.
+
+### Données de statistiques déterministes
+
+L’exécution `49013292235` révèle un graphique de statistiques more-info vide sur Core 2026.11.3/Chromium : trois séries de repli restent affichées au lieu d’une série agrégée. Le scénario supposait que Recorder, fraîchement démarré, avait déjà produit des statistiques exploitables avant de fournir ses données de calcul. Le test fournit maintenant les mêmes 288 échantillons connus avant le premier contrôle d’agrégation, en conservant les métadonnées min/mean/max réelles de HA, son composant natif et son moteur de rendu. Il exige toujours exactement une série agrégée, la méthode sélectionnée, les valeurs exactes des six groupes et tous les contrôles de restauration native. Aucun changement au repli ni au calcul du produit.
+
+Ce scénario passe deux exécutions locales consécutives par navigateur (6/6), et le typage passe. L’exécution dev `49013292139` réussit les huit jobs avec la correction précédente du focus.
