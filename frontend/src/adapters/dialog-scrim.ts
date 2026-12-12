@@ -39,8 +39,10 @@ export class DialogScrims {
   #dialogs = new Map<HTMLDialogElement, ShadowRoot>();
   #resize?: ResizeObserver;
   #events?: AbortController;
+  #independentSurface = false;
 
-  apply(hosts: ReadonlySet<HTMLElement>, enabled: boolean): void {
+  apply(hosts: ReadonlySet<HTMLElement>, enabled: boolean, independentSurface = false): void {
+    this.#independentSurface = independentSurface;
     const current = new Map<HTMLDialogElement, ShadowRoot>();
     if (enabled && cutoutSupported) for (const host of hosts) {
       const parent = host.getRootNode();
@@ -83,13 +85,16 @@ export class DialogScrims {
         const remaining = filters.filter((part) => !part.startsWith("brightness("));
         const hasBrightness = filters.some((part) => part.startsWith("brightness(") &&
           part !== "brightness(1)" && part !== "brightness(100%)");
-        if (hasBrightness && backdrop.backgroundColor === "rgba(0, 0, 0, 0)") {
+        const hasScrimEffect = hasBrightness || remaining.some(part => part !== "blur(0px)");
+        // An explicitly configured surface owns its own blur radius. Do not
+        // sample the already-filtered scrim or stack the scrim blur on it.
+        if ((hasBrightness || (this.#independentSurface && hasScrimEffect)) && backdrop.backgroundColor === "rgba(0, 0, 0, 0)") {
           const surface = getComputedStyle(dialog);
           const clip = cutout(dialog, surface);
           if (clip) {
             // An inverse filter cannot recover a backdrop that was clamped or darkened to zero.
             rules = `dialog::backdrop{clip-path:${clip}!important}`;
-            if (remaining.length) {
+            if (!this.#independentSurface && remaining.length) {
               const native = surface.getPropertyValue("--ha-dialog-surface-backdrop-filter").trim();
               if (native !== "none" && CSS.supports("backdrop-filter", native)) remaining.push(native);
               rules += `dialog{backdrop-filter:${remaining.join(" ")}!important}`;

@@ -2,6 +2,7 @@
 
 ## 0.1.0-beta.15 — public beta candidate
 
+- Independent dialog surface/background blur and dimming, with text selection preserved during editor updates.
 - Native-style customization studio with modular, device-local preferences and autosave.
 - Contextual card, tile, palette and chart demonstrations; no separate dashboard trial.
 - Floating sidebar, frame, notification drawer and media player, plus native-page styling.

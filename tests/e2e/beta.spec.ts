@@ -376,26 +376,30 @@ test("dialog brightness leaves a translucent dialog over the original background
     document.body.append(background);
     const marker = document.createElement("span");
     marker.id = "mha-test-dialog-color";
-    marker.style.cssText = "position:absolute;top:76px;right:48px;width:18px;height:18px;background:#9628d2;z-index:2";
+    marker.style.cssText = "position:absolute;top:6px;left:100px;width:24px;height:24px;background:#9628d2;z-index:2147483647;pointer-events:none";
     node.append(marker);
   });
   await expect(page.locator("#mha-test-dialog-color")).toBeVisible();
   const sample = async () => {
-    const marker = await page.locator("#mha-test-dialog-color").boundingBox();
     const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
+    // Finishing WA's opening animation can move the dialog. Read the box
+    // after the screenshot has settled the animation, not before it.
+    const marker = await page.locator("#mha-test-dialog-color").boundingBox();
     const pixel = (x: number, y: number) => {
       const offset = (Math.floor(y) * png.width + Math.floor(x)) * 4;
       return [...png.data.subarray(offset, offset + 3)];
     };
-    return { surface: pixel(marker!.x + 25, marker!.y + 8), content: pixel(marker!.x + 8, marker!.y + 8),
+    return { surface: pixel(marker!.x + 35, marker!.y + 1), content: pixel(marker!.x + 12, marker!.y + 12),
       backdrop: pixel(png.width - 10, png.height - 10) };
   };
   const withBrightness = (value: number) => write(page, { ...surface, "dialog.brightness": setting(value, "frontend") });
   await withBrightness(100);
   await expect.poll(clip).toBe("none");
+  await expect.poll(async () => (await sample()).content).toEqual([150, 40, 210]);
   const neutral = await sample();
   await withBrightness(0);
   await expect.poll(clip).toMatch(/^path\(evenodd/);
+  await expect.poll(async () => (await sample()).content).toEqual(neutral.content);
   const dark = await sample();
   expect(neutral.content).toEqual([150, 40, 210]);
   expect(dark.content).toEqual(neutral.content);
@@ -414,6 +418,56 @@ test("dialog brightness leaves a translucent dialog over the original background
   await expect.poll(clip).toMatch(/^path\(evenodd/);
   await write(page, {});
   await expect.poll(clip).toBe("none");
+});
+
+test("dialog surface and background blur remain independent", async ({ page, browserName }) => {
+  const preferences = (blur: string) => ({
+    "dialog.surfaceColor": setting("#ffffff"), "dialog.surfaceOpacity": setting(10),
+    "dialog.surfaceBlur": setting(blur), "dialog.blur": setting("4px"), "dialog.brightness": setting(100),
+  });
+  await write(page, preferences("0px"));
+  await page.goto(dashboard);
+  await waitDashboard(page);
+  await page.locator("hui-gauge-card ha-card").first().click();
+  const dialog = page.locator("ha-more-info-dialog ha-dialog wa-dialog dialog");
+  const filters = () => dialog.evaluate(node => ({surface:getComputedStyle(node).backdropFilter,
+    scrim:getComputedStyle(node,"::backdrop").backdropFilter, clip:getComputedStyle(node,"::backdrop").clipPath}));
+  await expect.poll(filters).toMatchObject({surface:"blur(0px)",scrim:expect.stringContaining("blur(4px)"),clip:expect.stringMatching(/^path\(evenodd/)});
+  await dialog.evaluate(node => {
+    const pattern = document.createElement("div");
+    pattern.style.cssText = "position:fixed;inset:0;z-index:10000;background:repeating-linear-gradient(90deg,#000 0 8px,#fff 8px 16px);pointer-events:none";
+    document.body.append(pattern);
+    const marker = document.createElement("div");
+    marker.id = "mha-blur-marker";
+    marker.style.cssText = "position:absolute;top:10px;left:30px;width:24px;height:24px;background:#9628d2;z-index:2147483647;pointer-events:none";
+    node.append(marker);
+  });
+  const sample = async () => {
+    const png = PNG.sync.read(await page.screenshot({animations:"disabled",scale:"css"}));
+    const box = (await dialog.boundingBox())!, marker = (await page.locator("#mha-blur-marker").boundingBox())!;
+    const pixel = (x:number,y:number) => [...png.data.subarray((Math.floor(y)*png.width+Math.floor(x))*4,(Math.floor(y)*png.width+Math.floor(x))*4+3)];
+    const contrast = (x:number,y:number) => {const values=Array.from({length:16},(_,i)=>pixel(x+i,y)[0]!);return Math.max(...values)-Math.min(...values);};
+    return {surface:contrast(box.x+120,box.y+7),scrim:contrast(64,300),marker:pixel(marker.x+12,marker.y+12)};
+  };
+  // Headless Firefox/WebKit can expose a valid computed filter without
+  // painting it. Always assert both filter contracts; measure real blur on Chromium.
+  if(browserName==="chromium") {
+    await expect.poll(async()=> (await sample()).marker).toEqual([150,40,210]);
+    await expect.poll(async()=> (await sample()).surface).toBeGreaterThan(120);
+  }
+  const before=await sample();
+  await write(page, preferences("12px"));
+  await expect.poll(filters).toMatchObject({surface:"blur(12px)",scrim:expect.stringContaining("blur(4px)"),clip:expect.stringMatching(/^path\(evenodd/)});
+  if(browserName==="chromium") {
+    await expect.poll(async()=> (await sample()).surface).toBeLessThan(before.surface/3);
+    const after=await sample();
+    expect(after.scrim).toBe(before.scrim);
+    expect(after.marker).toEqual(before.marker);
+  }
+  await write(page,{...preferences("12px"),"dialog.brightness":setting(0)});
+  await expect.poll(filters).toMatchObject({surface:"blur(12px)",scrim:expect.stringContaining("brightness(0)"),clip:expect.stringMatching(/^path\(evenodd/)});
+  await write(page,{});
+  await expect.poll(async()=> (await filters()).clip).toBe("none");
 });
 
 test("editor automatically saves, reloads and resets with accessible controls", async ({ page }, info) => {
@@ -812,7 +866,22 @@ test("floating sidebar previews, inherits the theme and restores native desktop 
   const heading = sidebar.locator(".menu > .title");
   const label = "Chez nous <3 🏠";
   await expect(radius).toHaveCount(0);
-  await title.fill(label);
+  await title.fill("Chez <3 🏠");
+  const inner = page.locator('mha-theme-park-editor ha-input[id="sidebar.title"] input');
+  await inner.evaluate((node: HTMLInputElement) => node.setSelectionRange(5,5));
+  const rerender = () => page.locator("mha-theme-park-editor").evaluate(async node => {
+    const editor = node as HTMLElement & { requestUpdate(): void; updateComplete: Promise<unknown> };
+    editor.requestUpdate(); await editor.updateComplete;
+  });
+  await rerender();
+  await expect(inner).toHaveValue("Chez <3 🏠");
+  expect(await inner.evaluate((node: HTMLInputElement) => node.selectionStart)).toBe(5);
+  for(const char of "nous ") {
+    await page.keyboard.insertText(char);
+    await rerender();
+  }
+  await expect(inner).toHaveValue(label);
+  expect(await inner.evaluate((node: HTMLInputElement) => node.selectionStart)).toBe(10);
   await title.press("Tab");
   await expect.poll(async()=> (await readLocal(page)).entries["sidebar.title"]?.value).toBe(label);
   await expect(heading).toHaveText(label);
@@ -959,10 +1028,14 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await expect(dashboardHeader).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect.poll(() => dashboardHeader.evaluate(node => getComputedStyle(node,"::before").backgroundColor)).toBe(pageColor);
     await expect(dashboardHeader).toHaveCSS("color", "rgb(32, 44, 70)");
+    // HA animates the drawer width when the floating frame first takes effect.
+    // Verify the settled native frame AND the gap before capturing the baseline.
+    // Sampling just the gap can succeed in the middle of that transition.
     await expect.poll(async () => {
       const edge = (await sidebar.boundingBox())!;
-      return Math.round((await dashboardHeader.boundingBox())!.x - edge.x - edge.width);
-    }).toBe(8);
+      const header = (await dashboardHeader.boundingBox())!;
+      return [Math.round(edge.x),Math.round(edge.width),Math.round(header.x),Math.round(header.x-edge.x-edge.width)];
+    }).toEqual([22,256,286,8]);
     const desktopLeft = (await dashboardHeader.boundingBox())!.x;
     const firstNativeFrame = page.evaluate(() => new Promise<string>((resolve, reject) => {
       const deadline = performance.now() + 10_000;

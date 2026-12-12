@@ -193,7 +193,7 @@ export class Effects {
     this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background") || !!main?.shadowRoot?.querySelector("partial-panel-resolver"));
     this.#presence("Cadre flottant", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
     this.#presence("Flou des dialogues", !!flags.dialog, !!watch.of("ha-dialog").size);
-    this.#dialogScrims.apply(watch.of("wa-dialog"), !!flags.dialog);
+    this.#dialogScrims.apply(watch.of("wa-dialog"), !!flags.dialog, typeof env.values["dialog.surfaceBlur"] === "string");
     this.#presence("Activité native", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
     this.#presence("Historique natif", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
     this.#presence("Listes de tâches", env.values["native.todo"] === true, !!watch.of("ha-panel-todo").size);
