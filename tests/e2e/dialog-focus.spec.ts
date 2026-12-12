@@ -218,6 +218,7 @@ test("pointer focus on Lovelace cards preserves the normal styled border and sha
     await page.locator("#focus-test-neutral").click();
     await expect(card).toBeVisible();
     await expect(card).toHaveCSS("border-color","rgb(34, 68, 102)");
+    await card.evaluate(e=>{(e as HTMLElement).style.transition="none";});
     const normal=await card.evaluate(e=>getComputedStyle(e).boxShadow);
     await action.click();
     await expect(close).toBeVisible();

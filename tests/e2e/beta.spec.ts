@@ -379,9 +379,9 @@ test("dialog brightness leaves a translucent dialog over the original background
     marker.style.cssText = "position:absolute;top:76px;right:48px;width:18px;height:18px;background:#9628d2;z-index:2";
     node.append(marker);
   });
-  const marker = await page.locator("#mha-test-dialog-color").boundingBox();
-  expect(marker).toBeTruthy();
+  await expect(page.locator("#mha-test-dialog-color")).toBeVisible();
   const sample = async () => {
+    const marker = await page.locator("#mha-test-dialog-color").boundingBox();
     const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
     const pixel = (x: number, y: number) => {
       const offset = (Math.floor(y) * png.width + Math.floor(x)) * 4;
@@ -704,6 +704,7 @@ test("native task list styling preserves navigation and create actions", async (
   await write(page, { "native.todo": setting(true, "frontend") });
   await page.goto("/todo");
   const panel = page.locator("ha-panel-todo");
+  test.skip(await page.evaluate(()=>String((document.querySelector("home-assistant") as any)?.hass?.config?.version).startsWith("2026.11.")),"Legacy HA task lists retain their native fallback; this scenario covers the new list components.");
   const rows = panel.locator("ha-list-base[slot=pane] ha-list-item-button");
   await expect(rows.first()).toBeVisible();
   const selected = panel.locator("ha-list-item-button.selected");
