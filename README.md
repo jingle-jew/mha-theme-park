@@ -34,13 +34,13 @@ myHA Theme Park is a visual customization studio for Home Assistant. Give the in
 
 ## Get started
 
-myHA Theme Park is currently a **beta candidate**, not yet a published HACS catalog entry. Try it on a test instance first. Installation archives and the current release status are available through [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) and [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
+myHA Theme Park is currently a **beta candidate**, not yet a published Marketplace catalog entry. Try it on a test instance first. Installation archives and the current release status are available through [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) and [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
 
 1. Install the manual ZIP using the [installation guide](docs/usage.md#install-the-beta), then restart Home Assistant.
 2. Go to **Settings → Devices & services → Add integration → Theme Park**.
 3. Open **Theme Park** in the sidebar, enable a module and explore the settings.
 
-Once a release is published, the repository can also be added to HACS as a custom integration repository. HACS catalog inclusion is a separate step.
+Once a release is published, you can add this repository to the Marketplace from a link. Marketplace catalog inclusion is a separate step.
 
 ## Learn more
 

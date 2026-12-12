@@ -7,7 +7,7 @@ interface-wide background updates. Its matrix and archive hashes describe
 that checkpoint. See [current validation](../testing.md) for the subsequent
 Core 2026.12.2 checks and current archive hashes.
 Validation completed on December 11, 2026. This is a locally prepared
-candidate; no public push, tag, release, HACS submission or production
+candidate; no public push, tag, release, Marketplace submission or production
 installation was performed.
 
 ## Environment and scope

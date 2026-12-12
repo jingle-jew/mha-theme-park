@@ -12,7 +12,7 @@
 | Présentation des pages Activité et Historique de Home Assistant | Une feuille locale adapte la chronologie, les filtres et les groupes de graphiques sur les routes existantes. Le chargement, les données et les actions restent gérés par HA. |
 | Veille modale et compte par navigateur | Une surface de premier plan capte le geste entier de réveil. Les données locales restent par origine et compte. |
 | Langues de documentation et de développement | L’anglais est la langue principale de la documentation et du code ; les versions françaises de la documentation sont conservées. |
-| Deux ZIP avec mêmes fichiers d’intégration | L’installation manuelle attend `custom_components/mha_theme_park`. HACS et Marketplace décompressent l’archive de publication directement dans le dossier de l’intégration. |
+| Deux ZIP avec mêmes fichiers d’intégration | L’installation manuelle attend `custom_components/mha_theme_park`. Le Marketplace décompresse l’archive de publication directement dans le dossier de l’intégration. |
 
 ## Provenance et licences
 

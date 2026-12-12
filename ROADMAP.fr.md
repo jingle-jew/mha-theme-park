@@ -25,4 +25,4 @@ consultez les [tests](docs/testing.fr.md).
 - Valider d’autres familles de cartes natives et tierces avec des fixtures reproductibles.
 - Mesurer les historiques volumineux, l’accessibilité et les appareils modestes.
 - Tester les futures versions du frontend avant d’étendre la compatibilité annoncée.
-- Publier uniquement après autorisation ; l’acceptation dans le catalogue HACS est distincte.
+- Publier uniquement après autorisation ; l’acceptation dans le catalogue Marketplace est distincte.

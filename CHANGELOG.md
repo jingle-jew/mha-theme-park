@@ -9,10 +9,10 @@
 - Compatible chart styles, curve/bar aggregation and appearance controls.
 - Icon-only settings motion and synchronized live activity fade/slide.
 - Fifteen ClockFaces, local image backgrounds, weather and optional OLED clock movement.
-- French and English documentation, MIT license, manual/HACS ZIP packaging and validation.
+- French and English documentation, MIT license, manual/Marketplace ZIP packaging and validation.
 
 Earlier private development iterations used server scopes and wall mode. The current local model retains legacy data for migration, but does not expose these features.
 
-This is a release candidate, not a published GitHub or HACS release.
+This is a release candidate, not yet a published GitHub release or a Marketplace catalog entry.
 
 Experimental gauge development is isolated on `dev`; the public build preserves existing gauge preferences without applying them.

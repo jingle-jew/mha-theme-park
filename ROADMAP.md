@@ -24,4 +24,4 @@ verified on every HA release or client; see [testing](docs/testing.md).
 - Validate additional native and third-party card families with reproducible fixtures.
 - Measure large Recorder histories, accessibility and lower-powered hardware.
 - Retest future HA frontend releases before advertising compatibility.
-- Publish only after owner approval; HACS catalog acceptance is a separate process.
+- Publish only after owner approval; Marketplace catalog acceptance is a separate process.

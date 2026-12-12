@@ -12,7 +12,7 @@
 | Presentation of Home Assistant Activity and History pages | A local stylesheet adapts the timeline, filters and chart groups on existing routes. HA retains loading, data and actions. |
 | Modal screensaver and per-browser account | A foreground surface consumes the entire wake gesture. Local data remains separate by origin and account. |
 | Documentation and development languages | English is the primary documentation and code language; French documentation is retained. |
-| Two ZIPs containing the same integration files | Manual installation expects `custom_components/mha_theme_park`. HACS and Marketplace extract the release archive directly into the integration directory. |
+| Two ZIPs containing the same integration files | Manual installation expects `custom_components/mha_theme_park`. The Marketplace extracts the release archive directly into the integration directory. |
 
 ## Provenance and licenses
 
