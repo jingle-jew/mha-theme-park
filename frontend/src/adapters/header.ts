@@ -299,9 +299,10 @@ export function nativeHeaderScrollRules(root: ShadowRoot, values: Values): strin
         padding-top:${height}!important;scroll-padding-top:${height};
       }`;
     case "hass-tabs-subpage":
-      return `.toolbar:has(+ .container:not(:has(> .pane))) { position:absolute;top:0;inset-inline:0;z-index:4; }
-      .container:not(:has(> .pane)) { height:100%!important; }
-      .container:not(:has(> .pane)) > .content { padding-top:${height}!important;scroll-padding-top:${height}; }`;
+      // Match the same toolbar/container pair in both rules. CSS disallows nested :has().
+      return `.toolbar:has(+ .container):not(:has(+ .container > .pane)) { position:absolute;top:0;inset-inline:0;z-index:4; }
+      .toolbar + .container:not(:has(> .pane)) { height:100%!important; }
+      .toolbar + .container:not(:has(> .pane)) > .content { padding-top:${height}!important;scroll-padding-top:${height}; }`;
     default:
       return "";
   }
