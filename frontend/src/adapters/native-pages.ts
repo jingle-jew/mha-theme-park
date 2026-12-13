@@ -295,7 +295,14 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
     case "ha-config-dashboard":
       // HA flattens these existing cards at 600px. Restore their card
       // geometry only; retain native contents, navigation and alert actions.
-      return values["native.settingsCards"] === true ? `
+      return ((values["native.settingsCards"] === true || values["native.collapsibleAlerts"] === true) ? `
+        @media (max-width:600px) {
+          /* HA pulls the alert section up under the toolbar on narrow screens. */
+          :host ha-config-section:has(> .dashboard-alerts > ha-card.dashboard-alert-card) {
+            margin-block-start:0;
+          }
+        }
+      ` : "") + (values["native.settingsCards"] === true ? `
         @media (max-width:600px) {
           :host ha-config-section { padding-inline:var(--ha-space-3,12px); }
           :host ha-card {
@@ -305,7 +312,7 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
             box-shadow:var(--ha-card-box-shadow,none);
           }
         }
-      ` : "";
+      ` : "");
     case "ha-config-navigation-list":
     case "ha-config-info":
       return icons ? navigationIcons : "";

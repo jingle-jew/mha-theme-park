@@ -5,6 +5,31 @@ import {localLab} from "./local-preferences";
 
 const entry=(value:string|boolean|number,apply:"frontend"|"dashboards"="frontend")=>({value,apply});
 
+test("mobile Settings leaves space above the maintenance alerts",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try {
+    const local=await localLab(page,auth,ws);
+    await local.write({"module.global.suspended":entry(false)});
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/config");
+    const dashboard=page.locator("ha-config-dashboard");
+    const alerts=dashboard.locator("ha-config-section").filter({has:page.locator(".dashboard-alerts > ha-card.dashboard-alert-card")});
+    const originalMargin=await alerts.evaluate(e=>getComputedStyle(e).marginBlockStart);
+    for(const setting of ["native.settingsCards","native.collapsibleAlerts"]){
+      await local.write({"module.global.suspended":entry(false),[setting]:entry(true)});
+      await expect(alerts).toHaveCSS("margin-block-start","0px");
+      const toolbar=dashboard.getByRole("banner");
+      await expect(toolbar).toBeVisible();
+      await expect.poll(async()=>{
+        const [card,title]=await Promise.all([alerts.locator("ha-card").first().boundingBox(),toolbar.boundingBox()]);
+        return card && title ? card.y-title.y-title.height : 0;
+      }).toBeGreaterThanOrEqual(11);
+    }
+    await local.write({"module.global.suspended":entry(false)});
+    await expect(alerts).toHaveCSS("margin-block-start",originalMargin);
+  } finally {ws.close();}
+});
+
 test("mobile settings cards opt in through Global and restore native geometry",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   try {
