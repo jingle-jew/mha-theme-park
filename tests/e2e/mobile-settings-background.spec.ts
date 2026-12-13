@@ -17,13 +17,15 @@ test("mobile Settings leaves space above the maintenance alerts",async({page})=>
     const originalMargin=await alerts.evaluate(e=>getComputedStyle(e).marginBlockStart);
     for(const setting of ["native.settingsCards","native.collapsibleAlerts"]){
       await local.write({"module.global.suspended":entry(false),[setting]:entry(true)});
-      await expect(alerts).toHaveCSS("margin-block-start","0px");
+      await expect(alerts).toHaveCSS("margin-block-start","-24px");
       const toolbar=dashboard.getByRole("banner");
       await expect(toolbar).toBeVisible();
       await expect.poll(async()=>{
         const [card,title]=await Promise.all([alerts.locator("ha-card").first().boundingBox(),toolbar.boundingBox()]);
-        return card && title ? card.y-title.y-title.height : 0;
-      }).toBeGreaterThanOrEqual(11);
+        if(!card||!title)return false;
+        const gap=card.y-title.y-title.height;
+        return gap>=4&&gap<=20;
+      }).toBe(true);
     }
     await local.write({"module.global.suspended":entry(false)});
     await expect(alerts).toHaveCSS("margin-block-start",originalMargin);

@@ -297,9 +297,9 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
       // geometry only; retain native contents, navigation and alert actions.
       return ((values["native.settingsCards"] === true || values["native.collapsibleAlerts"] === true) ? `
         @media (max-width:600px) {
-          /* HA pulls the alert section up under the toolbar on narrow screens. */
+          /* Keep part of HA's upward offset to leave a compact gap below the toolbar. */
           :host ha-config-section:has(> .dashboard-alerts > ha-card.dashboard-alert-card) {
-            margin-block-start:0;
+            margin-block-start:calc(-2 * var(--ha-space-3,12px));
           }
         }
       ` : "") + (values["native.settingsCards"] === true ? `
