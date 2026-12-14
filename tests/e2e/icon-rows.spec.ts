@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 import {login} from "../lab/provision.mjs";
-import {readLocal} from "./local-preferences";
+import {readLocal,writeValues} from "./local-preferences";
 
 for (const [tab,key,path,title] of [
   ["sidebar","icons.sidebar","lab-main","MHA Lab"],
@@ -82,3 +82,36 @@ for (const width of [393,1280]) {
     expect(await readLocal(page)).toEqual(before);
   });
 }
+
+test("Marketplace custom icon keeps the native Settings circle and alignment", async ({page}) => {
+  await page.addInitScript(auth=>localStorage.setItem("hassTokens",JSON.stringify(auth)),await login());
+  await page.goto("/config");
+  const list=page.locator("ha-config-navigation-list");
+  const native=list.locator("ha-list-item-button").filter({hasText:"Marketplace"}).locator(".icon-background");
+  const custom=list.locator("ha-icon[data-mha-owned]");
+  const appearance=(icon:typeof native)=>icon.evaluate(el=>{
+    const style=getComputedStyle(el);
+    const {x,width,height}=el.getBoundingClientRect();
+    const headline=el.parentElement!.shadowRoot!.querySelector('[part="headline"]')!;
+    return {x,width,height,textX:headline.getBoundingClientRect().x,radius:style.borderRadius,background:style.backgroundColor,color:style.color};
+  });
+  await expect(native).toBeVisible();
+  const before=await appearance(native);
+  const icons={"icons.settings":{marketplace:"mdi:shopping-outline"}};
+  await writeValues(page,icons);
+  await expect(custom).toBeVisible();
+  await expect.poll(()=>appearance(custom)).toEqual(before);
+  await writeValues(page,{...icons,"native.settingsIcons":true,"palette.accent":"#754387"});
+  const neighbor=list.locator(".icon-background").first();
+  await expect(neighbor).toHaveCSS("color","rgb(117, 67, 135)");
+  for (const width of [1280,393]) {
+    await page.setViewportSize({width,height:852});
+    await expect(async()=>{
+      expect(await appearance(custom)).toEqual(await appearance(neighbor));
+    }).toPass({timeout:5000});
+  }
+  await writeValues(page,{});
+  await expect(custom).toHaveCount(0);
+  await expect(native).toBeVisible();
+  await expect(native).toHaveCSS("background-color",before.background);
+});
