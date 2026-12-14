@@ -48,6 +48,11 @@ export const panelStyles = css`
   .native-library { grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-6, 24px); }
   .native-library > section { min-width: 0; }
   .native-library > section > ha-card { overflow: hidden; }
+  /* WebKit can hit-test slotted rows outside a rounded overflow clip.
+     Clip the list itself using HA's card radius, leaving the card shadow intact. */
+  .native-library > section > ha-card > :is(ha-list-nav,.native-list-fallback) {
+    clip-path: inset(0 round var(--ha-card-border-radius,var(--ha-border-radius-lg,12px)));
+  }
   .category-title {
     font-size: var(--ha-font-size-l, 1.1em);
     color: var(--secondary-text-color);
