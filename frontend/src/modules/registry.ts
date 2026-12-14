@@ -34,7 +34,7 @@ export function moduleOf(key: string): ModuleId | undefined {
     case "cards": case "tiles": return "cards";
     case "shape": return base === "shape.tiles" ? "cards" : "shapes";
     case "sidebar": return "sidebar";
-    case "icons": return base === "icons.sidebar" ? "sidebar" : "global";
+    case "names": case "icons": return base.endsWith(".sidebar") ? "sidebar" : "global";
     case "header": return "header";
     case "tabs": case "title": return "tabs";
     case "palette": return "palette";

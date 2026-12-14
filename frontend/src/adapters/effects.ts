@@ -5,6 +5,7 @@ import type { ScreenSaverController } from "../screensaver/controller";
 import { DashboardControls } from "./dashboard";
 import { DialogScrims } from "./dialog-scrim";
 import { NativeBackgroundHeader } from "./native-background";
+import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
 import { hasHeaderAppearance, NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
@@ -39,6 +40,7 @@ export class Effects {
   #dialogScrims = new DialogScrims();
   #nativeBackground = new NativeBackgroundHeader();
   #nativeHeaderBand = new NativeHeaderBand();
+  #labels = new MenuLabels();
   #icons = new Icons();
   #sidebarTitle = new SidebarTitle();
   #drawerPosition = new DrawerPosition();
@@ -213,15 +215,18 @@ export class Effects {
     const sidebar = values["icons.sidebar"] as PreferenceMap | undefined;
     const settings = values["icons.settings"] as PreferenceMap | undefined;
     for (const [tag, entries] of [["ha-sidebar", sidebar], ["ha-config-navigation-list", route.settings ? settings : undefined]] as const) {
-      if (!entries) continue;
+      const names = values[tag==="ha-sidebar"?"names.sidebar":"names.settings"] as PreferenceMap | undefined;
+      if ((!entries && !names) || (tag==="ha-config-navigation-list" && !route.settings)) continue;
       for (const target of watch.of(tag)) {
         if (!target.shadowRoot) continue;
         active.add(target.shadowRoot);
-        matches += this.#icons.apply(target.shadowRoot, entries);
+        matches += this.#icons.apply(target.shadowRoot, entries ?? {});
+        matches += this.#labels.apply(target.shadowRoot, names ?? {});
       }
     }
     this.#icons.prune(active);
-    this.runtime.report("Icônes", !settings && !sidebar ? "inactif" : matches ? "actif" : "cible absente");
+    this.#labels.prune(active);
+    this.runtime.report("Icônes", !settings && !sidebar && !values["names.sidebar"] && !values["names.settings"] ? "inactif" : matches ? "actif" : "cible absente");
   }
 
   #runSaver(env: Environment, dashboard?: HTMLElement): void {
@@ -258,6 +263,7 @@ export class Effects {
     this.#cssEnabled = false;
     this.#dashboards.prune();
     this.#icons.prune(new Set());
+    this.#labels.prune(new Set());
     this.#sidebarTitle.apply(new Set(), undefined);
     this.#drawerPosition.apply(new Set(), undefined);
     this.#profileModes.clear();

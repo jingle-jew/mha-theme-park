@@ -62,7 +62,7 @@ function parse(def: Definition, raw: string): Value | undefined {
   if (!value) return undefined;
   if (def.type === "number") return Number(value);
   if (def.type === "length") return value.endsWith("px") ? value : `${value}px`;
-  if (def.type === "icons" || def.type === "colors") {
+  if (def.type === "names" || def.type === "icons" || def.type === "colors") {
     const entries = value.split("\n").map((line) => line.split("=").map((part) => part.trim()));
     if (entries.some((line) => line.length !== 2 || !line[0] || !line[1]) || new Set(entries.map((line) => line[0])).size !== entries.length) return "";
     return Object.fromEntries(entries);
@@ -127,7 +127,7 @@ function editor(control: Control): TemplateResult {
       ${!entry?button(ui,t("ui.choose_dashboards"),()=>control.set([])):control.dashboards.map(([key,label])=>toggle(ui,{id:id+"-"+key,label,value:selected.includes(key),changed:on=>control.set(on?[...selected,key]:selected.filter(item=>item!==key))},true))}
     </div>`;
   }
-  if(def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>${t("ui.one_line_per_identifier_in_the_format_identifier_value")}</small>`;
+  if(def.type==="names"||def.type==="icons"||def.type==="colors") return html`${multiline(ui,hass,field)}<small>${t("ui.one_line_per_identifier_in_the_format_identifier_value")}</small>`;
   if(def.type==="time") return time(ui,hass,field);
   if(def.type==="sensor"||def.type==="weather") return entity(ui,hass,field,def.type==="weather"?"weather":"binary_sensor",def.type==="weather");
   return input(ui,{...field,type:"text",commitOnChange:true,invalid:control.raw!==undefined,placeholder:inheritedInput(control)||t("ui.native")});

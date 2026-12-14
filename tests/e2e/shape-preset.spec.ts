@@ -15,7 +15,7 @@ test("three-position shape preset slider previews, saves and handles custom radi
     const slider=visualSlider(page,"shape-preset");
     const section=editor.locator('section[aria-labelledby="shapes-title"]');
     const status=section.getByRole("status");
-    const card=section.locator(".shape-demo-card");
+    const card=section.locator("ha-card.demo-card:not(.demo-tile)");
 
     await expect(slider).toBeVisible();
     await expect(slider).toHaveAttribute("aria-valuemin","0");
@@ -36,10 +36,34 @@ test("three-position shape preset slider previews, saves and handles custom radi
     await expect(status).toHaveText("Personnalisé");
     await expect(card).toHaveCSS("border-radius","27px");
     await expect(section.locator(".shape-marks [data-selected]")).toHaveCount(0);
+    const controls = [
+      ["buttons", ".demo-controls-row > ha-button button", 3],
+      ["chips", "ha-assist-chip button", 7],
+      ["badges", "ha-badge .badge", 10],
+      ["fields", "ha-input .text-field", 14],
+    ] as const;
+    for (const [key, , radius] of controls) {
+      await setVisualSlider(visualSlider(page, "shape." + key), radius);
+    }
+    for (const [, selector, radius] of controls) {
+      await expect(card.locator(selector)).toHaveCSS("border-radius", radius + "px");
+    }
     await section.getByRole("button",{name:"Appliquer Équilibré"}).click();
     await expect(status).toHaveText("Équilibré");
     await expect(card).toHaveCSS("border-radius","20px");
-    await page.setViewportSize({width:390,height:844});
+    for (const width of [1440, 320, 390]) {
+      await page.setViewportSize({width, height:844});
+      await section.screenshot({path:test.info().outputPath("shapes-"+width+".png")});
+      const preview = section.locator(".shape-sample");
+      await expect.poll(() => preview.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return el.nextElementSibling!.getBoundingClientRect().top - rect.bottom;
+      })).toBeGreaterThanOrEqual(24);
+      for (const item of [card, section.locator("ha-card.demo-tile")]) {
+        expect(await item.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(112);
+        expect(await item.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    }
     await slider.press("End");
     await expect(status).toHaveText("Rond");
 

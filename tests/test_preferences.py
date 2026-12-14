@@ -28,6 +28,15 @@ class ValidationTests(unittest.TestCase):
     def test_explicit_entries(self):
         self.assertEqual(validate_entries(REGISTRY, ENTRIES), ENTRIES)
 
+    def test_icon_packs(self):
+        entries = {
+            "names.sidebar": {"value": {"map": "Ma carte"}, "apply": "frontend"},
+            "names.settings": {"value": {"config/tools": "Outils"}, "apply": "frontend"},
+            "icons.sidebar": {"value": {"map": "ios:09-circle-fill"}, "apply": "frontend"},
+            "icons.settings": {"value": {"config/tools": "custom_pack:tools-1"}, "apply": "frontend"},
+        }
+        self.assertEqual(validate_entries(REGISTRY, entries), entries)
+
     def test_background_scope(self):
         legacy = {
             "module.background.suspended": {"value": False, "apply": "dashboards"},

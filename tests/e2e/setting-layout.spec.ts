@@ -29,7 +29,12 @@ test("compact settings stay beside labels while long editors retain full width",
     await page.goto("/mha-theme-park/global");
     await activate(page);
     for(const key of ["native.activity","native.history","native.todo","native.calendar","native.settingsIcons"]) await verifyRow(page,key,"inline");
-    await verifyRow(page,"icons.settings","stacked");
+    const menuRow = page.locator('.icon-row[data-path="config/integrations"]');
+    await expect(menuRow.locator("ha-icon-picker")).toBeVisible();
+    const name = await menuRow.locator(":scope > ha-input").boundingBox();
+    const icon = await menuRow.locator("ha-icon-picker").boundingBox();
+    expect(name!.x + name!.width).toBeLessThan(icon!.x);
+    expect(Math.abs(name!.y - icon!.y)).toBeLessThan(8);
     await expect(page.locator("mha-theme-park-editor .setting-tools")).toHaveCount(0);
     await page.goto("/mha-theme-park/shapes");
     await activate(page);

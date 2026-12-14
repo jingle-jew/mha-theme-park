@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { t } from "../i18n";
 import { makeBackground, type Values } from "../registry";
@@ -9,14 +9,14 @@ import "./native/demo-tile-slider";
 
 /** Demonstrations have no Hass entity, action handler, service call or preference setter. */
 export interface DemoState { level:number; checked:boolean; text:string }
-export function cardsPreview(ui:NativeCompatibility, values:Values, level:number, changed:(value:number)=>void) {
+export function cardsPreview(ui:NativeCompatibility, values:Values, level:number, changed:(value:number)=>void, content?:TemplateResult) {
   const paint = cardSurfaceProperties(values);
   const surface = (tile:boolean) => styleMap({...paint,
     "--ha-card-border-radius": typeof values[tile?"shape.tiles":"shape.cards"] === "string" ? String(values[tile?"shape.tiles":"shape.cards"]) : undefined,
     ...(ui.available("ha-card")?{}:{"background-color":paint["background-color"]??"var(--ha-card-background,var(--card-background-color))",
       "border-color":paint["--ha-card-border-color"]??"var(--divider-color)","border-width":paint["--ha-card-border-width"]??"1px"}),
   });
-  const metric=html`<div class="demo-metric"><ha-icon .icon=${"mdi:thermometer"}></ha-icon><div><small>${t("ui.temperature")}</small><strong>21,5 °C</strong></div></div>`;
+  const metric=content??html`<div class="demo-metric"><ha-icon .icon=${"mdi:thermometer"}></ha-icon><div><small>${t("ui.temperature")}</small><strong>21,5 °C</strong></div></div>`;
   const feature=html`<mha-demo-tile-slider .value=${level} .variant=${String(values["tiles.slider"]??"native")} .label=${t("ui.demo_value_valeur_de_demonstration")} .changed=${changed}></mha-demo-tile-slider>`;
   const nativeTile=["ha-tile-container","ha-tile-icon","ha-tile-info"].every(tag=>!!customElements.get(tag));
   const tile= nativeTile?html`<ha-tile-container .interactive=${false}><ha-tile-icon slot="icon" .icon=${"mdi:lightbulb"}></ha-tile-icon><ha-tile-info slot="info" .primary=${t("ui.lights")} .secondary=${level+" %"}></ha-tile-info><div slot="features" class="demo-tile-feature">${feature}</div></ha-tile-container>`:
@@ -27,17 +27,17 @@ export function cardsPreview(ui:NativeCompatibility, values:Values, level:number
   </div>`;
 }
 
-export function controlsPreview(ui:NativeCompatibility,state:DemoState,change:(state:Partial<DemoState>)=>void) {
+export function controlsPreview(ui:NativeCompatibility,state:DemoState,change:(state:Partial<DemoState>)=>void, compact=false) {
   const label=t("ui.demo_value_valeur_de_demonstration");
-  return html`<div class="contextual-demo controls-demo" data-preview="controls" aria-label=${t("ui.preview")}>
+  return html`<div class=${compact?"shape-controls":"contextual-demo controls-demo"} data-preview=${compact?"shapes":"controls"} aria-label=${t("ui.preview")}>
     <div class="demo-controls-row">
       ${button(ui,t("ui.demo_button"),()=>change({checked:!state.checked}),false,true)}
       ${customElements.get("ha-assist-chip")?html`<ha-assist-chip .label=${t("ui.demo_chip")} .active=${state.checked} @click=${()=>change({checked:!state.checked})}></ha-assist-chip>`:button(ui,t("ui.demo_chip"),()=>change({checked:!state.checked}))}
       ${customElements.get("ha-badge")?html`<ha-badge><ha-icon slot="icon" .icon=${"mdi:thermometer"}></ha-icon>${state.level}%</ha-badge>`:html`<span class="demo-badge">${state.level}%</span>`}
-      ${toggle(ui,{id:"demo-control-switch",label:t("ui.demo_switch"),value:state.checked,changed:checked=>change({checked})})}
+      ${compact?nothing:toggle(ui,{id:"demo-control-switch",label:t("ui.demo_switch"),value:state.checked,changed:checked=>change({checked})})}
     </div>
-    ${slider(ui,{id:"demo-control-slider",label,min:0,max:100,value:state.level,changed:level=>change({level})})}
-    ${input(ui,{id:"demo-control-input",label:t("ui.demo_field"),placeholder:t("ui.demo_field"),value:state.text,changed:text=>change({text})})}
+    ${compact?nothing:slider(ui,{id:"demo-control-slider",label,min:0,max:100,value:state.level,changed:level=>change({level})})}
+    ${input(ui,{id:compact?"shape-control-input":"demo-control-input",label:t("ui.demo_field"),placeholder:t("ui.demo_field"),value:state.text,changed:text=>change({text})})}
   </div>`;
 }
 

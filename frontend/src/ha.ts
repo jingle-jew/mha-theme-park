@@ -30,7 +30,7 @@ export interface Hass {
   entities?:Record<string,{hidden?:boolean|string|null}>;
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   panels?: Record<string, HassPanel>;
-  userData?: { default_panel?: string | null };
+  userData?: { default_panel?: string | null; apps_info_dismissed?: boolean };
   systemData?: { default_panel?: string | null };
   states: Record<string, HassState>;
   themes?: { darkMode?: boolean; theme?: string };

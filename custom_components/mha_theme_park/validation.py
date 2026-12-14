@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 DASHBOARD = re.compile(r"[a-z0-9][a-z0-9_-]{0,99}\Z")
 COLOR = re.compile(r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{1}|[0-9a-fA-F]{3}|[0-9a-fA-F]{5})?|transparent)\Z")
-ICON = re.compile(r"mdi:[a-z0-9][a-z0-9-]{0,79}\Z")
+ICON = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}\Z")
 MAP_KEY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}\Z")
 SENSOR = re.compile(r"binary_sensor\.[a-z0-9_]{1,100}\Z")
 WEATHER = re.compile(r"weather\.[a-z0-9_]{1,100}\Z")
@@ -116,14 +116,18 @@ def valid_value(definition: Mapping[str, Any], value: Any) -> bool:
                 for key, item in value.items()
             )
         )
-    if kind in ("icons", "colors"):
+    if kind in ("icons", "colors", "names"):
         return (
             isinstance(value, dict)
             and len(value) <= 50
             and all(
                 _match(MAP_KEY, key)
                 and key not in ("constructor", "prototype")
-                and _match(ICON if kind == "icons" else COLOR, item)
+                and (
+                    isinstance(item, str) and bool(item.strip()) and len(item) <= 100
+                    and not re.search(r"[\x00-\x1f\x7f]", item)
+                    if kind == "names" else _match(ICON if kind == "icons" else COLOR, item)
+                )
                 for key, item in value.items()
             )
         )

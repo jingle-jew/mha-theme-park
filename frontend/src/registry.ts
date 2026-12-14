@@ -5,7 +5,7 @@ export type Application = "dashboards" | "frontend";
 export type Definition = {
   label: string;
   group: string;
-  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "colors" | "gauge-families" | "time" | "sensor" | "weather" | "css";
+  type: "boolean" | "number" | "length" | "color" | "enum" | "text" | "image" | "dashboards" | "icons" | "names" | "colors" | "gauge-families" | "time" | "sensor" | "weather" | "css";
   application?: Application;
   interfaceWide?: true;
   device?: true;
@@ -33,7 +33,7 @@ export type Mode = "light" | "dark";
 
 export const dashboardPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 const colorPattern = /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|transparent)$/i;
-const iconPattern = /^mdi:[a-z0-9][a-z0-9-]{0,79}$/;
+const iconPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
 const mapPattern = /^[a-zA-Z0-9][a-zA-Z0-9 _.:/()-]{0,99}$/;
 const lengthPattern = /^(?:0|[0-9]{1,3}(?:\.[0-9]{1,2})?px)$/;
 const imageBadCharacters = /[^!-~]|["'\\()<>]/;
@@ -84,12 +84,14 @@ export function validValue(def: Definition, value: unknown): value is Value {
         Object.entries(value).length <= 50 && Object.entries(value).every(([key, family]) =>
           /^[a-z0-9_]+\.[a-z0-9_]+(?:\.[a-z0-9_]+)?$/.test(key) && key.length<=150 &&
           typeof family==="string" && ["temperature","liquid","battery","humidity","generic"].includes(family));
+    case "names":
     case "icons":
     case "colors":
       return !!value && typeof value === "object" && !Array.isArray(value) &&
         Object.entries(value).length <= 50 && Object.entries(value).every(([key, item]) =>
           mapPattern.test(key) && !key.includes("\n") && !["constructor", "prototype"].includes(key) &&
-          (def.type === "icons" ? typeof item === "string" && iconPattern.test(item) && !item.includes("\n") : validValue({ ...def, type: "color" }, item)));
+          (def.type === "names" ? typeof item === "string" && !!item.trim() && Array.from(item).length <= 100 && !/[\x00-\x1f\x7f]/.test(item) :
+           def.type === "icons" ? typeof item === "string" && iconPattern.test(item) && !item.includes("\n") : validValue({ ...def, type: "color" }, item)));
   }
 }
 

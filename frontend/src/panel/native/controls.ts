@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing, noChange, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { ref } from "lit/directives/ref.js";
 import type { Hass } from "../../ha";
@@ -86,7 +86,7 @@ function selector<T>(ui: NativeCompatibility, hass: Hass | undefined, kind: Sele
   if (!hass || ui.selector(kind) === "fallback") return fallback();
   const change = valueHandler(field.value, decode, detailValue, field.changed, field.disabled);
   return html`<ha-selector id=${field.id} .hass=${hass} .selector=${{[kind]:config}} .value=${live(field.value)}
-    .label=${field.label} .placeholder=${inlineLabel?field.label:undefined} .disabled=${!!field.disabled}
+    .required=${kind==="icon"?false:noChange} .label=${field.label} .placeholder=${inlineLabel?field.label:undefined} .disabled=${!!field.disabled}
     ${ref(inlineLabel?inlineEntityLabel:ignoreRef)} @value-changed=${change}></ha-selector>`;
 }
 
@@ -141,7 +141,7 @@ export function entity(ui: NativeCompatibility, hass: Hass | undefined, field: F
 }
 
 export function icon(ui: NativeCompatibility, hass: Hass | undefined, field: Field<string>): TemplateResult {
-  return selector(ui,hass,"icon",{},field,stringValue,()=>input(ui,field));
+  return selector(ui,hass,"icon",{},field,value=>value == null ? "" : stringValue(value),()=>input(ui,{...field,commitOnChange:true}));
 }
 
 export function button(ui: NativeCompatibility, label: string, clicked: () => void, disabled = false, primary = false): TemplateResult {

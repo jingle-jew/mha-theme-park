@@ -1,7 +1,7 @@
 import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyle } from "../adapters/gauges/classification";
 import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { Draft } from "../draft";
@@ -28,7 +28,8 @@ import { settingVisible } from "./visibility";
 import { panelStyles } from "./styles";
 import { NativeCompatibility } from "./native/compatibility";
 import { card, alert, expansion, dialog } from "./native/surfaces";
-import { input as nativeInput, select as nativeSelect, slider as nativeSlider, button as nativeButton, toggle as nativeToggle, multiline as nativeMultiline, presetButton, cardAction } from "./native/controls";
+import { sidebarReorderAction, sidebarTargets, settingsTargets, type IconTarget } from "../adapters/icon-targets";
+import { icon as nativeIcon, input as nativeInput, select as nativeSelect, slider as nativeSlider, button as nativeButton, toggle as nativeToggle, multiline as nativeMultiline, presetButton, cardAction } from "./native/controls";
 import { parseHexColor, formatHexColor, paletteSwatches } from "./native/color-editor";
 import type { Rgb } from "./native/controls";
 import "./native/color-sliders";
@@ -539,7 +540,7 @@ class ThemeParkEditor extends LitElement {
     }
     if (!this.#conflict) this.#notice = "";
     if(this.#sliderPointer!==undefined)this.#sliderDraft=draft;
-    this.#scheduleSave(draft,def.type==="number"||def.type==="length"?(this.#sliderPointer!==undefined?-1:300):def.type==="icons"||def.type==="colors"?450:0);
+    this.#scheduleSave(draft,def.type==="number"||def.type==="length"?(this.#sliderPointer!==undefined?-1:300):def.type==="names"||def.type==="icons"||def.type==="colors"?450:0);
     this.requestUpdate();
   }
 
@@ -679,6 +680,20 @@ class ThemeParkEditor extends LitElement {
       `,this.#resetGroups(draft,["Palette"],t("ui.reset_palette")))} </section>`;
   }
 
+  #controlsPreview(compact = false) {
+    return controlsPreview(this.#ui, this.#demoControls, patch => {
+      this.#demoControls = {...this.#demoControls, ...patch};
+      this.requestUpdate();
+    }, compact);
+  }
+
+  #cardsPreview(values: Values, content?: TemplateResult) {
+    return cardsPreview(this.#ui, values, this.#demoTileLevel, level => {
+      this.#demoTileLevel = level;
+      this.requestUpdate();
+    }, content);
+  }
+
   #shapes(draft: Draft, values: Values) {
     const selected = shapes.findIndex(shape => shapeKeys.every((key,index)=>!owns("shapes",key)||values[key]===shapeValues(shape)[index]));
     // A custom combination is not a preset. Park the thumb at the middle
@@ -690,16 +705,9 @@ class ThemeParkEditor extends LitElement {
       const radii = shapeValues(shape);
       shapeKeys.forEach((key,i)=>{if(owns("shapes",key))this.#set(key,definitions[key]!,radii[i]);});
     };
-    const sample = styleMap({
-      "--demo-card":String(values["shape.cards"] ?? "var(--ha-card-border-radius,12px)"),
-      "--demo-button":String(values["shape.buttons"] ?? "var(--ha-button-border-radius,999px)"),
-      "--demo-tile":String(values["shape.tiles"] ?? "var(--ha-card-border-radius,12px)"),
-    });
     return html`<section class="module-section" aria-labelledby="shapes-title">${this.#moduleCard(html`
       <div class="section-title"><div><h2 id="shapes-title">${t("ui.shapes")}</h2><p class="description">${t("ui.corner_rounding_for_cards_and_controls")}</p></div></div>
-      <div class="shape-sample" aria-hidden="true" style=${sample}>
-        <span class="shape-demo-card"><i></i><span class="shape-demo-actions"><b></b><b></b></span></span><span class="shape-demo-tile"><i></i><b></b></span>
-      </div>
+      <div class="shape-sample">${this.#cardsPreview(values, this.#controlsPreview(true))}</div>
       <div class="shape-selector">
         ${nativeSlider(this.#ui,{id:"shape-preset",label:(t("ui.shapes_formes")+" ")+(selected<0?t("ui.custom"):text(shapes[level]!.name)),min:0,max:2,step:1,value:level,tooltip:false,changed:apply})}
         <div class="shape-marks" aria-hidden="true">${shapes.map((shape,index)=>html`<span ?data-selected=${selected===index}>${text(shape.name)}</span>`)}</div>
@@ -792,6 +800,50 @@ class ThemeParkEditor extends LitElement {
       case "vertical-slider":return text("Slider vertical");case "horizontal-slider":return text("Slider horizontal");
     }
   }
+  #settingsIcons?: { scope:string; rows?:IconTarget[] };
+
+  #iconRows(key:"icons.sidebar"|"icons.settings", hass:Hass, values:Values) {
+    let rows:IconTarget[];
+    if (key === "icons.sidebar") rows = sidebarTargets(this);
+    else {
+      const scope = JSON.stringify([hass.user?.id,hass.user?.is_admin,hass.language]);
+      if (this.#settingsIcons?.scope !== scope) {
+        const cache: {scope:string; rows?:IconTarget[]} = {scope};
+        this.#settingsIcons = cache;
+        void settingsTargets(this,hass).catch(()=>[]).then(rows=>{
+          cache.rows = rows;
+          this.requestUpdate();
+        });
+      }
+      if (!this.#settingsIcons.rows) return html`<p>${t("ui.loading")}</p>`;
+      rows = this.#settingsIcons.rows;
+    }
+    if (!rows.length) return nothing;
+    const nameKey = key === "icons.sidebar" ? "names.sidebar" : "names.settings";
+    const map = (id:string) => (values[id] ?? {}) as Record<string,string>;
+    const entry = (id:string,path:string) => Object.hasOwn(map(id),path) ? map(id)[path]! : "";
+    const edit = (id:string,path:string,value:string) => {
+      const next = {...map(id)};
+      if (value.trim()) next[path] = value;
+      else delete next[path];
+      const def = definitions[id]!;
+      if (validValue(def,next)) this.#set(id,def,Object.keys(next).length ? next : undefined);
+      else {
+        this.#errors.set(id,value);
+        this.requestUpdate();
+      }
+    };
+    return html`<div class="icon-rows" data-setting=${key}>${rows.map(({key:path,title})=>html`
+      <div class="icon-row" data-path=${path} role="group" aria-label=${title}>
+        ${nativeInput(this.#ui,{id:nameKey+"-"+path,label:t("ui.name")+" · "+title,placeholder:title,
+          value:entry(nameKey,path),changed:value=>edit(nameKey,path,value)})}
+        ${nativeIcon(this.#ui,hass,{id:key+"-"+path,label:t("ui.icon"),value:entry(key,path),
+          changed:value=>edit(key,path,value)})}
+      </div>`)}
+      ${this.#errors.has(key)||this.#errors.has(nameKey)?html`<span role="alert">${t("ui.invalid_value")}</span>`:nothing}
+    </div>`;
+  }
+
   #settings(tab: ConfigTab, draft: Draft) {
     const profile = draft.documentFor(matchesTab(tab));
     const board = this.#dashboards();
@@ -805,6 +857,7 @@ class ThemeParkEditor extends LitElement {
     const saverValues:Values=tab==="screensaver"?saverTheme({...clockDefaults,"screensaver.clock":true,...values},mode,runtime.mode):values;
     const stateKey = suspensionKey(tab);
     const moduleSuspended = storedValues[stateKey] === true;
+    const reorderSidebar = tab === "sidebar" ? sidebarReorderAction(this) : undefined;
     const moduleTitle = tab==="sidebar"?t("section.sidebar"):text(modules[tab].label);
     const setSuspension = (value:boolean|undefined) => this.#set(stateKey,definitions[stateKey]!,value,"frontend");
     const observed=runtime.visualInheritance(preferredBoard,mode);
@@ -896,9 +949,9 @@ class ThemeParkEditor extends LitElement {
       `)}</section>`)}
     `;
     const livePreview = (group:string) => {
-      if(tab==="cards"&&group==="Cartes")return cardsPreview(this.#ui,effectiveValues,this.#demoTileLevel,level=>{this.#demoTileLevel=level;this.requestUpdate();});
+      if(tab==="cards"&&group==="Cartes")return this.#cardsPreview(effectiveValues);
       if(tab==="background"&&group==="Arrière-plan")return backgroundPreview(effectiveValues);
-      if(tab==="shapes"&&group==="Contrôles")return controlsPreview(this.#ui,this.#demoControls,patch=>{this.#demoControls={...this.#demoControls,...patch};this.requestUpdate();});
+      if(tab==="shapes"&&group==="Contrôles")return this.#controlsPreview();
       if(tab==="shapes"&&group==="Dialogues")return html`<div class="mha-module-actions">${nativeButton(this.#ui,t("ui.test_dialog"),()=>{this.#dialog={kind:"demo"};this.requestUpdate();})}</div>`;
       if(tab==="charts"&&group==="Graphiques")return html`<div class="visual-live contextual-demo" data-preview="charts"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`;
       if(tab==="gauges"&&group==="Jauges")return html`<div class="visual-live contextual-demo" data-preview="gauges"><small>${familyLabel(this.#gaugeFamily)} · ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,effectiveValues))}</small>${gaugePreview(styleFor(this.#gaugeFamily,effectiveValues),visualPreviewValues,this.#demoGauge,this.#gaugeFamily,true)}
@@ -906,13 +959,16 @@ class ThemeParkEditor extends LitElement {
       return nothing;
     };
     const groupSection = (spec:SettingsCard) => {
+      const iconKey = tab==="sidebar" ? "icons.sidebar" : "icons.settings";
+      const iconRows = spec.group==="Icônes" && hass ? this.#iconRows(iconKey,hass,values) : nothing;
       const name=spec.title?t(spec.title):text(spec.group);
       return html`<section class="module-section" aria-label=${name}>${this.#moduleCard(html`
         ${spec.group===modules[tab].label||tab==="sidebar"&&spec.group==="Barre latérale"?nothing:html`<h2>${name}</h2>`}
+        ${tab==="global"&&spec.group==="Icônes"?html`<p class="description">${t("ui.settings_tiles_description")}</p>`:nothing}
         ${spec.group==="Palette"&&!this.#mode?html`<p class="description">${t("ui.a_color_selected_here_applies_to_both_modes")}</p>`:nothing}
         ${spec.group==="Graphiques"?html`<p class="description">${t("ui.aggregation_groups_compatible_numeric_samples_into_time_intervals_regardless_of_style_times_indicate_the_center_of_each_interval_native_statistical_bar_charts_and_complex_series_retain_their_original_values")}</p>`:nothing}
         ${spec.preview?livePreview(spec.group):nothing}
-        ${sectionFields(spec)}
+        ${iconRows===nothing ? sectionFields(spec) : iconRows}
       `,this.#resetGroups(draft,[spec.group],t("ui.reset_this_group"),undefined,cardKeys(spec)))}</section>`;
     };
     const combined = tab==="header"||tab==="tabs";
@@ -958,7 +1014,7 @@ class ThemeParkEditor extends LitElement {
           <div class="module-state-actions">
             ${nativeToggle(this.#ui,{id:"module-suspension",label:moduleTitle,value:!moduleSuspended,changed:active=>setSuspension(!active)})}
           </div>
-        </div>` )}</section>`}
+        </div>`, reorderSidebar ? cardAction(this.#ui,t("ui.reorder_sidebar"),reorderSidebar) : nothing)}</section>`}
         ${!moduleSuspended&&tab==="palette"?this.#palette(draft,values,mode):nothing}
         ${!moduleSuspended&&tab==="shapes"?this.#shapes(draft,values):nothing}
         ${!moduleSuspended&&tab==="charts"?html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
