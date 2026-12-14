@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Custom icons in Settings keep the native circle size and label alignment on Home Assistant 2026.11 and 2026.12.
+- The integration now includes the updated Theme Park icon.
+- Removed the neumorphic shadow presets.
+- Added side-by-side screenshots to the English and French READMEs.
+
 ## 0.1.0 — first stable release
 
 - Independent dialog surface/background blur and dimming, with text selection preserved during editor updates.
