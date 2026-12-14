@@ -2,7 +2,7 @@
 
 [English](ROADMAP.md)
 
-Périmètre de la candidate 0.1.0-beta.15. Une fonction implémentée n’est pas
+Périmètre de la version stable 0.1.0. Une fonction implémentée n’est pas
 nécessairement validée sur toutes les versions et tous les clients HA ;
 consultez les [tests](docs/testing.fr.md).
 

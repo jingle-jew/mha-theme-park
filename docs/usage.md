@@ -2,9 +2,9 @@
 
 [Français](usage.fr.md) · [Overview](../README.md)
 
-## Install the beta
+## Installation
 
-On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.15-manual.zip` and extract its `custom_components/mha_theme_park` directory into the Home Assistant configuration directory. To update the beta, replace the previous version's directory and restart Home Assistant. The existing integration entry and saved preferences are reused.
+Download the manual ZIP `mha-theme-park-0.1.0-manual.zip` from [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases) and extract its `custom_components/mha_theme_park` directory into the Home Assistant configuration directory. To update an existing installation, replace the previous version's directory and restart Home Assistant. The existing integration entry and saved preferences are reused. Try on a test instance first if possible.
 
 1. Restart the instance.
 2. Open **Settings → Devices & services → Add integration** and select **Theme Park**.
@@ -12,7 +12,7 @@ On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.15-manual.zip
 4. On the **Theme Park** home page, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
 5. Changes are saved automatically on this device. Contextual demonstrations show the selected styles; open your dashboard normally to see them applied.
 
-The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by the Marketplace. Local distribution uses the manual archive. After a GitHub release is published, add this repository to the Marketplace from a link. This beta is not yet listed in the default Marketplace catalog. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
+The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by the Marketplace. Local distribution uses the manual archive. The integration is not yet listed in the default Marketplace catalog; catalog availability is a separate publication step. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Customize this device
 
@@ -65,4 +65,4 @@ The ClockFaces gallery offers fifteen clock faces: Classic, Air, Outline, Editor
 
 ## Support and limitations
 
-This is a beta custom integration. HA frontend internals can change; third-party cards, closed shadow roots and physical Companion devices may differ. Report reproducible issues with HA version, browser and relevant module settings, without tokens, private URLs or personal data. See [Compatibility](compatibility.md), [Roadmap](../ROADMAP.md), [Changelog](../CHANGELOG.md) and [Contributing](../CONTRIBUTING.md).
+This is an independent custom integration. HA frontend internals can change; third-party cards, closed shadow roots and physical Companion devices may differ. Report reproducible issues with HA version, browser and relevant module settings, without tokens, private URLs or personal data. See [Compatibility](compatibility.md), [Roadmap](../ROADMAP.md), [Changelog](../CHANGELOG.md) and [Contributing](../CONTRIBUTING.md).

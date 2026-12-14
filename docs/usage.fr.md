@@ -2,9 +2,9 @@
 
 [English](usage.md) · [Présentation](../README.fr.md)
 
-## Installer la bêta
+## Installation
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.15-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les réglages enregistrés sont réutilisés.
+Téléchargez le ZIP manuel `mha-theme-park-0.1.0-manual.zip` depuis les [Releases GitHub](https://github.com/jingle-jew/mha-theme-park/releases) et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour une installation existante, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les réglages enregistrés sont réutilisés. Essayez d’abord sur une instance de test si possible.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **Theme Park**.
@@ -12,7 +12,7 @@ Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.15-man
 4. Sur la page d’accueil **Theme Park**, ouvrez le module souhaité. **Palette** et **Mise en forme** regroupent notamment les couleurs et les rayons. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
 5. Les choix sont enregistrés automatiquement sur cet appareil. Les aperçus contextuels montrent les styles sélectionnés ; ouvrez normalement votre dashboard pour les voir appliqués.
 
-Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par le Marketplace. La distribution locale utilise l’archive manuelle. Après publication d’une release GitHub, ajoutez ce dépôt au Marketplace depuis un lien. Cette bêta ne figure pas encore au catalogue Marketplace par défaut. La disponibilité dans les catalogues nécessite une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
+Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par le Marketplace. La distribution locale utilise l’archive manuelle. L’intégration ne figure pas encore au catalogue Marketplace par défaut ; cette disponibilité nécessite une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Personnaliser cet appareil
 

@@ -59,7 +59,7 @@ type NativeItem = HTMLElement & { value?: string; disabled?: boolean };
 type NativeIcon = HTMLElement & { path?: string };
 const dotsVertical = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z";
 
-function actionMenu(container: Element, hass: Hass): HTMLElement | undefined {
+function actionMenu(container: Element): HTMLElement | undefined {
   const menu = document.createElement("ha-dropdown");
   menu.dataset.mhaOwned = "";
   const actions = new Map<string, () => void>();
@@ -117,7 +117,7 @@ function actionMenu(container: Element, hass: Hass): HTMLElement | undefined {
   trigger.slot = "trigger";
   trigger.dataset.mhaActionTrigger = "";
   trigger.path = dotsVertical;
-  trigger.label = hass.localize?.("ui.panel.lovelace.editor.menu.open") || t("ui.dashboard_actions");
+  trigger.label = t("ui.dashboard_actions");
   menu.prepend(trigger);
   menu.addEventListener("wa-select", (event) => {
     const value = (event as CustomEvent<{ item?: NativeItem }>).detail?.item?.value;
@@ -219,7 +219,7 @@ export class DashboardControls {
       added.push(details);
     }
     if (groupActions && actions) {
-      const menu = actionMenu(actions, hass);
+      const menu = actionMenu(actions);
       if (menu) {
         original.add(actions);
         actions.after(menu);

@@ -10,7 +10,7 @@
 
 myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. Donnez à votre interface une apparence qui vous ressemble, sans reconstruire vos dashboards, remplacer vos cartes ou écrire du YAML. Ouvrez **Theme Park** dans la barre latérale, choisissez un module et personnalisez-le.
 
-> Candidate à la bêta publique · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
+> Version stable v0.1.0 · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
 
 <!-- SCREENSHOTS: vitrine dashboard / avant et après. Insérer ici les captures réelles anonymisées dès leur réception. -->
 
@@ -34,13 +34,13 @@ myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. 
 
 ## Premiers pas
 
-myHA Theme Park est actuellement une **candidate à la bêta**, pas encore publiée dans le catalogue Marketplace. Essayez-la d’abord sur une instance de test. Les archives et l’état des publications sont accessibles depuis [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) et [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
+Téléchargez les archives d’installation de la **version stable v0.1.0** depuis les [Releases GitHub](https://github.com/jingle-jew/mha-theme-park/releases). L’intégration ne figure pas encore au catalogue Marketplace par défaut. Essayez-la d’abord sur une instance de test si possible.
 
-1. Installez le ZIP manuel selon le [guide d’installation](docs/usage.fr.md#installer-la-bêta), puis redémarrez Home Assistant.
+1. Installez le ZIP manuel selon le [guide d’installation](docs/usage.fr.md#installation), puis redémarrez Home Assistant.
 2. Accédez à **Paramètres → Appareils et services → Ajouter une intégration → Theme Park**.
 3. Ouvrez **Theme Park** dans la barre latérale, activez un module et explorez ses réglages.
 
-Après publication d’une release, vous pourrez ajouter ce dépôt au Marketplace depuis un lien. L’inclusion au catalogue Marketplace est une étape distincte.
+Utilisez le lien du dépôt pour une installation via le Marketplace lorsque cette méthode est prise en charge. L’inclusion au catalogue Marketplace est une étape distincte.
 
 ## En savoir plus
 

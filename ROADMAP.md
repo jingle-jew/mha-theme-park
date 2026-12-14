@@ -2,7 +2,7 @@
 
 [Français](ROADMAP.fr.md)
 
-This is the scope of the 0.1.0-beta.15 candidate. Implemented does not mean
+This is the scope of the stable 0.1.0 release. Implemented does not mean
 verified on every HA release or client; see [testing](docs/testing.md).
 
 | Area | Implemented scope |

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-beta.15 — public beta candidate
+## 0.1.0 — first stable release
 
 - Independent dialog surface/background blur and dimming, with text selection preserved during editor updates.
 - Native-style customization studio with modular, device-local preferences and autosave.
@@ -10,9 +10,11 @@
 - Icon-only settings motion and synchronized live activity fade/slide.
 - Fifteen ClockFaces, local image backgrounds, weather and optional OLED clock movement.
 - French and English documentation, MIT license, manual/Marketplace ZIP packaging and validation.
+- Custom names and icons for sidebar and Settings destinations, with native icon layouts preserved across supported Home Assistant versions.
+- Consistent enabled/disabled module status, corrected native tabbed-page header geometry, and accessible grouped dashboard actions.
 
 Earlier private development iterations used server scopes and wall mode. The current local model retains legacy data for migration, but does not expose these features.
 
-This is a release candidate, not yet a published GitHub release or a Marketplace catalog entry.
+This release follows the 0.1.0-beta.15 candidate. GitHub distribution and inclusion in the default Marketplace catalog are separate steps.
 
 Experimental gauge development is isolated on `dev`; the public build preserves existing gauge preferences without applying them.

@@ -10,7 +10,7 @@
 
 myHA Theme Park is a visual customization studio for Home Assistant. Give the interface a look that feels like you, without rebuilding dashboards, replacing cards or writing YAML. Open **Theme Park** from the sidebar, choose a module and make it your own.
 
-> Public beta candidate · Built for Home Assistant 2026.12.2 · [Compatibility](docs/compatibility.md)
+> Stable v0.1.0 · Built for Home Assistant 2026.12.2 · [Compatibility](docs/compatibility.md)
 
 <!-- SCREENSHOTS: dashboard showcase / before and after. Add real, anonymized screenshots here when available. -->
 
@@ -34,13 +34,13 @@ myHA Theme Park is a visual customization studio for Home Assistant. Give the in
 
 ## Get started
 
-myHA Theme Park is currently a **beta candidate**, not yet a published Marketplace catalog entry. Try it on a test instance first. Installation archives and the current release status are available through [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) and [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
+Download the **stable v0.1.0** installation archives from [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases). The integration is not yet listed in the default Marketplace catalog. Try it on a test instance first if possible.
 
-1. Install the manual ZIP using the [installation guide](docs/usage.md#install-the-beta), then restart Home Assistant.
+1. Install the manual ZIP using the [installation guide](docs/usage.md#installation), then restart Home Assistant.
 2. Go to **Settings → Devices & services → Add integration → Theme Park**.
 3. Open **Theme Park** in the sidebar, enable a module and explore the settings.
 
-Once a release is published, you can add this repository to the Marketplace from a link. Marketplace catalog inclusion is a separate step.
+You can use the repository link for Marketplace installation where supported. Marketplace catalog inclusion is a separate step.
 
 ## Learn more
 

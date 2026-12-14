@@ -59,6 +59,10 @@ for (const [tab,key,path,title] of [
     await field.fill("");
     await expect.poll(names).toBeUndefined();
     await expect(field).toHaveAttribute("placeholder",title);
+    await page.setViewportSize({width:1280,height:840});
+    await page.goto(tab==="global"?"/config":"/lab-main");
+    await expect(menu.getByText(title,{exact:true}).first()).toBeVisible();
+    await expect(menu.locator("[data-mha-original-icon],ha-icon[data-mha-owned]")).toHaveCount(0);
   });
 }
 

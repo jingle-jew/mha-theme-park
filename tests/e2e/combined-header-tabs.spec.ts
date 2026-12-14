@@ -19,7 +19,7 @@ test("combined header and tabs page preserves independent preferences",async({pa
       await page.goto("/mha-theme-park");
       const item=editor.locator('[data-mha-page="header"]');
       await expect(item).toContainText("En-tête et onglets");
-      await expect(item).toContainText("Partiellement actif");
+      await expect(item.locator('[slot="supporting-text"]')).toHaveText(/ · Activé$/);
       await expect(editor.locator('[data-mha-page="tabs"]')).toHaveCount(0);
       await item.click();
       await expect(page).toHaveURL(/\/mha-theme-park\/header$/);

@@ -300,7 +300,9 @@ export function nativeHeaderScrollRules(root: ShadowRoot, values: Values): strin
       }`;
     case "hass-tabs-subpage":
       // Match the same toolbar/container pair in both rules. CSS disallows nested :has().
-      return `.toolbar:has(+ .container):not(:has(+ .container > .pane)) { position:absolute;top:0;inset-inline:0;z-index:4; }
+      // The native host is static on some pages; anchor the toolbar to the panel, not the viewport.
+      return `:host { position:relative; }
+      .toolbar:has(+ .container):not(:has(+ .container > .pane)) { position:absolute;top:0;inset-inline:0;z-index:4; }
       .toolbar + .container:not(:has(> .pane)) { height:100%!important; }
       .toolbar + .container:not(:has(> .pane)) > .content { padding-top:${height}!important;scroll-padding-top:${height}; }`;
     default:
