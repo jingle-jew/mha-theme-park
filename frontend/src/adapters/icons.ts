@@ -23,9 +23,19 @@ export class Icons {
         replacement = document.createElement("ha-icon");
         replacement.dataset.mhaOwned = "";
         if (original.slot) replacement.slot = original.slot;
+        // HA applies the Settings circle padding only to ha-svg-icon.
+        if (scope.host.localName === "ha-config-navigation-list" && original.matches("ha-svg-icon.icon-background[slot=start]")) {
+          replacement.style.padding = getComputedStyle(original).padding;
+          replacement.style.display = "inline-flex";
+        }
         replacement.setAttribute("aria-hidden", "true");
         original.after(replacement);
         this.#active.set(original, replacement);
+      }
+      // Recent HA versions put the Settings circle on the icon itself.
+      if (scope.host.localName === "ha-config-navigation-list" && original.slot === "start") {
+        replacement.classList.toggle("icon-background", original.classList.contains("icon-background"));
+        replacement.style.backgroundColor = original.style.backgroundColor;
       }
       replacement.icon = icon;
       original.dataset.mhaOriginalIcon = "";
