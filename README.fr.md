@@ -32,15 +32,18 @@ myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. 
 - **Un style pour chaque écran.** Les préférences restent dans ce navigateur, pour votre compte Home Assistant. Personnalisez séparément votre ordinateur, tablette ou écran mural.
 - **Emportez votre style.** Exportez et importez vos presets pour retrouver vos réglages sur un autre appareil.
 
+<!-- ha-marketplace:exclude-start -->
 ## Premiers pas
 
-Téléchargez les archives d’installation de la **version stable v0.1.0** depuis les [Releases GitHub](https://github.com/jingle-jew/mha-theme-park/releases). L’intégration ne figure pas encore au catalogue Marketplace par défaut. Essayez-la d’abord sur une instance de test si possible.
+[![Ajouter à Home Assistant avec Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration)
 
-1. Installez le ZIP manuel selon le [guide d’installation](docs/usage.fr.md#installation), puis redémarrez Home Assistant.
-2. Accédez à **Paramètres → Appareils et services → Ajouter une intégration → Theme Park**.
-3. Ouvrez **Theme Park** dans la barre latérale, activez un module et explorez ses réglages.
+1. Cliquez sur [Ajouter à Home Assistant avec Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration) pour ouvrir **myHA Theme Park**.
+2. Installez l’intégration, puis redémarrez Home Assistant.
+3. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et recherchez **Theme Park**.
+4. Dans la barre latérale, ouvrez **Theme Park** et activez votre premier module.
 
-Utilisez le lien du dépôt pour une installation via le Marketplace lorsque cette méthode est prise en charge. L’inclusion au catalogue Marketplace est une étape distincte.
+Vous pouvez aussi coller `https://github.com/jingle-jew/mha-theme-park` dans **Paramètres → Marketplace → Ajouter à partir d’un lien** ou suivre le [guide d’installation manuelle](docs/usage.fr.md#installation-manuelle).
+<!-- ha-marketplace:exclude-end -->
 
 ## En savoir plus
 

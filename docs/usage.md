@@ -2,17 +2,17 @@
 
 [Français](usage.fr.md) · [Overview](../README.md)
 
-## Installation
+## Manual installation
 
-Download the manual ZIP `mha-theme-park-0.1.0-manual.zip` from [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases) and extract its `custom_components/mha_theme_park` directory into the Home Assistant configuration directory. To update an existing installation, replace the previous version's directory and restart Home Assistant. The existing integration entry and saved preferences are reused. Try on a test instance first if possible.
+Look for the archive ending in `-manual.zip` under [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases). Extract its `custom_components/mha_theme_park` folder into your Home Assistant configuration directory. To update, replace that folder and restart Home Assistant. Your saved settings carry over.
+
+Marketplace uses the separate `mha_theme_park.zip` archive.
 
 1. Restart the instance.
 2. Open **Settings → Devices & services → Add integration** and select **Theme Park**.
 3. Open **Theme Park** in the sidebar. Refresh the tab if the sidebar was already loaded.
 4. On the **Theme Park** home page, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
 5. Changes are saved automatically on this device. Contextual demonstrations show the selected styles; open your dashboard normally to see them applied.
-
-The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by the Marketplace. Local distribution uses the manual archive. The integration is not yet listed in the default Marketplace catalog; catalog availability is a separate publication step. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Customize this device
 

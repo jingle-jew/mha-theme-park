@@ -32,15 +32,18 @@ myHA Theme Park is a visual customization studio for Home Assistant. Give the in
 - **Make each screen different.** Preferences live in this browser, for your Home Assistant account. Style a desktop, tablet or wall display independently.
 - **Take your style with you.** Export and import saved presets to reuse your settings on another device.
 
+<!-- ha-marketplace:exclude-start -->
 ## Get started
 
-Download the **stable v0.1.0** installation archives from [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases). The integration is not yet listed in the default Marketplace catalog. Try it on a test instance first if possible.
+[![Add to Home Assistant with Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration)
 
-1. Install the manual ZIP using the [installation guide](docs/usage.md#installation), then restart Home Assistant.
-2. Go to **Settings → Devices & services → Add integration → Theme Park**.
-3. Open **Theme Park** in the sidebar, enable a module and explore the settings.
+1. Select [Add to Home Assistant with Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration) to open **myHA Theme Park**.
+2. Install the integration and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and search for **Theme Park**.
+4. Open **Theme Park** in the sidebar and enable your first module.
 
-You can use the repository link for Marketplace installation where supported. Marketplace catalog inclusion is a separate step.
+You can also paste `https://github.com/jingle-jew/mha-theme-park` into **Settings → Marketplace → Add from link** or follow the [manual installation guide](docs/usage.md#manual-installation).
+<!-- ha-marketplace:exclude-end -->
 
 ## Learn more
 
