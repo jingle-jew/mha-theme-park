@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="brand/logo@2x.png" alt="myHA Theme Park — Your Home. Your Interface." width="768">
-</p>
-
 <h1 align="center">myHA Theme Park</h1>
 <p align="center"><strong>Un Home Assistant qui vous ressemble.</strong></p>
 <p align="center"><a href="README.md">English</a> · <a href="#premiers-pas">Premiers pas</a> · <a href="docs/usage.fr.md">Guide d’utilisation</a></p>
