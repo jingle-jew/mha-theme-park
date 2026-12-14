@@ -68,6 +68,12 @@ async function waitDashboard(page: Page): Promise<void> {
   await expect(page.getByText("Lab controls", { exact: true })).toBeVisible();
 }
 
+// HA may render the entity name separately from the switch's accessible name.
+// The modal also makes the underlying dashboard inert while it is open.
+const labSwitch = (page: Page) => page.locator("hui-toggle-entity-row")
+  .filter({ has: page.getByText("Lab switch", { exact: true }) })
+  .getByRole("switch", { includeHidden: true });
+
 async function openPanel(page: Page): Promise<void> {
   await page.goto("/mha-theme-park");
   await expect(page.getByRole("heading", { name: "Theme Park" })).toBeVisible();
@@ -669,7 +675,8 @@ test("migrated screen saver protects the first wake gesture and leaves layout na
   await waitDashboard(page);
   await expect(page.locator("hui-root .header")).toBeVisible();
   await expect(page.locator("[data-mha-night],[data-mha-wall-controls]")).toHaveCount(0);
-  const target = page.getByRole("switch", { name: "Lab switch" });
+  const target = labSwitch(page);
+  await expect(target).toHaveCount(1);
   const box = await target.boundingBox();
   expect(box).toBeTruthy();
   await expect(page.getByRole("dialog", { name: "Écran de veille" })).toBeVisible({ timeout: 9000 });
@@ -1501,7 +1508,8 @@ test("touch wakes the screen saver without operating the underlying switch", asy
     await page.goto(dashboard);
     await waitDashboard(page);
     await write(page,{"screensaver.delay":setting(5),"screensaver.clock":setting(true),"module.screensaver.suspended":setting(false)});
-    const target = page.getByRole("switch", { name: "Lab switch" });
+    const target = labSwitch(page);
+    await expect(target).toHaveCount(1);
     await target.scrollIntoViewIfNeeded();
     const bounds = await target.boundingBox();
     expect(bounds).toBeTruthy();
