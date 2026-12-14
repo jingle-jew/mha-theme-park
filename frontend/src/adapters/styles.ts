@@ -30,7 +30,7 @@ function surface(values: Values, prefix: string, native: string, paint?: string)
   return {
     "background-color": opacity === undefined ? color : `color-mix(in srgb,${color ?? native} ${opacity}%,transparent)`,
     "backdrop-filter": blur === undefined ? undefined : `blur(${blur})`,
-    "box-shadow": surfaceShadow(shadow,color ?? native,values[`${prefix}.opacity`]),
+    "box-shadow": surfaceShadow(shadow),
   };
 }
 

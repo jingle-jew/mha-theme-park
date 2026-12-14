@@ -165,11 +165,7 @@ export function headerAppearance(values: Values, floating: boolean, dashboard: b
   const page = dashboard ? floatingHeaderBackground(values) : pagePaint;
   const paint = samePage ? page : explicitColor ??
     (active ? nativePaint : undefined);
-  // A wallpaper may be an image or gradient, not a CSS color. Use the
-  // resolved solid background tone for relief in that case.
-  const shadowPaint = samePage ? (dashboard && values["background.kind"]==="solid" && typeof values["background.color"]==="string"
-    ? values["background.color"] : String(values["palette.background"] ?? pagePaint)) : explicitColor ?? nativePaint;
-  const shadow = surfaceShadow(values["header.shadow"],shadowPaint,values["header.opacity"]);
+  const shadow = surfaceShadow(values["header.shadow"]);
   const color = opacity === "0" ? "transparent" : opacity === undefined || opacity === "100" ? paint :
     `color-mix(in srgb,${paint ?? nativePaint} ${opacity}%,transparent)`;
   const filter = blur === undefined ? (active ? (samePage ? "none" : nativeBlur) : undefined) : `blur(${blur})`;

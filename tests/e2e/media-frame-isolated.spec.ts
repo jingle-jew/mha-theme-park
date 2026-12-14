@@ -42,7 +42,7 @@ test("floating media player matches the card shadow for every preset and inherit
  const shadow=()=>card.evaluate(e=>getComputedStyle(e).boxShadow);
  for(const inherited of ["", "0 5px 12px rgb(0 0 0 / .25)"]){
   await page.evaluate(inherited=>{const shell=document.querySelector<HTMLElement>("#shell")!;shell.style.setProperty("--ha-box-shadow-m","0 9px 24px red");if(inherited)shell.style.setProperty("--ha-card-box-shadow",inherited);else shell.style.removeProperty("--ha-card-box-shadow");},inherited);
-  for(const preset of [undefined,"none","soft","lifted","neumorphism-in","neumorphism-out"]){
+  for(const preset of [undefined,"none","soft","lifted"]){
    await page.evaluate(preset=>(window as any).mediaFrame.set(true,false,false,true,preset===undefined?{}:{"cards.shadow":preset,"cards.color":"#ddeeff","cards.opacity":70}),preset);
    await expect(player).toHaveCSS("box-shadow",await shadow());
    if(preset==="none"||(preset===undefined&&!inherited))await expect(player).toHaveCSS("box-shadow","none");

@@ -4,7 +4,7 @@ import {login,connect} from "../lab/provision.mjs";
 async function prefs(page:Page,values:Record<string,string|boolean|number>){
   await writeValues(page,values);
 }
-test("five shadows share surface colors, preserve text-only cards and restore native styles",async({page})=>{
+test("supported shadows preserve surface colors, preserve text-only cards and restore native styles",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   const config=await ws.call<any>({type:"lovelace/config",url_path:"lab-main"});
   const modified=structuredClone(config);
@@ -26,9 +26,9 @@ test("five shadows share surface colors, preserve text-only cards and restore na
     for(const dark of [false,true]){
       const color=dark?"#292a36":"#eae7f4";
       await page.emulateMedia({colorScheme:dark?"dark":"light"});
-      for(const preset of ["none","soft","lifted","neumorphism-in","neumorphism-out"]){
+      for(const preset of ["none","soft","lifted"]){
         await prefs(page,{"cards.color":color,"cards.shadow":preset,"shape.cards":"24px","sidebar.color":color,"sidebar.floating":true,"sidebar.floatingShadow":preset,"sidebar.notificationsFloating":true,"header.color":color,"header.sameAsPage":false,"header.shadow":preset});
-        const pattern=preset==="none"?/^none$/:preset==="soft"?/0px 3px 8px -3px/:preset==="lifted"?/0px 7px 18px -5px/:preset==="neumorphism-in"?/inset.*inset/:/4px 4px 9px -2px.*-4px -4px 9px -2px/;
+        const pattern=preset==="none"?/^none$/:preset==="soft"?/0px 3px 8px -3px/:/0px 7px 18px -5px/;
         await expect(card).toHaveCSS("box-shadow",pattern);
         await expect(normal).toHaveCSS("box-shadow",pattern);
         await expect(plain).toHaveCSS("box-shadow","none");
@@ -36,7 +36,7 @@ test("five shadows share surface colors, preserve text-only cards and restore na
         await expect(plain).toHaveCSS("border-top-width","0px");
         await expect(card).toHaveCSS("border-radius","24px");
         await expect(sidebar).toHaveCSS("box-shadow",pattern);
-        if(preset.startsWith("neumorphism")){
+        if(preset!=="none"){
           // Header extension puts the actual shadow on its ::before band.
           const headerShadow=()=>header.evaluate(e=>[getComputedStyle(e).boxShadow,getComputedStyle(e,"::before").boxShadow,getComputedStyle(e,"::after").boxShadow].join(" "));
           await expect.poll(headerShadow).toMatch(pattern);
@@ -57,7 +57,7 @@ test("five shadows share surface colors, preserve text-only cards and restore na
     ws.close();
   }
 });
-test("new shadow choices save and preview automatically",async({page})=>{
+test("supported shadow choices save and preview automatically",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   const {read,write:put}=await localLab(page,auth,ws);
   const before=await read();
@@ -67,17 +67,17 @@ test("new shadow choices save and preview automatically",async({page})=>{
     await page.goto("/mha-theme-park/cards");
     const editor=page.locator("mha-theme-park-editor"),field=editor.locator('ha-select[id="cards.shadow"]');
     await expect(field).toBeVisible();
-    for(const value of ["neumorphism-in","neumorphism-out"]){
+    for(const value of ["soft","lifted"]){
       await field.click();
       const items=field.locator("ha-dropdown-item");
       const index=await items.evaluateAll((els,v)=>els.findIndex((e:any)=>e.value===v),value);
       expect(index).toBeGreaterThanOrEqual(0);await items.nth(index).click();
       await expect.poll(async()=> (await read()).entries["cards.shadow"]?.value).toBe(value);
-      await expect(editor.locator('[data-preview="cards"] .demo-card').first()).toHaveCSS("box-shadow",value.endsWith("-in")?/inset.*inset/:/4px 4px 9px -2px.*-4px -4px 9px -2px/);
+      await expect(editor.locator('[data-preview="cards"] .demo-card').first()).toHaveCSS("box-shadow",value==="soft"?/0px 3px 8px -3px/:/0px 7px 18px -5px/);
     }
     await editor.locator("#module-suspension").click();
     await expect.poll(async()=> (await read()).entries["module.cards.suspended"]?.value).toBe(true);
-    expect((await read()).entries["cards.shadow"]!.value).toBe("neumorphism-out");
+    expect((await read()).entries["cards.shadow"]!.value).toBe("lifted");
     await expect(editor.locator('[data-preview="cards"]')).toHaveCount(0);
   }finally{const current=await read();if(current)await put(before?.entries??{});ws.close();}
 });

@@ -14,7 +14,7 @@ export const choiceNames: Record<string, string> = {
   graphite:"Graphite",pastel:"Pastel",forest:"Forest",ocean:"Ocean",cream:"Cream",sunset:"Sunset",
   original:"Original",mha:"Automatic MHA palette",custom:"Custom",
   top:"Top",center:"Center",bottom:"Bottom","12":"12 hr","24":"24 hr",
-  left: "Left", right: "Right", native: "Native", outline: "Outline", filled: "Filled", soft: "Soft", none: "None", lifted: "Pronounced", "neumorphism-in": "Neumorphism In", "neumorphism-out": "Neumorphism Out",
+  left: "Left", right: "Right", native: "Native", outline: "Outline", filled: "Filled", soft: "Soft", none: "None", lifted: "Pronounced",
   underline: "Underline", pills: "Filled pills", hidden: "Hidden", name: "Name", icon: "Icon",
   both: "Name and icon", solid: "Solid color", gradient: "Gradient", image: "Image", button: "Back button",
   oneui: "OneUI", material: "Material",
