@@ -1023,17 +1023,10 @@ class ThemeParkEditor extends LitElement {
   }
 
   #library() {
-    const status = (id: ModuleId) => {
-      const key = this.#key;
-      const saved = getDocument(runtime.documents, key);
-      const ids=pageModules(id);
-      const count = Object.keys(saved.entries).filter(entry => ownsPage(id,entry) && !ids.some(module=>entry===suspensionKey(module))).length;
-      const states=resolveDeviceRaw(saved, this.#referenceDashboard(), runtime.mode);
-      const suspended=ids.every(module=>states[suspensionKey(module)]===true);
-      const partial=ids.length>1&&!suspended&&ids.some(module=>states[suspensionKey(module)]===true);
-      const dirty = drafts.get(keyOf(key))?.dirtyFor(entry => ownsPage(id, entry));
-      return dirty ? t("ui.draft") : suspended ? t("ui.suspended") : partial ? t("ui.partially_active") : count ? t("ui.customized_count",{count}) : undefined;
-    };
+    const saved = getDocument(runtime.documents, this.#key);
+    const states = resolveDeviceRaw(saved, this.#referenceDashboard(), runtime.mode);
+    const status = (id: ModuleId) => pageModules(id).some(module => states[suspensionKey(module)] !== true)
+      ? t("ui.enabled") : t("ui.disabled");
     return html`<div class="native-library" aria-label=${t("ui.theme_park_sections")}>
       ${groups.map(group => {
         const rows=group.pages.filter(id=>!configTab(id)||availableModules().includes(id)).map(id=>this.#link(id,configTab(id)?status(id):undefined));
