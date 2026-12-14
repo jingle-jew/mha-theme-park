@@ -1,5 +1,6 @@
 import { navigate, type Hass } from "../ha";
 import type { Values } from "../registry";
+import { mobilePhone } from "./header";
 
 interface View { title?: string; path?: string; icon?: string; subview?: boolean }
 interface Dashboard extends HTMLElement {
@@ -55,9 +56,9 @@ interface ActionItem {
 
 type NativeItem = HTMLElement & { value?: string; disabled?: boolean };
 type NativeIcon = HTMLElement & { path?: string };
-const moreIcon = "M6,10A2,2 0 1,0 6,14A2,2 0 1,0 6,10M12,10A2,2 0 1,0 12,14A2,2 0 1,0 12,10M18,10A2,2 0 1,0 18,14A2,2 0 1,0 18,10";
+const dotsVertical = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z";
 
-function actionMenu(container: Element): HTMLElement | undefined {
+function actionMenu(container: Element, hass: Hass): HTMLElement | undefined {
   const menu = document.createElement("ha-dropdown");
   menu.dataset.mhaOwned = "";
   const actions = new Map<string, () => void>();
@@ -111,13 +112,11 @@ function actionMenu(container: Element): HTMLElement | undefined {
   menu.dataset.mhaActionMenu = "";
   menu.setAttribute("placement", "bottom-end");
   menu.setAttribute("distance", "8");
-  const trigger = document.createElement("button");
-  trigger.type = "button";
+  const trigger = document.createElement("ha-icon-button") as NativeIcon & { label?: string };
   trigger.slot = "trigger";
   trigger.dataset.mhaActionTrigger = "";
-  trigger.setAttribute("aria-label", "Actions du dashboard");
-  trigger.title = "Actions du dashboard";
-  trigger.append(icon(moreIcon));
+  trigger.path = dotsVertical;
+  trigger.label = hass.localize?.("ui.panel.lovelace.editor.menu.open") || "Actions du dashboard";
   menu.prepend(trigger);
   menu.addEventListener("wa-select", (event) => {
     const value = (event as CustomEvent<{ item?: NativeItem }>).detail?.item?.value;
@@ -142,9 +141,10 @@ export class DashboardControls {
     const group = toolbar.querySelector("ha-tab-group");
     const tabs = [...(group?.querySelectorAll<HTMLElement>("ha-tab-group-tab:not(.hide-tab)") ?? [])];
     const actions = toolbar.querySelector<HTMLElement>(".action-items");
+    const groupActions = values["header.actions"] === true && !mobilePhone();
     const targets = [toolbar, ...tabs, ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
     const key = JSON.stringify([values["tabs.style"], values["tabs.content"],
-      values["header.actions"], root.lovelace?.config?.views?.map(({ title, path, subview, icon }) => [title, path, subview, icon]),
+      groupActions, root.lovelace?.config?.views?.map(({ title, path, subview, icon }) => [title, path, subview, icon]),
       tabs.map((tab) => [tab.dataset.path, tab.getAttribute("aria-selected")]), actions?.textContent]);
     const previous = this.#signatures.get(root);
     if (previous?.key === key && previous.targets.length === targets.length &&
@@ -217,8 +217,8 @@ export class DashboardControls {
       group.after(details);
       added.push(details);
     }
-    if (values["header.actions"] === true && actions) {
-      const menu = actionMenu(actions);
+    if (groupActions && actions) {
+      const menu = actionMenu(actions, hass);
       if (menu) {
         original.add(actions);
         actions.after(menu);

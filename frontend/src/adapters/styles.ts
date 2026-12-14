@@ -107,7 +107,7 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
     [".toolbar:where(:not(.edit-mode *)):not(:has(ha-icon-button-arrow-prev)) > .main-title",
       values["title.visible"] === false ? "visibility:hidden!important" : ""],
     [".toolbar:where(:not(.edit-mode *)) > :is(.action-items,[data-mha-action-menu])",
-      values["title.visible"] !== undefined || values["header.actions"] === true || tabs === "hidden" ? "margin-inline-start:auto;flex:none" : ""],
+      values["title.visible"] !== undefined || (values["header.actions"] === true && !mobilePhone()) || tabs === "hidden" ? "margin-inline-start:auto;flex:none" : ""],
     ["[data-mha-hide]", "display:none!important"],
     ["[data-mha-menu]", "position:relative;color:inherit;flex:none"],
     ["[data-mha-menu] summary", "cursor:pointer;padding:8px;white-space:nowrap"],
@@ -118,10 +118,6 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
     ["[data-mha-action-menu]", "--wa-border-radius-m:16px;--ha-dropdown-font-size:14px;flex:none"],
     ["[data-mha-action-menu]::part(menu)", "min-width:12rem;border-radius:16px"],
     ["[data-mha-action-menu] ha-dropdown-item", "border-radius:10px"],
-    ["[data-mha-action-trigger]", "display:grid;place-items:center;width:44px;height:40px;margin-inline:4px;color:inherit;background:color-mix(in srgb,currentColor 9%,transparent);border:none;border-radius:var(--ha-button-border-radius,14px);cursor:pointer;transition:background-color .15s ease"],
-    ["[data-mha-action-trigger]:is(:hover,[aria-expanded=true])", "background:color-mix(in srgb,currentColor 17%,transparent)"],
-    ["[data-mha-action-trigger]:focus-visible", "outline:2px solid currentColor;outline-offset:2px"],
-    ["[data-mha-action-trigger] ha-svg-icon", "--mdc-icon-size:22px;pointer-events:none"],
     ["hui-view-background", css({
       "--view-background": background,
       "--view-background-opacity": background ? "1" : undefined,
@@ -335,7 +331,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
   return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
     (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
-    (flags.native ? nativePageRules(root, values) : "") +
+    (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
     (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +

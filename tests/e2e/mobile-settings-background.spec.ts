@@ -5,6 +5,38 @@ import {localLab} from "./local-preferences";
 
 const entry=(value:string|boolean|number,apply:"frontend"|"dashboards"="frontend")=>({value,apply});
 
+test("mobile Settings adds a small clearance above the maintenance tile",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try {
+    const local=await localLab(page,auth,ws);
+    const global={"module.global.suspended":entry(false)};
+    await local.write(global);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/config");
+    const dashboard=page.locator("ha-config-dashboard");
+    const toolbar=dashboard.getByRole("banner");
+    const tile=dashboard.locator(".dashboard-alerts > ha-card.dashboard-alert-card").first();
+    await expect(tile).toBeVisible();
+    const gap=async()=>{
+      const [card,bar]=await Promise.all([tile.boundingBox(),toolbar.boundingBox()]);
+      return card && bar ? Math.round(card.y-bar.y-bar.height) : null;
+    };
+    for(const inset of [0,34]){
+      await page.evaluate(top=>document.documentElement.style.setProperty("--app-safe-area-inset-top",top+"px"),inset);
+      await local.write(global);
+      const initial=await gap();
+      expect(initial).not.toBeNull();
+      for(const setting of ["native.settingsCards","native.collapsibleAlerts"]){
+        await local.write({...global,[setting]:entry(true)});
+        await expect.poll(gap).toBe(initial!+16);
+        expect(await gap()).toBeGreaterThanOrEqual(4);
+      }
+      await local.write(global);
+      await expect.poll(gap).toBe(initial);
+    }
+  } finally {ws.close();}
+});
+
 test("mobile settings cards opt in through Global and restore native geometry",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   try {

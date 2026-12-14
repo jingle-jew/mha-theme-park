@@ -47,6 +47,7 @@ export const panelStyles = css`
   .native-library, .settings-column, .native-settings, .variable-list { display: grid; gap: var(--ha-space-4, 16px); min-width: 0; }
   .native-library { grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-6, 24px); }
   .native-library > section { min-width: 0; }
+  .native-library > section > ha-card { overflow: hidden; }
   .category-title {
     font-size: var(--ha-font-size-l, 1.1em);
     color: var(--secondary-text-color);
