@@ -8,7 +8,82 @@ myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. 
 
 > Version stable v0.1.0 · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
 
-<!-- SCREENSHOTS: vitrine dashboard / avant et après. Insérer ici les captures réelles anonymisées dès leur réception. -->
+## Avant et après Theme Park
+
+Sélectionnez une capture pour l’agrandir.
+
+| Avant | Après |
+| :---: | :---: |
+| [![Tableau de bord d’accueil – avant Theme Park](docs/images/screenshots/home-before.png)](docs/images/screenshots/home-before.png) | [![Tableau de bord d’accueil – après Theme Park](docs/images/screenshots/home-after.png)](docs/images/screenshots/home-after.png) |
+
+<details>
+<summary><strong>Voir 10 autres comparaisons et le panneau d’alertes</strong></summary>
+
+### Theme Park
+
+| Avant | Après |
+| :---: | :---: |
+| [![Modules de Theme Park – avant personnalisation](docs/images/screenshots/theme-park-before.png)](docs/images/screenshots/theme-park-before.png) | [![Modules de Theme Park – après personnalisation](docs/images/screenshots/theme-park-after.png)](docs/images/screenshots/theme-park-after.png) |
+
+### Calendrier
+
+| Avant | Après |
+| :---: | :---: |
+| [![Calendrier – avant Theme Park](docs/images/screenshots/calendar-before.png)](docs/images/screenshots/calendar-before.png) | [![Calendrier – après Theme Park](docs/images/screenshots/calendar-after.png)](docs/images/screenshots/calendar-after.png) |
+
+### Listes de tâches
+
+| Avant | Après |
+| :---: | :---: |
+| [![Listes de tâches – avant Theme Park](docs/images/screenshots/todo-before.png)](docs/images/screenshots/todo-before.png) | [![Listes de tâches – après Theme Park](docs/images/screenshots/todo-after.png)](docs/images/screenshots/todo-after.png) |
+
+### Sources multimédias
+
+| Avant | Après |
+| :---: | :---: |
+| [![Sources multimédias – avant Theme Park](docs/images/screenshots/media-before.png)](docs/images/screenshots/media-before.png) | [![Sources multimédias – après Theme Park](docs/images/screenshots/media-after.png)](docs/images/screenshots/media-after.png) |
+
+### Carte
+
+| Avant | Après |
+| :---: | :---: |
+| [![Carte – avant Theme Park](docs/images/screenshots/map-before.png)](docs/images/screenshots/map-before.png) | [![Carte – après Theme Park](docs/images/screenshots/map-after.png)](docs/images/screenshots/map-after.png) |
+
+### Activité
+
+| Avant | Après |
+| :---: | :---: |
+| [![Activité – avant Theme Park](docs/images/screenshots/activity-before.png)](docs/images/screenshots/activity-before.png) | [![Activité – après Theme Park](docs/images/screenshots/activity-after.png)](docs/images/screenshots/activity-after.png) |
+
+### Historique
+
+| Avant | Après |
+| :---: | :---: |
+| [![Historique – avant Theme Park](docs/images/screenshots/history-before.png)](docs/images/screenshots/history-before.png) | [![Historique – après Theme Park](docs/images/screenshots/history-after.png)](docs/images/screenshots/history-after.png) |
+
+### Profil
+
+| Avant | Après |
+| :---: | :---: |
+| [![Profil – avant Theme Park](docs/images/screenshots/profile-before.png)](docs/images/screenshots/profile-before.png) | [![Profil – après Theme Park](docs/images/screenshots/profile-after.png)](docs/images/screenshots/profile-after.png) |
+
+### Notifications
+
+| Avant | Après |
+| :---: | :---: |
+| [![Notifications – avant Theme Park](docs/images/screenshots/notification-panel-before.png)](docs/images/screenshots/notification-panel-before.png) | [![Notifications – après Theme Park](docs/images/screenshots/notification-panel-after.png)](docs/images/screenshots/notification-panel-after.png) |
+
+### Paramètres
+
+| Avant | Après |
+| :---: | :---: |
+| [![Paramètres – avant Theme Park](docs/images/screenshots/settings-before.png)](docs/images/screenshots/settings-before.png) | [![Paramètres – après Theme Park](docs/images/screenshots/settings-after.png)](docs/images/screenshots/settings-after.png) |
+
+### Panneau d’alertes des paramètres avec Theme Park
+
+[![Panneau d’alertes des paramètres avec Theme Park](docs/images/screenshots/settings-alert-panel-after.png)](docs/images/screenshots/settings-alert-panel-after.png)
+
+</details>
 
 ## Explorez votre style
 
@@ -18,8 +93,6 @@ myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. 
 | **Sidebar, en-tête et onglets**<br>Repensez la navigation grâce aux surfaces flottantes, aux icônes personnalisées, aux dispositions et aux onglets en pilules. | **Arrière-plan**<br>Créez une ambiance cohérente avec des couleurs, des dégradés ou des images, du flou et de l’assombrissement. |
 | **Graphiques**<br>Transformez les graphiques compatibles en courbes pleines, barres verticales ou horizontales. Ajustez le quadrillage, les axes et plus encore. | **Pages natives**<br>Appliquez votre style aux paramètres, au calendrier, aux tâches, aux activités, à l’historique et aux médias compatibles. |
 | **Animations**<br>Ajoutez des mouvements discrets à la navigation et aux activités en direct, en respectant les préférences de réduction des animations. | **Écran de veille et ClockFaces**<br>Transformez un écran inactif en horloge parmi 15 cadrans, avec couleurs, fonds et météo facultative. |
-
-<!-- SCREENSHOTS: Palette / Mise en forme / pages natives / galerie ClockFaces. -->
 
 ## Conçu pour le Home Assistant que vous utilisez déjà
 
