@@ -24,7 +24,8 @@ export class Icons {
         replacement.dataset.mhaOwned = "";
         if (original.slot) replacement.slot = original.slot;
         // HA applies the Settings circle padding only to ha-svg-icon.
-        if (scope.host.localName === "ha-config-navigation-list" && original.matches("ha-svg-icon.icon-background[slot=start]")) {
+        if (scope.host.localName === "ha-config-navigation-list" &&
+            original.matches("ha-svg-icon.icon-background[slot=start], .icon-background[slot=start] > ha-svg-icon")) {
           replacement.style.padding = getComputedStyle(original).padding;
           replacement.style.display = "inline-flex";
         }

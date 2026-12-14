@@ -89,7 +89,9 @@ test("Marketplace custom icon keeps the native Settings circle and alignment", a
   const list=page.locator("ha-config-navigation-list");
   const native=list.locator("ha-list-item-button").filter({hasText:"Marketplace"}).locator(".icon-background");
   const custom=list.locator("ha-icon[data-mha-owned]");
-  const appearance=(icon:typeof native)=>icon.evaluate(el=>{
+  const appearance=(icon:typeof native)=>icon.evaluate(target=>{
+    // HA 2026.11 wraps the icon in the circle. In 2026.12 the icon is the circle.
+    const el=target.closest(".icon-background")!;
     const style=getComputedStyle(el);
     const {x,width,height}=el.getBoundingClientRect();
     const headline=el.parentElement!.shadowRoot!.querySelector('[part="headline"]')!;
