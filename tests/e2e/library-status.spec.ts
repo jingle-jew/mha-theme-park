@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "../lab/provision.mjs";
 import { writeLocal } from "./local-preferences";
 
-test("home shows saved module status even with retained settings or only tabs active", async ({ page }) => {
+test("French home shows the sidebar headline and saved module status even with retained settings or only tabs active", async ({ page }) => {
   await page.addInitScript(auth => localStorage.setItem("hassTokens", JSON.stringify(auth)), await login());
   await page.goto("/mha-theme-park");
   const status = (id: string) => page.locator(`.native-library [data-mha-page="${id}"] [slot="supporting-text"]`);
@@ -14,8 +14,10 @@ test("home shows saved module status even with retained settings or only tabs ac
       "module.header.suspended": { value: true, apply: "frontend" },
       "module.tabs.suspended": { value: suspended, apply: "frontend" },
     });
-    for (const id of ["sidebar", "header"]) {
-      await expect(status(id)).toHaveText(suspended ? /^[^·]+ · Désactivé$/ : /^[^·]+ · Activé$/);
-    }
+    const row = page.locator('.native-library ha-list-item-button[data-mha-page="sidebar"]');
+    await expect(row.locator('[slot="headline"]')).toHaveText("Barre latérale");
+    await expect(row).toHaveJSProperty("headline", "Barre latérale");
+    await expect(status("sidebar")).toHaveText(`Navigation et barre latérale · ${suspended ? "Désactivé" : "Activé"}`);
+    await expect(status("header")).toHaveText(suspended ? /^[^·]+ · Désactivé$/ : /^[^·]+ · Activé$/);
   }
 });
