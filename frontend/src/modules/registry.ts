@@ -2,19 +2,19 @@ import { definitions, setting } from "../registry";
 import { gaugesAvailable } from "./availability";
 
 export const modules = {
-  cards: { label: "Cartes", icon: "mdi:card-outline", description: "Surfaces, contours et tuiles", groups: ["Cartes", "Formes"] },
-  sidebar: { label: "Sidebar", icon: "mdi:dock-left", description: "Navigation et barre latérale", groups: ["Barre latérale", "Icônes"] },
-  header: { label: "En-tête", icon: "mdi:page-layout-header", description: "Bandeau et actions", groups: ["En-tête"] },
-  tabs: { label: "Onglets", icon: "mdi:tab", description: "Navigation des dashboards", groups: ["Onglets et titre"] },
-  palette: { label: "Palette", icon: "mdi:palette-outline", description: "Couleurs et modes clair/sombre", groups: ["Palette"] },
-  shapes: { label: "Mise en forme", icon: "mdi:shape-outline", description: "Rayon des cartes, boutons, champs et dialogues", groups: ["Formes", "Contrôles", "Dialogues"] },
-  background: { label: "Arrière-plan", icon: "mdi:image-outline", description: "Couleurs, images et dégradés", groups: ["Arrière-plan"] },
-  charts: { label: "Graphiques", icon: "mdi:chart-line", description: "Représentations des séries natives", groups: ["Graphiques"] },
-  gauges: { label: "Jauges", icon: "mdi:gauge", description: "Indicateurs de valeur natifs", groups: ["Jauges"] },
-  global: { label: "Global", icon: "mdi:layers-outline", description: "Cadre et pages natives", groups: ["Cadre flottant", "Pages natives", "Icônes"] },
-  screensaver: { label: "Écran de veille", icon: "mdi:monitor-shimmer", description: "Horloge, fond et délai d’inactivité sur cet appareil", groups: ["Écran de veille"] },
-  animations: { label: "Animations", icon: "mdi:motion-outline", description: "Animations des éléments et transitions", groups: ["Animations des éléments"] },
-  advanced: { label: "Avancé", icon: "mdi:code-braces", description: "Variables CSS du thème", groups: ["Avancé"] },
+  cards: { label: "Cards", icon: "mdi:card-outline", description: "Surfaces, borders and tiles", groups: ["Cards", "Shapes"] },
+  sidebar: { label: "Sidebar", icon: "mdi:dock-left", description: "Navigation and sidebar", groups: ["Sidebar", "Icons"] },
+  header: { label: "Header", icon: "mdi:page-layout-header", description: "Header and actions", groups: ["Header"] },
+  tabs: { label: "Tabs", icon: "mdi:tab", description: "Dashboard navigation", groups: ["Tabs and title"] },
+  palette: { label: "Palette", icon: "mdi:palette-outline", description: "Colors and light/dark modes", groups: ["Palette"] },
+  shapes: { label: "Shapes", icon: "mdi:shape-outline", description: "Card, button, field and dialog radii", groups: ["Shapes", "Controls", "Dialogs"] },
+  background: { label: "Background", icon: "mdi:image-outline", description: "Colors, images and gradients", groups: ["Background"] },
+  charts: { label: "Charts", icon: "mdi:chart-line", description: "Native chart visualizations", groups: ["Charts"] },
+  gauges: { label: "Gauges", icon: "mdi:gauge", description: "Native value indicators", groups: ["Gauges"] },
+  global: { label: "Global", icon: "mdi:layers-outline", description: "Frame and native pages", groups: ["Floating frame", "Native pages", "Icons"] },
+  screensaver: { label: "Screensaver", icon: "mdi:monitor-shimmer", description: "Clock, background and inactivity delay on this device", groups: ["Screensaver"] },
+  animations: { label: "Animations", icon: "mdi:motion-outline", description: "Item animations and transitions", groups: ["Item animations"] },
+  advanced: { label: "Advanced", icon: "mdi:code-braces", description: "Theme CSS variables", groups: ["Advanced"] },
 } as const;
 
 export type ModuleId = keyof typeof modules;

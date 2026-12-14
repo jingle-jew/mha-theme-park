@@ -51,7 +51,7 @@ function refreshEffects(): void {
     void import("./adapters/effects").then(({ Effects }) => {
       effects = new Effects(runtime);
       effects.apply(runtime.context());
-    }).catch(() => runtime.report("Adaptateurs", "erreur")).finally(() => { loading = false; });
+    }).catch(() => runtime.report("Adapters", "error")).finally(() => { loading = false; });
   }
 }
 runtime.addEventListener("effects", refreshEffects);

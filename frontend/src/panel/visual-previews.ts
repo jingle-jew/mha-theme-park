@@ -7,7 +7,7 @@ import type { Family,GaugeStyle } from "../adapters/gauges/classification";
 import type { Values } from "../registry";
 import { aggregationRequested, barPlan } from "../adapters/bar-aggregation";
 
-export const chartStyles = [["native","Natif"],["filled","Plein"],["vertical-bars","Barres verticales"],["horizontal-bars","Barres horizontales"]] as const;
+export const chartStyles = [["native","Native"],["filled","Filled"],["vertical-bars","Vertical bars"],["horizontal-bars","Horizontal bars"]] as const;
 
 const points=[20,22,21,25,23,27,25,28];
 export function chartPreview(kind: string, values: Values = {}, demo = false) {

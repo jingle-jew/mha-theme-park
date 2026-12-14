@@ -4,10 +4,10 @@ import type { Values } from "../registry";
 
 type Options = Record<string, unknown>;
 export type Observation = Record<string, string>;
-export const mixedValue = "Variable";
+export const mixedValue = "Mixed";
 const record = (v: unknown): Options => v && typeof v === "object" && !Array.isArray(v) ? v as Options : {};
 const records = (v: unknown): Options[] => Array.isArray(v) ? v.map(record) : v && typeof v === "object" ? [record(v)] : [];
-const bool = (v: unknown): string | undefined => typeof v === "boolean" ? v ? "Oui" : "Non" : undefined;
+const bool = (v: unknown): string | undefined => typeof v === "boolean" ? v ? "Yes" : "No" : undefined;
 const number = (v: unknown): string | undefined => typeof v === "number" && Number.isFinite(v) ? String(v) : undefined;
 
 /** A missing observation is not a negative observation. */
@@ -30,7 +30,7 @@ export function chartObservation(options: unknown): Observation {
   add(result,"charts.axisY",consensus(y.map(axis)));
   add(result,"charts.grid",consensus([...x,...y].map(a=>bool(a.show === false ? false : record(a.splitLine).show))));
   add(result,"charts.tooltip",consensus(records(o.tooltip).map(t=>bool(t.show))));
-  add(result,"charts.smooth",consensus(series.map(s=>s.step ? "Non" : bool(typeof s.smooth==="number"?s.smooth>0:s.smooth))));
+  add(result,"charts.smooth",consensus(series.map(s=>s.step ? "No" : bool(typeof s.smooth==="number"?s.smooth>0:s.smooth))));
   add(result,"charts.points",consensus(series.filter(s=>!auxiliaryStatisticBoundary(s,all)).map(s=>bool(s.symbol==="none"||s.symbolSize===0||s.showSymbol===false?false:s.showSymbol))));
   add(result,"charts.lineWidth",consensus(series.map(s=>number(record(s.lineStyle).width))));
   add(result,"charts.fill",consensus(series.map(s=>s.areaStyle==null?"0":number(typeof record(s.areaStyle).opacity==="number"?Number(record(s.areaStyle).opacity)*100:undefined))));

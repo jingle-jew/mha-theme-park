@@ -11,27 +11,27 @@ import { mixedValue } from "../adapters/visual-inheritance";
 import { type Definition, type Entry, type Value, validValue } from "../registry";
 
 export const choiceNames: Record<string, string> = {
-  graphite:"Graphite",pastel:"Pastel",forest:"Forêt",ocean:"Océan",cream:"Crème",sunset:"Coucher de soleil",
-  original:"Original",mha:"Palette MHA automatique",custom:"Personnalisé",
-  top:"Haut",center:"Centre",bottom:"Bas","12":"12 h","24":"24 h",
-  left: "Gauche", right: "Droite", native: "Natif", outline: "Contour", filled: "Rempli", soft: "Soft", none: "Aucun", lifted: "Marquée", "neumorphism-in": "Neumorphism In", "neumorphism-out": "Neumorphism Out",
-  underline: "Souligné", pills: "Pills remplies", hidden: "Masqué", name: "Nom", icon: "Icône",
-  both: "Nom et icône", solid: "Couleur unie", gradient: "Dégradé", image: "Image", button: "Bouton de retour",
+  graphite:"Graphite",pastel:"Pastel",forest:"Forest",ocean:"Ocean",cream:"Cream",sunset:"Sunset",
+  original:"Original",mha:"Automatic MHA palette",custom:"Custom",
+  top:"Top",center:"Center",bottom:"Bottom","12":"12 hr","24":"24 hr",
+  left: "Left", right: "Right", native: "Native", outline: "Outline", filled: "Filled", soft: "Soft", none: "None", lifted: "Pronounced", "neumorphism-in": "Neumorphism In", "neumorphism-out": "Neumorphism Out",
+  underline: "Underline", pills: "Filled pills", hidden: "Hidden", name: "Name", icon: "Icon",
+  both: "Name and icon", solid: "Solid color", gradient: "Gradient", image: "Image", button: "Back button",
   oneui: "OneUI", material: "Material",
-  ha: "Home Assistant", system: "Appareil", schedule: "Horaires", sun: "Sun", light: "Clair", dark: "Sombre",
+  ha: "Home Assistant", system: "Device", schedule: "Schedule", sun: "Sun", light: "Light", dark: "Dark",
   classic: "Classic", glow: "Glow", minimal: "Minimal", step: "Step", bars: "Bars", columns: "Columns",
   band: "Band", ticks: "Ticks", dial: "Dial", ring: "Ring", ruler: "Ruler", liquid: "Liquid",
   thermo: "Thermo", tank: "Tank", battery: "Battery", pulse: "Pulse", air: "Air",
-  "vertical-bars": "Barres verticales", "horizontal-bars": "Barres horizontales",
-  graduated: "Graduée", "vertical-slider": "Slider vertical", "horizontal-slider": "Slider horizontal",
-  auto: "Automatique", "5":"5 minutes", "15":"15 minutes", "30":"30 minutes",
-  "60":"1 heure", "120":"2 heures", "240":"4 heures",
-  "mean-values":"Moyenne", minimum:"Minimum", maximum:"Maximum", "last-value":"Dernière valeur", "sum-values":"Somme",
+  "vertical-bars": "Vertical bars", "horizontal-bars": "Horizontal bars",
+  graduated: "Graduated", "vertical-slider": "Vertical slider", "horizontal-slider": "Horizontal slider",
+  auto: "Automatic", "5":"5 minutes", "15":"15 minutes", "30":"30 minutes",
+  "60":"1 hour", "120":"2 hours", "240":"4 hours",
+  "mean-values":"Mean", minimum:"Minimum", maximum:"Maximum", "last-value":"Last value", "sum-values":"Sum",
 };
 
 export const formatted = (value: Value | undefined, def: Definition): string => {
   if (value === undefined) return "";
-  if (typeof value === "boolean") return value ? "Oui" : "Non";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return Object.entries(value).map(([key, item]) => `${key} = ${item}`).join("\n");
   if (def.type === "enum") return choiceNames[String(value)] ?? String(value);
@@ -109,15 +109,15 @@ function editor(control: Control): TemplateResult {
     </button>`;
   }
   if(def.type==="boolean"){
-    if(!entry&&control.inherited!=="Oui"&&control.inherited!=="Non")
+    if(!entry&&control.inherited!=="Yes"&&control.inherited!=="No")
       return select(ui,{...field,value:"__mha_inherited__",choices:[{value:"__mha_inherited__",label:control.inherited===mixedValue?text(mixedValue):t("ui.undetermined")},{value:"true",label:t("ui.enabled")},{value:"false",label:t("ui.disabled")}],changed:next=>control.set(next==="__mha_inherited__"?undefined:next==="true")});
-    return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Oui",changed:next=>control.set(next)});
+    return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Yes",changed:next=>control.set(next)});
   }
   if(def.type==="enum") {
     const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="screensaver.backgroundMode"||id==="screensaver.gradientSource"||id==="screensaver.clockColorSource";
     const defaultLabel=entry?t("ui.default"):explicitParent&&control.inherited?(t("ui.inherited")+" ")+text(control.inherited):text(control.inherited)||t("ui.undetermined");
     const choices=[{value:"__mha_inherited__",label:defaultLabel},...(def.choices??[])
-      .map(choice=>({value:choice,label:def.label==="Source jour et nuit"&&choice==="sun"?t("ui.sun_sun_sun"):text(choiceNames[choice]??choice)}))
+      .map(choice=>({value:choice,label:def.label==="Day and night source"&&choice==="sun"?t("ui.sun_sun_sun"):text(choiceNames[choice]??choice)}))
       .filter(choice=>!!entry||choice.label!==defaultLabel)];
     return select(ui,{...field,value:entry?value:"__mha_inherited__",choices,changed:next=>control.set(next==="__mha_inherited__"?undefined:next)});
   }
@@ -135,7 +135,7 @@ function editor(control: Control): TemplateResult {
 
 export function controlRow(control: Control): TemplateResult {
   const { id, def, description, ui } = control;
-  const unresolvedBoolean=def.type==="boolean"&&!control.entry&&control.inherited!=="Oui"&&control.inherited!=="Non";
+  const unresolvedBoolean=def.type==="boolean"&&!control.entry&&control.inherited!=="Yes"&&control.inherited!=="No";
   const mixed=!control.entry&&control.inherited===mixedValue;
   const numeric=(def.type==="length"||def.type==="number")&&def.min!==undefined&&def.max!==undefined;
   const unknown=!control.entry&&!mixed&&(!control.inherited||numeric&&!visualRange(id,def,control.inherited).known);

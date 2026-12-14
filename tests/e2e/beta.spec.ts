@@ -1398,7 +1398,7 @@ test("floating frame, sidebar corners, action menu and dialog backdrop work on n
   const drawer = page.locator("home-assistant-main ha-drawer").first();
   await expect(drawer).toHaveCSS("margin-left", "16px");
   await expect(header).toHaveCSS("top", "16px");
-  const trigger = page.getByRole("button", { name: "Actions du dashboard" });
+  const trigger = page.getByRole("button", { name: "Actions du tableau de bord" });
   await trigger.focus();
   await page.keyboard.press("Enter");
   const edit = page.getByRole("menuitem", { name: /edit dashboard|modifier le tableau de bord/i });

@@ -79,11 +79,11 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["sidebar.floatingBorder"] = css("color", sidebarBorder);
       result["sidebar.floatingBorderWidth"] = "1px";
       result["sidebar.title"] = "Home Assistant";
-      result["sidebar.position"] = getComputedStyle(document.documentElement).direction === "rtl" ? "Droite" : "Gauche";
+      result["sidebar.position"] = getComputedStyle(document.documentElement).direction === "rtl" ? "Right" : "Left";
       probe.style.borderBottom = "var(--app-header-border-bottom,none)";
       result["header.border"] = getComputedStyle(probe).borderBottomColor;
-      result["header.divider"] = getComputedStyle(probe).borderBottomWidth === "0px" ? "Non" : "Oui";
-      result["header.sameAsPage"] = usesFloatingHeaderBackground(values) ? "Oui" : "Non";
+      result["header.divider"] = getComputedStyle(probe).borderBottomWidth === "0px" ? "No" : "Yes";
+      result["header.sameAsPage"] = usesFloatingHeaderBackground(values) ? "Yes" : "No";
       probe.style.removeProperty("border-bottom");
       const filters: Record<string, string> = {
         "cards.blur": "var(--ha-card-backdrop-filter,none)",
@@ -105,42 +105,42 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["sidebar.shadow"] = "none";
       result["sidebar.floatingShadow"] = css("box-shadow", sidebarShadow);
       result["header.shadow"] = root.getPropertyValue("--bar-box-shadow").trim()
-        ? css("box-shadow", "var(--bar-box-shadow)") : "Selon le défilement";
+        ? css("box-shadow", "var(--bar-box-shadow)") : "On scroll";
       const background = css("background", "var(--lovelace-background,var(--primary-background-color))");
       result["background.color"] = chosen(["palette.background"], css("background-color", "var(--primary-background-color)"));
-      result["background.kind"] = background.includes("gradient(") ? "Dégradé" : background.includes("url(") ? "Image" : "Couleur unie";
+      result["background.kind"] = background.includes("gradient(") ? "Gradient" : background.includes("url(") ? "Image" : "Solid color";
       result["background.image"] = /url\(["']?(.*?)["']?\)/.exec(background)?.[1] ?? "";
       result["background.blur"] = "0px";
       result["background.dim"] = "0";
-      result["sidebar.dividers"] = "Oui";
+      result["sidebar.dividers"] = "Yes";
       result["frame.margin"] = "14px";
       result["frame.radius"] = css("border-top-left-radius", frameRadius(values,true));
       result["frame.border"] = css("color", "color-mix(in srgb,var(--divider-color) 72%,transparent)");
       // These are MHA-owned effects, not guesses about arbitrary HA widgets.
       for (const key of ["sidebar.floating","sidebar.notificationsFloating","header.actions","frame.enabled",
         "native.activity","native.history","native.todo","native.calendar","native.mediaFloating","native.settingsCards","native.settingsIcons","native.collapsibleAlerts","gauges.minMax"])
-        result[key] = "Non";
+        result[key] = "No";
       for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])
-        result[key] = "Natif";
+        result[key] = "Native";
       const bars=values["charts.style"]==="vertical-bars"||values["charts.style"]==="horizontal-bars";
       // HA's native chart theme defines these stable defaults; the editor
       // uses observed component-specific options when available.
       result["charts.lineWidth"]="1.5";
-      result["charts.smooth"]="Non";
+      result["charts.smooth"]="No";
       result["charts.color"]=css("color",chosen(["palette.accent","palette.primary"],"var(--graph-color-1,var(--color-1,var(--primary-color)))"));
-      result["charts.barInterval"] = bars||values["charts.barMethod"]!==undefined ? "Automatique" : "Aucun";
-      result["charts.barMethod"] = "Moyenne";
+      result["charts.barInterval"] = bars||values["charts.barMethod"]!==undefined ? "Automatic" : "None";
+      result["charts.barMethod"] = "Mean";
       result["charts.barSpacing"] = "30";
       if(values["charts.style"]==="filled")result["charts.fill"]="24";
       result["gauges.color"]=css("color",chosen(["palette.primary"],"var(--primary-color)"));
       if(values["gauges.style"]==="graduated"){
-        result["gauges.ticks"]="Oui";
+        result["gauges.ticks"]="Yes";
         result["gauges.thickness"]="12px";
       }else if(values["gauges.style"]==="vertical-slider"||values["gauges.style"]==="horizontal-slider"){
         result["gauges.thickness"]="14px";
       }
       result["screensaver.delay"] = "120";
-      result["screensaver.clock"] = "Oui";
+      result["screensaver.clock"] = "Yes";
       result["screensaver.dim"] = "78";
       result["screensaver.blur"] = "0px";
       result["screensaver.backgroundTransparency"] = "0";

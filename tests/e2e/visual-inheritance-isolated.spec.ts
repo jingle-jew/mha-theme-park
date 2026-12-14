@@ -13,13 +13,13 @@ test("palette tokens and original chart inheritance survive changing styles and 
   await apply({"charts.grid":false});
   await expect.poll(async()=>(await current()).xAxis.splitLine.show).toBe(false);
   expect((await current()).series[0].lineStyle.color).toBe("#456789");
-  expect(await observed()).toMatchObject({"charts.grid":"Variable","charts.color":"#456789","charts.lineWidth":"2.5","charts.smooth":"Oui","charts.points":"Non","charts.fill":"20"});
+  expect(await observed()).toMatchObject({"charts.grid":"Mixed","charts.color":"#456789","charts.lineWidth":"2.5","charts.smooth":"Yes","charts.points":"No","charts.fill":"20"});
   await apply({"palette.primary":"#865957","palette.accent":"#a67b6e","charts.style":"vertical-bars","charts.smooth":false,"charts.lineWidth":4});
   await expect(page.locator(".icon")).toHaveCSS("color","rgb(134, 89, 87)");
   await expect(page.locator(".alarm")).toHaveCSS("color","rgb(255, 0, 0)");
   await expect.poll(async()=>(await current()).series[0].type).toBe("bar");
   expect((await current()).series[0].color).toBe("#a67b6e");
-  expect(await observed()).toMatchObject({"charts.lineWidth":"2.5","charts.smooth":"Oui","charts.fill":"20"});
+  expect(await observed()).toMatchObject({"charts.lineWidth":"2.5","charts.smooth":"Yes","charts.fill":"20"});
   await apply({"palette.primary":"#007970","palette.accent":"#008a88","charts.style":"native"});
   await expect(page.locator(".icon")).toHaveCSS("color","rgb(0, 121, 112)");
   await expect.poll(async()=>(await current()).series[0].lineStyle.color).toBe("#008a88");

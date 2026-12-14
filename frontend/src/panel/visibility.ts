@@ -14,7 +14,7 @@ const zero=(value:unknown)=>value===0||typeof value==="string"&&/^0(?:\.0+)?(?:p
 export function settingVisible(key:string,{values:v,native:n={}}:VisibilityContext):boolean {
   const clock=v["screensaver.clock"]!==false;
   const saverKind=backgroundMode(v);
-  const bgKind=v["background.kind"]??({"Couleur unie":"solid","Dégradé":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
+  const bgKind=v["background.kind"]??({"Solid color":"solid","Gradient":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
   const floating=v["sidebar.floating"]===true;
   const notifications=v["sidebar.notificationsFloating"]===true;
   const bars=barMode(v);
@@ -40,7 +40,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     case "sidebar.floatingBorder":return (floating||notifications)&&!zero(v["sidebar.floatingBorderWidth"]);
     case "sidebar.shadow":return !floating;
     case "sidebar.border":return v["sidebar.dividers"]!==false;
-    case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Oui"&&v["header.color"]===undefined);
+    case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Yes"&&v["header.color"]===undefined);
     case "header.border":return v["header.divider"]!==false;
     case "tabs.content":return v["tabs.style"]!=="hidden";
     case "charts.barSpacing":return bars;

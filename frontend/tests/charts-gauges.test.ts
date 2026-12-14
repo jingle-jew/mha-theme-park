@@ -13,22 +13,22 @@ describe("native visual adapters", () => {
   it("reads native chart options without replacing missing values with false",()=>{
     const chart={xAxis:[{show:true,axisLabel:{show:true},splitLine:{show:true}}],yAxis:[{show:true,axisLabel:{show:true},splitLine:{show:false}}],
       series:[{type:"line",step:"end",smooth:true,showSymbol:false,lineStyle:{width:1.5},color:"#123456"}],tooltip:[{show:true}]};
-    expect(chartObservation(chart)).toEqual({"charts.axisX":"Oui","charts.axisY":"Oui","charts.grid":"Variable","charts.tooltip":"Oui",
-      "charts.smooth":"Non","charts.points":"Non","charts.lineWidth":"1.5","charts.fill":"0","charts.color":"#123456"});
+    expect(chartObservation(chart)).toEqual({"charts.axisX":"Yes","charts.axisY":"Yes","charts.grid":"Mixed","charts.tooltip":"Yes",
+      "charts.smooth":"No","charts.points":"No","charts.lineWidth":"1.5","charts.fill":"0","charts.color":"#123456"});
     expect(chartObservation({series:[{type:"line"}]})).toEqual({"charts.fill":"0"});
     expect(chartObservation({series:[{type:"custom"}],xAxis:chart.xAxis})).toEqual({});
-    expect(consensus(["Oui",undefined])).toBeUndefined();
-    expect(consensus(["Oui","Non",undefined])).toBe("Variable");
-    expect(mergeObservations([{"charts.smooth":"Oui"},{"charts.smooth":"Non"}])).toEqual({"charts.smooth":"Variable"});
+    expect(consensus(["Yes",undefined])).toBeUndefined();
+    expect(consensus(["Yes","No",undefined])).toBe("Mixed");
+    expect(mergeObservations([{"charts.smooth":"Yes"},{"charts.smooth":"No"}])).toEqual({"charts.smooth":"Mixed"});
   });
   it("resolves native series colors and HA defaults before styling",()=>{
     const options={xAxis:{type:"time",splitLine:{show:false}},yAxis:{type:"value"},tooltip:{trigger:"axis"}};
     const raw=[{type:"line",itemStyle:{color:"#835455"},lineStyle:{width:2.5},showSymbol:false,smooth:true,areaStyle:{opacity:.2}}];
     const observed=nativeChartObservation(options,raw,["#123456"]);
-    expect(observed).toMatchObject({"charts.axisX":"Oui","charts.axisY":"Oui","charts.grid":"Variable","charts.tooltip":"Oui","charts.lineWidth":"2.5","charts.smooth":"Oui","charts.points":"Non","charts.fill":"20","charts.color":"#835455"});
-    expect(nativeChartObservation(options,[{type:"line"}],["#123456"])).toMatchObject({"charts.color":"#123456","charts.lineWidth":"1.5","charts.smooth":"Non","charts.points":"Oui","charts.fill":"0"});
+    expect(observed).toMatchObject({"charts.axisX":"Yes","charts.axisY":"Yes","charts.grid":"Mixed","charts.tooltip":"Yes","charts.lineWidth":"2.5","charts.smooth":"Yes","charts.points":"No","charts.fill":"20","charts.color":"#835455"});
+    expect(nativeChartObservation(options,[{type:"line"}],["#123456"])).toMatchObject({"charts.color":"#123456","charts.lineWidth":"1.5","charts.smooth":"No","charts.points":"Yes","charts.fill":"0"});
     expect(chartObservation({series:[{type:"bar",itemStyle:{color:"#112233"}}]})).toEqual({"charts.color":"#112233"});
-    expect(chartObservation({series:[{type:"line"},{type:"line"}],color:["#112233","#445566"]})["charts.color"]).toBe("Variable");
+    expect(chartObservation({series:[{type:"line"},{type:"line"}],color:["#112233","#445566"]})["charts.color"]).toBe("Mixed");
     expect(styleChartSeries(raw,{"charts.grid":false},false)).toEqual(raw);
   });
   it("uses the accent for a single series, with explicit chart color taking precedence", () => {
@@ -53,10 +53,10 @@ describe("native visual adapters", () => {
     expect(enabled.map(s=>s.symbol)).toEqual(["none","circle","none"]);
     expect(enabled[0]?.stack).toBe("band-sensor.temp");
     expect(enabled[2]?.data).toBe(band[2]!.data);
-    expect(nativeChartObservation(options,band,[])["charts.points"]).toBe("Non");
-    expect(chartObservation({series:[{...stats,showSymbol:true}]})["charts.points"]).toBe("Non");
-    expect(chartObservation({series:[{...stats,symbol:"circle",symbolSize:0,showSymbol:true}]})["charts.points"]).toBe("Non");
-    expect(chartObservation({series:enabled})["charts.points"]).toBe("Oui");
+    expect(nativeChartObservation(options,band,[])["charts.points"]).toBe("No");
+    expect(chartObservation({series:[{...stats,showSymbol:true}]})["charts.points"]).toBe("No");
+    expect(chartObservation({series:[{...stats,symbol:"circle",symbolSize:0,showSymbol:true}]})["charts.points"]).toBe("No");
+    expect(chartObservation({series:enabled})["charts.points"]).toBe("Yes");
     const bar={type:"bar",data};
     expect(styleChartSeries([bar],{"charts.points":true},false)).toEqual([bar]);
     expect(styleChartOptions(options,{"charts.points":true},false)).toEqual(options);

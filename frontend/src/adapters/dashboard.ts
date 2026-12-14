@@ -1,3 +1,4 @@
+import { getLanguage, t } from "../i18n";
 import { navigate, type Hass } from "../ha";
 import type { Values } from "../registry";
 import { mobilePhone } from "./header";
@@ -116,7 +117,7 @@ function actionMenu(container: Element, hass: Hass): HTMLElement | undefined {
   trigger.slot = "trigger";
   trigger.dataset.mhaActionTrigger = "";
   trigger.path = dotsVertical;
-  trigger.label = hass.localize?.("ui.panel.lovelace.editor.menu.open") || "Actions du dashboard";
+  trigger.label = hass.localize?.("ui.panel.lovelace.editor.menu.open") || t("ui.dashboard_actions");
   menu.prepend(trigger);
   menu.addEventListener("wa-select", (event) => {
     const value = (event as CustomEvent<{ item?: NativeItem }>).detail?.item?.value;
@@ -143,7 +144,7 @@ export class DashboardControls {
     const actions = toolbar.querySelector<HTMLElement>(".action-items");
     const groupActions = values["header.actions"] === true && !mobilePhone();
     const targets = [toolbar, ...tabs, ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
-    const key = JSON.stringify([values["tabs.style"], values["tabs.content"],
+    const key = JSON.stringify([getLanguage(), values["tabs.style"], values["tabs.content"],
       groupActions, root.lovelace?.config?.views?.map(({ title, path, subview, icon }) => [title, path, subview, icon]),
       tabs.map((tab) => [tab.dataset.path, tab.getAttribute("aria-selected")]), actions?.textContent]);
     const previous = this.#signatures.get(root);
@@ -165,7 +166,7 @@ export class DashboardControls {
       const index = Number(tab.getAttribute("panel"));
       const view = root.lovelace?.config?.views?.[index];
       const label = view?.title || tab.getAttribute("aria-label") || tab.textContent?.trim() ||
-        hass.localize?.("ui.panel.lovelace.views.unnamed_view") || "Vue";
+        hass.localize?.("ui.panel.lovelace.views.unnamed_view") || t("ui.view");
       const tabPath = tab.dataset.path;
       if (tabPath && !view?.subview) routes.push({
         label, href: `/${path}/${encodeURIComponent(tabPath)}`,
@@ -197,7 +198,7 @@ export class DashboardControls {
       }
     }
     if (values["tabs.style"] === "hidden" && group && routes.length) {
-      const [details, menu] = popover("Vues");
+      const [details, menu] = popover(t("ui.views"));
       details.dataset.mhaViews = "";
       for (const item of routes) {
         const anchor = document.createElement("a");

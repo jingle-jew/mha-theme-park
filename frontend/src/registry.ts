@@ -19,9 +19,9 @@ export type Definition = {
 
 export const definitions: Readonly<Record<string, Definition>> = source as typeof source & Record<string, Definition>;
 export const sections = {
-  apparence: ["Palette", "Formes", "Cartes", "Arrière-plan"],
-  interface: ["Cadre flottant", "Dialogues", "Pages natives", "Barre latérale", "En-tête", "Onglets et titre", "Contrôles", "Icônes", "Écran de veille"],
-  portee: [],
+  appearance: ["Palette", "Shapes", "Cards", "Background"],
+  interface: ["Floating frame", "Dialogs", "Native pages", "Sidebar", "Header", "Tabs and title", "Controls", "Icons", "Screensaver"],
+  scope: [],
 } as const;
 
 export type PreferenceMap = Record<string, string>;
@@ -42,7 +42,7 @@ export function setting(key: string): Definition | undefined {
   const [base, mode, extra] = key.split("@");
   const name = base && cssNameForKey(base);
   const definition: Definition | undefined = base && Object.hasOwn(definitions, base) ? definitions[base] :
-    name ? { label: name, group: "Avancé", type: "css", modes: true } : undefined;
+    name ? { label: name, group: "Advanced", type: "css", modes: true } : undefined;
   if (!definition || extra !== undefined || (mode !== undefined && (!definition.modes || !["light", "dark"].includes(mode)))) return;
   return definition;
 }

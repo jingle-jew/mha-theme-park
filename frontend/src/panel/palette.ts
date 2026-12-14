@@ -80,10 +80,10 @@ export function generatePalette(seed: string, mode: Mode): Values | undefined {
 }
 
 export const palettes = [
-  { name: "Forêt", seed: "#6d8e7a" },
-  { name: "Océan", seed: "#597aa7" },
-  { name: "Argile", seed: "#ac674f" },
-  { name: "Lavande", seed: "#7567a9" },
+  { name: "Forest", seed: "#6d8e7a" },
+  { name: "Ocean", seed: "#597aa7" },
+  { name: "Clay", seed: "#ac674f" },
+  { name: "Lavender", seed: "#7567a9" },
 ].map((preset) => ({
   ...preset,
   light: generatePalette(preset.seed, "light")!,

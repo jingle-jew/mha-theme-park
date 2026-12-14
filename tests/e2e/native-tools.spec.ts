@@ -35,8 +35,8 @@ test("native transfer validates JSON and persists only after confirmation",async
   await page.goto("/mha-theme-park/transfer");
   const text=editor(page).locator("#preset-json textarea");
   await text.fill("not json");
-  await button(page,"Valider le preset").click();
-  await expect(editor(page).locator("ha-alert").filter({hasText:/JSON|invalide/i})).toBeVisible();
+  await button(page,"Valider le préréglage").click();
+  await expect(editor(page).locator("ha-alert").filter({hasText:"JSON invalide"})).toBeVisible();
   const preset={format:"mha-theme-park-preset",schemaVersion:1,name:"Lab import",modules:{palette:{preferences:{"palette.primary":{value:"#345678",apply:"frontend"}}}}};
   await editor(page).locator("#preset-file").setInputFiles({name:"preset.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(preset))});
   await expect(editor(page).getByRole("heading",{name:"Lab import"})).toBeVisible();
@@ -98,7 +98,7 @@ test("native JSON and YAML download buttons export saved sparse overrides only",
   await page.goto("/mha-theme-park/transfer");
   await input(page,"export-name").fill("Lab export");
   const jsonPromise=page.waitForEvent("download");
-  await button(page,"Exporter le preset JSON").click();
+  await button(page,"Exporter le préréglage JSON").click();
   const json=await jsonPromise;
   expect(json.suggestedFilename()).toMatch(/\.json$/);
   const preset=JSON.parse(await readFile((await json.path())!,"utf8"));

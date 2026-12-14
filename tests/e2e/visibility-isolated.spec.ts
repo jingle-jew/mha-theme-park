@@ -208,8 +208,10 @@ test("HA language switches the complete editor without changing preferences",asy
   expect(await read(page)).toEqual(before);
   await navigate(page,"home");
   await expect(page.locator('mha-theme-park-editor [data-mha-page="screensaver"]')).toContainText("Screensaver");
+  await expect(page.locator('mha-theme-park-editor [data-mha-page="sidebar"]')).toContainText("Sidebar");
   await page.evaluate(()=>window.visibilityLab.language("fr-FR"));
   await expect(page.locator('mha-theme-park-editor [data-mha-page="screensaver"]')).toContainText("Écran de veille");
+  await expect(page.locator('mha-theme-park-editor [data-mha-page="sidebar"]')).toContainText("Barre latérale");
   await navigate(page,"palette");
   await control(page,"module-suspension").check();
   await expect(page.locator("mha-theme-park-editor h1")).toHaveText("Palette");
@@ -455,7 +457,7 @@ test("contextual demos replace the dashboard mockup and never store demonstratio
   const controlBefore=await read(page);
   await control(page,"demo-control-input").fill("Local demo only");
   await control(page,"demo-control-slider").fill("20");
-  await editor.getByRole("button",{name:"Button",exact:true}).click();
+  await editor.locator('[data-preview="controls"]').getByRole("button",{name:"Button",exact:true}).click();
   expect(await read(page)).toEqual(controlBefore);
   await editor.getByRole("button",{name:"Test a dialog",exact:true}).click();
   await expect(editor.locator('[data-preview="dialog"]')).toBeVisible();

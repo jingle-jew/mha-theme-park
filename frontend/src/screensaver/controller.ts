@@ -13,7 +13,7 @@ export class ScreenSaverController {
   #lastActivity = 0;
   #failed = false;
   constructor(private changed:()=>void) {}
-  get status() {return !this.#active?"inactif":this.#failed?"repli natif":"actif";}
+  get status() {return !this.#active?"inactive":this.#failed?"native fallback":"active";}
   apply(env:Environment,dashboard?:HTMLElement):void {
     const previous=this.#env;
     this.#env=env;
