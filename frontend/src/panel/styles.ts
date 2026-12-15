@@ -148,6 +148,10 @@ export const panelStyles = css`
   /* A definite width keeps the aspect ratio's 120px minimum height from
      imposing a 480px automatic width on the grid item on phones. */
   .background-demo {position:relative;overflow:hidden;isolation:isolate;width:100%;max-width:100%;min-height:120px;aspect-ratio:4/1;}
+  .wallpaper-editor {container-type:inline-size;min-height:0;margin-inline:auto;touch-action:none;cursor:grab;user-select:none;background:var(--primary-background-color);border-radius:var(--ha-card-border-radius,12px);}
+  .wallpaper-editor:active {cursor:grabbing;}
+  .wallpaper-editor img {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .wallpaper-help {display:block;text-align:center;margin-top:8px;}
   .demo-background-layer,.demo-background-veil {position:absolute;inset:0;background-size:cover!important;background-position:center!important;pointer-events:none;}
   .active-palette-demo {display:grid;gap:6px;}
   .palette-demo-swatches {display:flex;gap:8px;flex-wrap:wrap;}

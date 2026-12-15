@@ -1,7 +1,9 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { t } from "../i18n";
-import { makeBackground, type Values } from "../registry";
+import { wallpaperSize } from "../adapters/page-background";
+import { framing, dragPosition } from "../wallpaper";
+import { imageUrl, makeBackground, type Values } from "../registry";
 import { cardSurfaceProperties } from "../adapters/styles";
 import type { NativeCompatibility } from "./native/compatibility";
 import { button, input, slider, toggle } from "./native/controls";
@@ -41,10 +43,48 @@ export function controlsPreview(ui:NativeCompatibility,state:DemoState,change:(s
   </div>`;
 }
 
-export function backgroundPreview(values:Values) {
+type Move = (key:"background.positionX"|"background.positionY", value:number)=>void;
+
+function startDrag(event:PointerEvent, frame:ReturnType<typeof framing>, move:Move) {
+  if(!event.isPrimary || event.button!==0)return;
+  const box=event.currentTarget as HTMLElement;
+  const image=box.querySelector("img");
+  if(!image?.naturalWidth || !image.naturalHeight)return;
+  const {width,height}=box.getBoundingClientRect();
+  const scale=(frame.fit==="cover"?Math.max:Math.min)(width/image.naturalWidth,height/image.naturalHeight)*frame.zoom;
+  const dx=width-image.naturalWidth*scale, dy=height-image.naturalHeight*scale;
+  let lastX=frame.x,lastY=frame.y;
+  const drag=(next:PointerEvent)=>{
+    if(next.pointerId!==event.pointerId)return;
+    const x=dragPosition(frame.x,next.clientX-event.clientX,dx);
+    const y=dragPosition(frame.y,next.clientY-event.clientY,dy);
+    if(x!==lastX)move("background.positionX",lastX=x);
+    if(y!==lastY)move("background.positionY",lastY=y);
+  };
+  box.setPointerCapture(event.pointerId);
+  box.addEventListener("pointermove",drag);
+  box.addEventListener("lostpointercapture",()=>box.removeEventListener("pointermove",drag),{once:true});
+}
+
+export function backgroundPreview(editor:Element, values:Values, move:Move) {
   const bg=makeBackground(values["background.kind"],values["background.color"],values["background.end"],values["background.image"],values["background.angle"]);
   const blur=Math.max(0,parseFloat(String(values["background.blur"]??0))||0);
   const dim=Math.max(0,Math.min(95,Number(values["background.dim"]??0)||0));
+  const source=values["background.image"];
+  if(values["background.kind"]==="image" && imageUrl(source)){
+    const frame=framing(values);
+    const {width,height}=wallpaperSize(editor);
+    const ratio=width/height;
+    return html`<div class="wallpaper-editor background-demo" data-preview="background" role="img"
+      aria-label=${t("ui.background")} @pointerdown=${(e:PointerEvent)=>startDrag(e,frame,move)}
+      style=${styleMap({aspectRatio:String(ratio),width:`min(100%, ${320*ratio}px)`})}>
+      <img src=${source} alt="" draggable="false" style=${styleMap({
+        objectFit:frame.fit,objectPosition:frame.position,transformOrigin:frame.position,
+        transform:`scale(${frame.zoom})`,filter:`blur(calc(100cqw * ${blur/(width*frame.zoom)}))`
+      })}>
+      <div class="demo-background-veil" style=${styleMap({backgroundColor:`rgb(0 0 0 / ${dim}%)`})}></div>
+    </div><small class="wallpaper-help">${t("ui.wallpaper_drag")}</small>`;
+  }
   return html`<div class="contextual-demo background-demo" data-preview="background" role="img" aria-label=${t("ui.background")}>
     <div class="demo-background-layer" style=${styleMap({background:bg??"var(--lovelace-background,var(--primary-background-color))",filter:`blur(${blur}px)`,inset:`-${Math.ceil(blur*3)}px`})}></div>
     <div class="demo-background-veil" style=${styleMap({backgroundColor:`rgb(0 0 0 / ${dim}%)`})}></div>

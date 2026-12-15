@@ -110,6 +110,9 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["background.color"] = chosen(["palette.background"], css("background-color", "var(--primary-background-color)"));
       result["background.kind"] = background.includes("gradient(") ? "Gradient" : background.includes("url(") ? "Image" : "Solid color";
       result["background.image"] = /url\(["']?(.*?)["']?\)/.exec(background)?.[1] ?? "";
+      result["background.fit"] = "Fill";
+      result["background.zoom"] = "100";
+      result["background.positionX"] = result["background.positionY"] = "50";
       result["background.blur"] = "0px";
       result["background.dim"] = "0";
       result["sidebar.dividers"] = "Yes";

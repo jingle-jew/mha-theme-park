@@ -11,6 +11,7 @@ import { mixedValue } from "../adapters/visual-inheritance";
 import { type Definition, type Entry, type Value, validValue } from "../registry";
 
 export const choiceNames: Record<string, string> = {
+  cover:"Fill",contain:"Fit",
   graphite:"Graphite",pastel:"Pastel",forest:"Forest",ocean:"Ocean",cream:"Cream",sunset:"Sunset",
   original:"Original",mha:"Automatic MHA palette",custom:"Custom",
   top:"Top",center:"Center",bottom:"Bottom","12":"12 hr","24":"24 hr",
