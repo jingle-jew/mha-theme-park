@@ -121,7 +121,7 @@ class ThemeParkEditor extends LitElement {
   #sliderDraft?: Draft;
   #beginSlider=(event:PointerEvent)=>{
     if(event.composedPath().some(node=>node instanceof HTMLElement&&
-      (node.localName==="ha-slider"||(node.localName==="input"&&(node as HTMLInputElement).type==="range")))){
+      (node.classList.contains("wallpaper-editor")||node.localName==="ha-slider"||(node.localName==="input"&&(node as HTMLInputElement).type==="range")))){
       this.#sliderPointer=event.pointerId;
       this.#sliderDraft=this.#draft();
     }
@@ -311,6 +311,8 @@ class ThemeParkEditor extends LitElement {
 
   constructor() { super(); this.narrow = false; }
 
+  #resizeWallpaper=()=>{if(this.#tab==="background")this.requestUpdate();};
+
   connectedCallback(): void {
     super.connectedCallback();
     this.#unsubscribeLanguage=onLanguageChange(()=>{this.#dialog=undefined;this.#notice="";this.#transferNotice="";this.#transferError="";this.requestUpdate();});
@@ -318,6 +320,7 @@ class ThemeParkEditor extends LitElement {
     runtime.addEventListener("change", this.#runtimeChanged);
     runtime.addEventListener("effects", this.#runtimeChanged);
     window.addEventListener("location-changed", this.#routeChanged);
+    window.addEventListener("resize",this.#resizeWallpaper);
     window.addEventListener("popstate", this.#routeChanged);
     window.addEventListener("storage",this.#paletteStorageChanged);
     this.addEventListener("pointerdown",this.#beginSlider,true);
@@ -333,6 +336,7 @@ class ThemeParkEditor extends LitElement {
     runtime.removeEventListener("change", this.#runtimeChanged);
     runtime.removeEventListener("effects", this.#runtimeChanged);
     window.removeEventListener("location-changed", this.#routeChanged);
+    window.removeEventListener("resize",this.#resizeWallpaper);
     window.removeEventListener("popstate", this.#routeChanged);
     window.removeEventListener("storage",this.#paletteStorageChanged);
     this.#saver?.close();
@@ -951,7 +955,7 @@ class ThemeParkEditor extends LitElement {
     `;
     const livePreview = (group:string) => {
       if(tab==="cards"&&group==="Cards")return this.#cardsPreview(effectiveValues);
-      if(tab==="background"&&group==="Background")return backgroundPreview(effectiveValues);
+      if(tab==="background"&&group==="Background")return backgroundPreview(this,effectiveValues,(key,value)=>this.#set(key,definitions[key]!,value));
       if(tab==="shapes"&&group==="Controls")return this.#controlsPreview();
       if(tab==="shapes"&&group==="Dialogs")return html`<div class="mha-module-actions">${nativeButton(this.#ui,t("ui.test_dialog"),()=>{this.#dialog={kind:"demo"};this.requestUpdate();})}</div>`;
       if(tab==="charts"&&group==="Charts")return html`<div class="visual-live contextual-demo" data-preview="charts"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`;

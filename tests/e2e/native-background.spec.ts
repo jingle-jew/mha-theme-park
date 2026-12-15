@@ -63,3 +63,44 @@ test("global wallpaper covers native pages, filters consistently and restores na
   await expect(wallpaper).toHaveCSS("opacity","0");
  }finally{ws.close();}
 });
+
+test("wallpaper zoom and drag persist with matching preview and shell anchors",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ try {
+  const local=await localLab(page,auth,ws);
+  const base:Entries={"module.background.suspended":entry(false),"background.kind":entry("image"),"background.image":entry("/static/icons/favicon-192x192.png")};
+  await local.write(base);
+  await page.goto("/mha-theme-park/background");
+  const preview=page.locator(".wallpaper-editor"),image=preview.locator("img");
+  const shell=()=>page.locator("home-assistant-main").evaluate(el=>{
+   const s=getComputedStyle(el,"::before");
+   // Firefox expands the size for both the dimming layer and the image.
+   return [s.backgroundSize.split(",").at(-1)?.trim(),s.backgroundPosition.split(",").at(-1)?.trim(),s.transform,s.clipPath];
+  });
+  await expect(image).toHaveCSS("object-fit","cover");
+  await expect.poll(shell).toEqual(["cover","50% 50%","none","none"]);
+  await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.locator('[id="background.zoom"]').evaluate(el=>{
+    (el as HTMLInputElement).value="200";
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  await expect(image).toHaveCSS("transform","matrix(2, 0, 0, 2, 0, 0)");
+  await preview.scrollIntoViewIfNeeded();
+  const box=(await preview.boundingBox())!;
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+box.width/4,y,{steps:6});
+  await page.mouse.up();
+  await expect.poll(async()=>(await local.read()).entries["background.positionX"]?.value).toBe(25);
+  expect((await local.read()).entries["background.positionY"]).toBeUndefined();
+  await page.reload();
+  await expect(image).toHaveCSS("object-position","25% 50%");
+  await expect.poll(shell).toEqual(["cover","25% 50%","matrix(2, 0, 0, 2, 0, 0)",expect.stringContaining("inset(")]);
+  await page.setViewportSize({width:390,height:844});
+  await local.write({...base,"background.fit":entry("contain"),"background.positionY":entry(0)});
+  await expect(image).toHaveCSS("object-fit","contain");
+  await expect.poll(shell).toEqual(["contain","50% 0%","none","none"]);
+  await expect.poll(async()=>{const b=(await preview.boundingBox())!;return b.width/b.height;}).toBeCloseTo(390/844,2);
+ }finally{ws.close();}
+});

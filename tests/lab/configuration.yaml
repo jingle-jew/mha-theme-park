@@ -53,6 +53,9 @@ lovelace:
       filename: alternate.yaml
       title: Secondary lab
       icon: mdi:monitor-dashboard
+calendar:
+todo:
+media_source:
 history:
 logbook:
 recorder:

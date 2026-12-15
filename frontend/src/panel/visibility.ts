@@ -31,6 +31,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     case "screensaver.backgroundTransparency":case "screensaver.blur":case "screensaver.dim":return true;
     case "background.color":return v["background.kind"]==="solid"||v["background.kind"]==="gradient";
     case "background.end":case "background.angle":return v["background.kind"]==="gradient";
+    case "background.fit":case "background.zoom":case "background.positionX":case "background.positionY":
     case "background.image":return v["background.kind"]==="image";
     // Dashboard filters can also style a native wallpaper, independent of
     // whether MHA owns the background itself.
