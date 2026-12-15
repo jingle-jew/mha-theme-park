@@ -49,6 +49,7 @@ test("calendar pills retain native selection and use the individual calendar col
   await row.click();
   await page.mouse.move(1100,100);
   await expect(row).toHaveAttribute("aria-selected","false");
+  await expect(row.locator("ha-state-icon")).toHaveCSS("opacity","0.45");
   await expect(row).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
   await expect.poll(async()=>(await selected()).length).toBe(before.length-1);
   await row.click();
@@ -70,13 +71,22 @@ test("calendar navigation is ordered and independent of task styling",async({pag
   const prev=calendar.locator(".header .prev"),today=calendar.locator(".header .today"),next=calendar.locator(".header .next");
   await expect(today).toBeVisible();
   await appearance(page,true);
-  for(const width of [1280,390]){
+  const title=calendar.locator(".header h1");
+  for(const width of [1280,320,390]){
     await page.setViewportSize({width,height:840});
     await expect.poll(async()=>{
       const [a,b,c]=await Promise.all([prev.boundingBox(),today.boundingBox(),next.boundingBox()]);
+      if(width<600){
+        const period=await title.boundingBox(),views=await calendar.locator(".header ha-button-toggle-group").boundingBox();
+        if(!a||!b||!c||!period||!views)return false;
+        const center=(box:typeof a)=>box.y+box.height/2;
+        return Math.abs(period.x+period.width/2-width/2)<2 && a.x+a.width<=period.x+1 &&
+          period.x+period.width<=c.x+1 && Math.abs(center(a)-center(period))<4 &&
+          Math.abs(center(c)-center(period))<4 && b.y>=period.y+period.height &&
+          b.x+b.width<=views.x+1 && Math.abs(center(b)-center(views))<5 && views.x+views.width<=width;
+      }
       return !!a&&!!b&&!!c&&a.x+a.width<=b.x+1&&b.x+b.width<=c.x+1&&Math.abs(a.y+a.height/2-b.y-b.height/2)<3&&Math.abs(c.y+c.height/2-b.y-b.height/2)<3;
     }).toBe(true);
-    const title=calendar.locator(".header h1");
     await today.click();
     const initial=await title.innerText();
     await next.click();
@@ -110,4 +120,35 @@ test("calendar toggle can be saved independently in Global",async({page})=>{
   }finally{
     ws.close();
   }
+});
+
+test("mobile calendar menu keeps HA selection, color and creation action",async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+  await page.goto("/calendar");
+  test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy calendar components retain native fallback.");
+  const menu=page.locator('ha-panel-calendar ha-dropdown[slot="title"]');
+  const trigger=menu.locator('[slot="trigger"]');
+  const row=menu.locator('ha-dropdown-item[type="checkbox"]').first();
+  const check=row.locator('[part="checkmark"]');
+  await appearance(page,true);
+  await trigger.click();
+  await expect(row).toBeVisible();
+  await expect(check).toBeHidden();
+  await expect(menu.locator('ha-dropdown-item[type="normal"]')).toBeVisible();
+  const color=await row.locator("ha-state-icon").evaluate(e=>(e as HTMLElement).style.getPropertyValue("--icon-primary-color"));
+  expect(color).toBeTruthy();
+  await expect.poll(()=>row.evaluate(e=>getComputedStyle(e).getPropertyValue("--mha-calendar-color").trim())).toBe(color);
+  const initial=await row.getAttribute("aria-checked");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-checked",String(initial!=="true"));
+  const icon=row.locator("ha-state-icon");
+  await expect(icon).toHaveCSS("opacity",initial==="true"?"0.45":"1");
+  if(await trigger.getAttribute("aria-expanded")==="false")await trigger.click();
+  await row.press("Enter");
+  await expect(row).toHaveAttribute("aria-checked",initial!);
+  await expect(icon).toHaveCSS("opacity",initial==="true"?"1":"0.45");
+  await appearance(page,false);
+  if(await trigger.getAttribute("aria-expanded")==="false")await trigger.click();
+  await expect(check).toBeVisible();
 });

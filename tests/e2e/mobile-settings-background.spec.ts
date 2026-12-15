@@ -37,6 +37,49 @@ test("mobile Settings adds a small clearance above the maintenance tile",async({
   } finally {ws.close();}
 });
 
+test("mobile Settings clears the toolbar when the first card is navigation",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try {
+    // Keep the lab's repair intact for other tests. HA renders the empty state itself.
+    await page.routeWebSocket("**/api/websocket",socket=>{
+      const server=socket.connectToServer();
+      socket.onMessage(message=>{
+        const request=JSON.parse(message.toString());
+        if(request.type==="repairs/list_issues"){
+          socket.send(JSON.stringify({id:request.id,type:"result",success:true,result:{issues:[]}}));
+        }else server.send(message);
+      });
+    });
+    const local=await localLab(page,auth,ws);
+    await page.setViewportSize({width:360,height:780});
+    await page.goto("/config");
+    const dashboard=page.locator("ha-config-dashboard");
+    const card=dashboard.locator("ha-config-section > ha-card").first();
+    const toolbar=dashboard.getByRole("banner");
+    await expect(card).toBeVisible();
+    const gap=async()=>{
+      const [first,bar]=await Promise.all([card.boundingBox(),toolbar.boundingBox()]);
+      return first && bar ? Math.round(first.y-bar.y-bar.height) : null;
+    };
+    for(const inset of [0,34]){
+      await page.evaluate(top=>document.documentElement.style.setProperty("--app-safe-area-inset-top",top+"px"),inset);
+      await expect(dashboard.locator(".dashboard-alert-card")).toHaveCount(0);
+      const initial=await gap();
+      expect(initial).not.toBeNull();
+      await local.write({"native.collapsibleAlerts":entry(true)});
+      await expect.poll(gap).toBe(initial);
+      for(const alerts of [false,true]){
+        await local.write({"native.settingsCards":entry(true),"native.collapsibleAlerts":entry(alerts)});
+        await expect.poll(gap).toBe(initial!+16);
+        expect(await gap()).toBeGreaterThanOrEqual(4);
+      }
+      if(inset===34)await page.screenshot({path:test.info().outputPath("settings-no-alerts.png")});
+      await local.write({});
+      await expect.poll(gap).toBe(initial);
+    }
+  }finally{ws.close();}
+});
+
 test("mobile settings cards opt in through Global and restore native geometry",async({page})=>{
   const auth=await login(),ws=await connect(auth);
   try {
