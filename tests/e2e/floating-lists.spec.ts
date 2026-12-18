@@ -222,7 +222,7 @@ test("energy uses dashboard header settings, native action menu and transparent 
   const root=page.locator('ha-panel-energy hui-root');
   const header=root.locator('.header').first();
   await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').backdropFilter)).toBe('blur(12px)');
-  await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').left)).toBe('14px');
+  await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').left)).toBe('8px');
   await expect(root.locator('[data-mha-action-menu]')).toBeVisible();
   const body=root.locator('hui-view-container');
   await expect(body).not.toHaveCSS('border-radius','24px');
@@ -302,5 +302,28 @@ test("Marketplace loading screen exposes wallpaper while native requests are pen
   hold=false;for(const release of pending)release();
   await expect(loading).toHaveCount(0);
   await expect(page.locator('ha-marketplace-dashboard')).toBeVisible();
+ }finally{ws.close();}
+});
+
+test("floating sidebar and page header have separate painted surfaces",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ try {
+  await localLab(page,auth,ws);
+  await writeValues(page,{...appearance,"native.calendar":true,"sidebar.floatingShadow":"none","sidebar.color":"#ffffff","sidebar.opacity":100,"header.color":"#112233","header.sameAsPage":false,"header.opacity":100,"header.blur":"12px","header.shadow":"none","frame.enabled":true,"frame.margin":"14px"});
+  for(const path of ['/calendar','/config/entities','/energy/electricity','/lab-main/main']) {
+   await page.goto(path);
+   const header=page.locator('ha-two-pane-top-app-bar-fixed .top-app-bar, hass-tabs-subpage > .toolbar, hui-root .header').filter({visible:true}).first();
+   await expect(header).toBeVisible();
+   await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').backdropFilter)).toBe('blur(12px)');
+   const box=(await header.boundingBox())!,side=(await page.locator('home-assistant-main ha-sidebar').boundingBox())!;
+   const pseudo=await header.evaluate(e=>{const s=getComputedStyle(e,'::before');return {left:parseFloat(s.left),top:parseFloat(s.top),height:parseFloat(s.height)};});
+   expect(box.x+pseudo.left-side.x-side.width).toBeGreaterThanOrEqual(8);
+   const png=PNG.sync.read(await page.screenshot({scale:'css'}));
+   const x=Math.floor((side.x+side.width+box.x+pseudo.left)/2),y=Math.floor(box.y+pseudo.top+pseudo.height/2);
+   const i=(y*png.width+x)*4;
+   expect([...png.data.subarray(i,i+3)]).toEqual([36,104,160]);
+   await expect(page.locator('[data-mha-native-header-band]')).toHaveCount(0);
+   await page.screenshot({path:test.info().outputPath('separate-'+path.split('/')[1]+'.png')});
+  }
  }finally{ws.close();}
 });

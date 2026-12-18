@@ -6,7 +6,7 @@ import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
+import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { calendarSurfaceRules } from "./calendar-surface";
@@ -332,7 +332,6 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     ? profileModeRules + (flags.controls && (controlPresets[get(values,"buttons.button") ?? ""] || values["buttons.inactive"] !== undefined) && values["buttons.active"] === undefined
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
   return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
-    (name === "home-assistant-main" && flags.floatingSidebar && !mobilePhone() ? nativeHeaderBandRules : "") +
     (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +

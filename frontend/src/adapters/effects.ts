@@ -7,7 +7,6 @@ import { DialogScrims } from "./dialog-scrim";
 import { NativeBackgroundHeader } from "./native-background";
 import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
-import { NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { ProfileModeButtons } from "./profile-mode";
 import { SidebarTitle, DrawerPosition } from "./sidebar";
@@ -38,7 +37,6 @@ export class Effects {
   #energyControls = new DashboardControls();
   #dialogScrims = new DialogScrims();
   #nativeBackground = new NativeBackgroundHeader();
-  #nativeHeaderBand = new NativeHeaderBand();
   #labels = new MenuLabels();
   #icons = new Icons();
   #sidebarTitle = new SidebarTitle();
@@ -164,10 +162,6 @@ export class Effects {
     this.#energyControls.prune(energy && flags.dashboard ? new Set([energy]) : undefined);
 
     const main = [...watch.of("home-assistant-main")][0];
-    try {
-      this.#nativeHeaderBand.apply(main, nativeHeaderHosts.flatMap(tag => [...watch.of(tag)]),
-        !!flags.floatingSidebar && !env.route.dashboard);
-    } catch { this.#nativeHeaderBand.clear(); this.runtime.report("Styles", "error"); }
     const wrapper = dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar")?.parentElement?.parentElement ?? undefined;
     if (wrapper !== this.#wrapper) {
       this.#editObserver?.disconnect();
@@ -261,7 +255,6 @@ export class Effects {
     this.#styles.prune();
     this.#dialogScrims.apply(new Set(), false);
     this.#nativeBackground.clear();
-    this.#nativeHeaderBand.clear();
     this.#styleVersion = -1;
     this.#cssEnabled = false;
     this.#dashboards.prune();
