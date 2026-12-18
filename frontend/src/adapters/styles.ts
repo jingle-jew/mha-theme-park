@@ -254,7 +254,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     rules.push([".menu > .title", "overflow:hidden;text-overflow:ellipsis"]);
   }
   const mainDashboard = name === "hui-root" && !root.host.hasAttribute("embedded") &&
-    !!acrossShadow(root.host, "ha-panel-lovelace,ha-panel-home");
+    !!acrossShadow(root.host, "ha-panel-lovelace,ha-panel-home,ha-panel-energy");
   if (mainDashboard && (flags.dashboard || flags.floatingSidebar)) rules.push(...dashboardRules(values, !!flags.floatingSidebar));
   if (flags.dialog && name === "ha-drawer") {
     rules.push(["wa-drawer::part(dialog)::backdrop", "backdrop-filter:var(--ha-dialog-scrim-backdrop-filter,none)"]);

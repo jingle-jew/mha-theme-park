@@ -119,3 +119,5 @@ template:
         state: "{{ is_state('input_boolean.lab_wake', 'on') }}"
 logger:
   default: warning
+
+energy:

@@ -37,6 +37,7 @@ export class Effects {
   #watch?: ShadowWatch;
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
+  #energyControls = new DashboardControls();
   #dialogScrims = new DialogScrims();
   #nativeBackground = new NativeBackgroundHeader();
   #nativeHeaderBand = new NativeHeaderBand();
@@ -160,6 +161,10 @@ export class Effects {
     const roots = watch.of("hui-root");
     const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace,ha-panel-home") && !element.hasAttribute("embedded"));
     this.#nativeBackground.apply(dashboard, env.values);
+    const energy=[...roots].find(e=>!!acrossShadow(e,"ha-panel-energy")&&!e.hasAttribute("embedded"));
+    if (energy && flags.dashboard) this.#energyControls.apply(energy,env.values,env.hass,"energy");
+    this.#energyControls.prune(energy && flags.dashboard ? new Set([energy]) : undefined);
+
     const main = [...watch.of("home-assistant-main")][0];
     try {
       this.#nativeHeaderBand.apply(main, nativeHeaderHosts.flatMap(tag => [...watch.of(tag)]),
@@ -262,6 +267,7 @@ export class Effects {
     this.#styleVersion = -1;
     this.#cssEnabled = false;
     this.#dashboards.prune();
+    this.#energyControls.prune();
     this.#icons.prune(new Set());
     this.#labels.prune(new Set());
     this.#sidebarTitle.apply(new Set(), undefined);

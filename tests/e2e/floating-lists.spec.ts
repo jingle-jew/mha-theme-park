@@ -210,3 +210,35 @@ test("calendar body encloses both panes and controls in one surface", async ({pa
   await expect(surface).not.toHaveCSS('border-radius','24px');
  } finally {ws.close();}
 });
+
+test("energy uses dashboard header settings, native action menu and transparent background",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ try {
+  await ws.call({type:"energy/save_prefs",energy_sources:[],device_consumption:[{stat_consumption:"sensor.lab_energy"}]});
+  await localLab(page,auth,ws);
+  await page.setViewportSize({width:1133,height:744});
+  await writeValues(page,{...appearance,"header.actions":true,"header.opacity":60,"header.color":"#224466","header.blur":"12px","frame.enabled":true,"frame.margin":"14px"});
+  await page.goto('/energy/electricity');
+  const root=page.locator('ha-panel-energy hui-root');
+  const header=root.locator('.header').first();
+  await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').backdropFilter)).toBe('blur(12px)');
+  await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').left)).toBe('14px');
+  await expect(root.locator('[data-mha-action-menu]')).toBeVisible();
+  const body=root.locator('hui-view-container');
+  await expect(body).not.toHaveCSS('border-radius','24px');
+  await expect(root.locator('hui-view-background')).toHaveCSS('opacity','0');
+  const card=root.locator('ha-card').first();
+  await expect(card).toBeVisible();
+  const box=(await card.boundingBox())!;
+  const png=PNG.sync.read(await page.screenshot({scale:"css"}));
+  const i=(Math.floor(box.y+20)*png.width+Math.floor(box.x-8))*4;
+  expect(png.data[i+2]! - png.data[i]!).toBeGreaterThan(80);
+  await root.locator('[data-mha-action-trigger]').click();
+  await expect(root.locator('[data-mha-action-menu] ha-dropdown-item').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.screenshot({path:test.info().outputPath('energy-container.png')});
+  await writeValues(page,{});
+  await expect(root.locator('[data-mha-action-menu]')).toHaveCount(0);
+  await expect(body).not.toHaveCSS('border-radius','24px');
+ } finally {ws.close();}
+});
