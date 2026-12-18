@@ -190,3 +190,21 @@ test("embedded tables retain their native surface and explicit zero overrides st
     await expect(layout.locator('style[data-mha="shadow"]')).toHaveCount(0);
   } finally { ws.close(); }
 });
+
+test("floating list bottom aligns with the sidebar inside the floating frame", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    for (const frame of [false, true]) {
+      await writeValues(page, { ...appearance, "frame.enabled": frame, "frame.margin": "14px", "header.opacity": 60, "header.blur": "16px" });
+      await page.goto("/config/devices/dashboard");
+      const surface = page.locator("hass-tabs-subpage-data-table hass-tabs-subpage > .container");
+      const sidebar = page.locator("home-assistant-main ha-sidebar");
+      await expect(surface).toBeVisible();
+      await expect.poll(async () => {
+        const a = await surface.boundingBox(), b = await sidebar.boundingBox();
+        return Math.abs((a!.y + a!.height) - (b!.y + b!.height));
+      }).toBeLessThanOrEqual(1);
+    }
+  } finally { ws.close(); }
+});

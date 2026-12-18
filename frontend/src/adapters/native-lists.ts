@@ -42,6 +42,7 @@ export function nativeListRules(root: ShadowRoot, values: Values, surface: strin
           ${surface}
           overflow:clip;
         }
+        :host .toolbar + .container:not(:has(> .pane)) { height:auto!important; }
         :host .container > .content {
           display:flex; flex-direction:column; min-width:0; min-height:0;
           height:100%!important; margin:0!important; padding-top:0!important;
