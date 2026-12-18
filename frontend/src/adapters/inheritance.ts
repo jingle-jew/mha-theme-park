@@ -121,7 +121,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["frame.border"] = css("color", "color-mix(in srgb,var(--divider-color) 72%,transparent)");
       // These are MHA-owned effects, not guesses about arbitrary HA widgets.
       for (const key of ["sidebar.floating","sidebar.notificationsFloating","header.actions","frame.enabled",
-        "native.activity","native.history","native.todo","native.calendar","native.mediaFloating","native.settingsCards","native.settingsIcons","native.collapsibleAlerts","gauges.minMax"])
+        "native.floatingLists","native.activity","native.history","native.todo","native.calendar","native.mediaFloating","native.settingsCards","native.settingsIcons","native.collapsibleAlerts","gauges.minMax"])
         result[key] = "No";
       for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])
         result[key] = "Native";

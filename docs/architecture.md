@@ -29,3 +29,9 @@ The media player remains native; the floating variant reserves a separate row an
 The screensaver has a standalone controller: all HA routes, a modal dialog, listeners and an idle timer. It releases all resources when disabled and changes neither layout nor theme.
 
 ClockFaces share an SVG engine between thumbnails and the screensaver dialog. The selection model remains independent of the lazy-loaded renderer. Preferences are local, weather data comes from the current HA state, and the dialog timer updates rendering without additional subscriptions or network calls.
+
+## Floating native lists
+
+`native.floatingLists` belongs to Global / Native pages and is opt-in. The `native-lists` adapter styles the `.container` of HA's `hass-tabs-subpage-data-table` layout as one surface, including empty space and the desktop filter pane. It uses the existing card paint, opacity, blur, border, shadow and radius settings, with the floating sidebar gap. The page toolbar and navigation tabs remain outside. Tables in dialogs, bottom sheets and cards are excluded, and other list structures retain native rendering.
+
+The native table owns scrolling, virtual rows, sticky headers and selection. On narrow layouts, the original search node uses the content slot and the complete tools row moves to the native header slot. No controls are cloned; their callbacks remain native. Disabling, suspending or leaving the page restores placements. Responsive cleanup discards a moved row if HA has already replaced its narrow template.

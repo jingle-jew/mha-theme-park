@@ -123,6 +123,7 @@
   "dialog.surfaceBlur": {"label":"Dialog surface blur","group":"Dialogs","type":"length","min":0,"max":32,"token":"ha-dialog-surface-backdrop-filter"},
   "dialog.surfaceColor": {"label":"Dialog surface color","group":"Dialogs","type":"color","token":"ha-dialog-surface-background"},
   "dialog.surfaceOpacity": {"label":"Dialog surface opacity","group":"Dialogs","type":"number","min":0,"max":100,"suffix":"%"},
+  "native.floatingLists": {"label":"Floating list containers","group":"Native pages","type":"boolean","application":"frontend"},
   "native.activity": {"label":"Style Activity","group":"Native pages","type":"boolean","application":"frontend"},
   "native.history": {"label":"Style History","group":"Native pages","type":"boolean","application":"frontend"},
   "native.todo": {"label":"Style to-do lists","group":"Native pages","type":"boolean","application":"frontend"},

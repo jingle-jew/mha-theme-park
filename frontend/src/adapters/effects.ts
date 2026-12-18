@@ -17,12 +17,13 @@ import { NativeGauges, gaugeRequested } from "./gauges";
 import { gaugesAvailable } from "../modules/availability";
 import { RecordsPeriod } from "./records-period";
 import { ActivityFade } from "./activity-fade";
+import { NativeLists } from "./native-lists";
 import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
-  "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
+  "hass-tabs-subpage-data-table", "ha-data-table", "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -35,6 +36,7 @@ export function needsAdapters(env: Environment | undefined): boolean {
 
 export class Effects {
   #watch?: ShadowWatch;
+  #nativeLists = new NativeLists();
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
   #dialogScrims = new DialogScrims();
@@ -112,6 +114,7 @@ export class Effects {
     const watch = this.#watch;
     if (!env || !watch) return;
     const flags = styleFlags(env.values);
+    this.#nativeLists.apply(watch.of("hass-tabs-subpage-data-table"), env.values);
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
     try {
@@ -241,6 +244,7 @@ export class Effects {
   }
 
   #clear(): void {
+    this.#nativeLists.clear();
     this.#charts.clear();
     this.#gauges.clear();
     this.#recordsPeriod.clear();

@@ -9,6 +9,7 @@ import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sid
 import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
+import { nativeListRules } from "./native-lists";
 import { profileModeRules } from "./profile-mode";
 
 type Rule = [selector: string, declarations: string];
@@ -198,7 +199,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "shape.fields"),
-    native: values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette.primary", "palette.accent"),
+    native: values["native.floatingLists"] === true || values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette.primary", "palette.accent"),
     controls: has("buttons.", "shape.chips"),
     buttonSpacing: !!controlPresets[get(values, "buttons.button") ?? ""] ||
       has("shape.buttons", "buttons.inactive", "buttons.active", "buttons.hover"),
@@ -339,5 +340,6 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
-    (flags.header ? nativeHeaderScrollRules(root, values) : "");
+    (flags.header ? nativeHeaderScrollRules(root, values) : "") +
+    nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]}));
 }

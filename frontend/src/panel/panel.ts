@@ -56,6 +56,7 @@ const descriptions: Record<string, string> = {
   "dialog.brightness": "Darkens or brightens the background. At 100%, brightness is unchanged.",
   "dialog.surfaceBlur": "Blurs what is visible through the dialog surface.",
   "dialog.surfaceOpacity": "Reduce opacity to see blur through the surface.",
+  "native.floatingLists": "Places native list pages in one floating surface. On mobile, list tools stay in the header.",
   "native.activity": "Adds surfaces and spacing to the original timeline.",
   "native.history": "Displays charts and their filters in separate panels.",
   "native.todo": "Styles the to-do list panel and its creation buttons.",
