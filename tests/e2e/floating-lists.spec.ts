@@ -177,3 +177,36 @@ test("closing filters leaves no extra header space inside floating lists", async
     }
   } finally { ws.close(); }
 });
+
+test("calendar body encloses both panes and controls in one surface", async ({page}) => {
+ const auth=await login(),ws=await connect(auth);
+ try {
+  const states=await ws.call<Array<{entity_id:string}>>({type:"get_states"});
+  if (!states.some(e=>e.entity_id.startsWith("calendar."))) {
+    const headers={Authorization:`Bearer ${auth.access_token}`};
+    const flow=await (await page.request.post(`${auth.hassUrl}/api/config/config_entries/flow`,{headers,data:{handler:"local_calendar"}})).json();
+    const created=await (await page.request.post(`${auth.hassUrl}/api/config/config_entries/flow/${flow.flow_id}`,{headers,data:{calendar_name:"MHA Calendar surface lab"}})).json();
+    expect(created.type).toBe("create_entry");
+  }
+
+  await localLab(page,auth,ws);
+  await page.setViewportSize({width:1133,height:744});
+  await writeValues(page,{...appearance,"native.calendar":true,"header.opacity":60,"frame.enabled":true,"frame.margin":"14px"});
+  await page.goto('/calendar');
+  const surface=page.locator('ha-panel-calendar ha-two-pane-top-app-bar-fixed > .top-app-bar-fixed-adjust');
+  await expect(surface).toHaveCSS('border-radius','24px');
+  for(const target of [page.locator('ha-panel-calendar [slot="pane"]'),page.locator('ha-full-calendar .header'),page.locator('ha-full-calendar #calendar'),page.locator('ha-panel-calendar ha-button[slot="pane-footer"]'),page.locator('ha-full-calendar ha-button[slot="fab"]')]) {
+   await expect(target).toBeVisible();
+   const outer=(await surface.boundingBox())!,inner=(await target.boundingBox())!;
+   expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+   expect(inner.y).toBeGreaterThanOrEqual(outer.y);
+   expect(inner.x+inner.width).toBeLessThanOrEqual(outer.x+outer.width+1);
+   expect(inner.y+inner.height).toBeLessThanOrEqual(outer.y+outer.height+1);
+  }
+  const side=(await page.locator('home-assistant-main ha-sidebar').boundingBox())!,body=(await surface.boundingBox())!;
+  expect(Math.abs(side.y+side.height-body.y-body.height)).toBeLessThanOrEqual(1);
+  await page.screenshot({path:test.info().outputPath('calendar-container.png')});
+  await writeValues(page,{...appearance,"native.calendar":false});
+  await expect(surface).not.toHaveCSS('border-radius','24px');
+ } finally {ws.close();}
+});

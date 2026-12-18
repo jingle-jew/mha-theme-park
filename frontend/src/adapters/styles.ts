@@ -9,6 +9,7 @@ import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sid
 import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderBandRules, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
+import { calendarSurfaceRules } from "./calendar-surface";
 import { nativeListRules } from "./native-lists";
 import { profileModeRules } from "./profile-mode";
 
@@ -341,5 +342,6 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +
-    nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]}));
+    nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]})) +
+    calendarSurfaceRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]}));
 }

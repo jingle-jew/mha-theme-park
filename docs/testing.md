@@ -265,3 +265,7 @@ Type checking, 124 frontend unit tests, 11 Python tests inside the Core laborato
 ### Mobile rollback requested December 18
 
 The owner subsequently requested removal of all mobile changes from this conversation. The list adapter now emits styles only above 870px and excludes phone user agents. The mobile slot/movement controller was removed entirely. The updated mobile regression compares native geometry with floating lists disabled and enabled at 320, 390 and 768px, checks original HA search/tool slots and confirms desktop floating styling returns at 1280px. The desktop bottom alignment regression remains in place.
+
+### Calendar body surface
+
+The existing `native.calendar` setting now adds a single wide-screen surface around the native two-pane body, including the calendar selector, navigation, grid and both creation buttons. It reuses card appearance and sidebar spacing and excludes phones/narrow screens. On the owned Core 2026.12.2 lab, the new geometry/restoration scenario passes on Chromium, Firefox and WebKit at 1133×744 with a floating frame and translucent header. A local calendar was created in the lab to exercise native mutable-calendar controls. The screenshot was visually inspected; TypeScript, 124 unit tests and packaging pass. Physical iPad/Safari remains untested.
