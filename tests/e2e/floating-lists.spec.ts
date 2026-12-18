@@ -146,3 +146,34 @@ test("floating list bottom aligns with the sidebar inside the floating frame", a
     }
   } finally { ws.close(); }
 });
+
+test("closing filters leaves no extra header space inside floating lists", async ({ page }) => {
+  test.setTimeout(150_000);
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    const headers: Values[] = [{ "header.opacity": 60 }, { "header.blur": "16px" }, { "header.color": "transparent" }];
+    for (const header of headers) {
+      await writeValues(page, { ...appearance, ...header });
+      for (const path of ["/marketplace/installed", "/config/entities", "/config/devices/dashboard"]) {
+        await page.goto(path);
+        const layout = page.locator("hass-tabs-subpage-data-table");
+        const surface = layout.locator("hass-tabs-subpage > .container");
+        const content = surface.locator(":scope > .content");
+        const table = layout.locator("hass-tabs-subpage > ha-data-table");
+        await expect(surface).toHaveCSS("border-radius", "24px");
+        for (const open of [false, true, false]) {
+          if (await layout.evaluate((element: any) => element.showFilters) !== open) {
+            await layout.locator("ha-filter-pane-chip").first().click();
+          }
+          await expect.poll(() => layout.evaluate((element: any) => element.showFilters)).toBe(open);
+          await expect(content).toHaveCSS("padding-top", "0px");
+          await expect.poll(async () => {
+            const a = await surface.boundingBox(), b = await table.boundingBox();
+            return Math.abs(b!.y - a!.y - 1); // One-pixel surface border.
+          }).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  } finally { ws.close(); }
+});
