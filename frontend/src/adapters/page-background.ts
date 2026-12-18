@@ -27,6 +27,11 @@ export function pageBackgroundRules(root: ShadowRoot, values: Values): string {
   const {paint,blur,dim} = pageBackground(values);
   if (paint === undefined && blur === undefined && dim === undefined) return "";
   const host=root.host, name=host.localName;
+  // Home shortcuts render a native Lovelace view without a hui-root.
+  // The application shell already paints the selected wallpaper once.
+  if (["ha-panel-light", "ha-panel-climate", "ha-panel-security", "ha-panel-maintenance"].includes(name))
+    return ":host { background-color:transparent!important; background-image:none!important; }" +
+      (paint === undefined ? "" : "hui-view-background { opacity:0!important; }");
   if (acrossShadow(host,"ha-panel-lovelace,ha-panel-home,ha-sidebar,notification-drawer,ha-dialog,wa-dialog")) return "";
   if (name==="home-assistant-main") {
     const image = paint && values["background.kind"] === "image";

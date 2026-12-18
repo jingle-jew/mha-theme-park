@@ -327,3 +327,67 @@ test("floating sidebar and page header have separate painted surfaces",async({pa
   }
  }finally{ws.close();}
 });
+
+test("Home shortcut views expose the wallpaper and restore their native background", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    await writeValues(page, appearance);
+    for (const path of ["light", "security", "maintenance", "climate"]) {
+      await page.goto("/" + path);
+      const panel = page.locator("ha-panel-" + path);
+      const background = panel.locator("hui-view-background");
+      await expect(background).toBeAttached();
+      await expect(background).toHaveCSS("opacity", "0");
+      await expect(panel.locator("hui-view")).toBeVisible();
+      await writeValues(page, { ...appearance, "module.background.suspended": true });
+      await expect(background).not.toHaveCSS("opacity", "0");
+      await writeValues(page, appearance);
+      await expect(background).toHaveCSS("opacity", "0");
+    }
+    await page.screenshot({ path: test.info().outputPath("home-shortcut.png") });
+  } finally { ws.close(); }
+});
+
+test("native map keeps its controls inside a floating container and restores native bleed", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    await writeValues(page, appearance);
+    await page.goto("/map/0");
+    const map = page.locator("hui-map-card"), card = map.locator("#card");
+    await expect(card).toHaveCSS("border-radius", "24px");
+    await expect(card).toHaveCSS("overflow", "hidden");
+    const surface = (await card.boundingBox())!;
+    const sidebar = (await page.locator("ha-sidebar").boundingBox())!;
+    const header = (await page.locator("hui-root .header").boundingBox())!;
+    expect(surface.x).toBeGreaterThan(sidebar.x + sidebar.width);
+    expect(surface.y).toBeGreaterThanOrEqual(header.y + header.height + 8);
+    expect(surface.x + surface.width).toBeLessThanOrEqual(1272);
+    expect(surface.y + surface.height).toBeLessThanOrEqual(832);
+    expect(surface.height).toBeGreaterThan(500);
+    const nativeMap = map.locator("ha-map");
+    await expect(nativeMap).toBeVisible();
+    await expect(nativeMap.locator("#map")).toBeVisible();
+    await expect(nativeMap.locator(".leaflet-control-zoom-in,.maplibregl-ctrl-zoom-in")).toBeVisible({timeout:30_000});
+    expect(await nativeMap.boundingBox()).toEqual(await map.locator("#root").boundingBox());
+    await expect(map.locator("#overview")).toBeVisible();
+    const tabs = page.locator("hui-map-overview .tabs button");
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({ path: test.info().outputPath("map-container.png") });
+    await writeValues(page, { ...appearance, "sidebar.floating": false });
+    await expect(card).not.toHaveCSS("overflow", "hidden");
+    await writeValues(page, appearance);
+    await expect(card).toHaveCSS("overflow", "hidden");
+    await writeValues(page, { ...appearance, "frame.enabled":true, "frame.margin":"14px" });
+    await expect.poll(async () => {
+      const bounds = (await card.boundingBox())!;
+      return bounds.x + bounds.width;
+    }).toBeLessThanOrEqual(1258);
+    const framed = (await card.boundingBox())!;
+    expect(framed.y + framed.height).toBeLessThanOrEqual(818);
+    await page.setViewportSize({width:390,height:840});
+    await expect(card).not.toHaveCSS("overflow", "hidden");
+  } finally { ws.close(); }
+});
