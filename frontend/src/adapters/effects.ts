@@ -17,7 +17,6 @@ import { NativeGauges, gaugeRequested } from "./gauges";
 import { gaugesAvailable } from "../modules/availability";
 import { RecordsPeriod } from "./records-period";
 import { ActivityFade } from "./activity-fade";
-import { NativeLists } from "./native-lists";
 import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
@@ -36,7 +35,6 @@ export function needsAdapters(env: Environment | undefined): boolean {
 
 export class Effects {
   #watch?: ShadowWatch;
-  #nativeLists = new NativeLists();
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
   #dialogScrims = new DialogScrims();
@@ -114,7 +112,6 @@ export class Effects {
     const watch = this.#watch;
     if (!env || !watch) return;
     const flags = styleFlags(env.values);
-    this.#nativeLists.apply(watch.of("hass-tabs-subpage-data-table"), env.values);
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
     try {
@@ -244,7 +241,6 @@ export class Effects {
   }
 
   #clear(): void {
-    this.#nativeLists.clear();
     this.#charts.clear();
     this.#gauges.clear();
     this.#recordsPeriod.clear();
