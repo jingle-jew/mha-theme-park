@@ -242,3 +242,65 @@ test("energy uses dashboard header settings, native action menu and transparent 
   await expect(body).not.toHaveCSS('border-radius','24px');
  } finally {ws.close();}
 });
+
+test("new surfaces receive saved styling before their first animation frame",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ try {
+  await localLab(page,auth,ws);
+  await writeValues(page,{...appearance,"cards.blur":"8px","cards.borderWidth":"3px"});
+  await page.goto('/config/entities');
+  await expect(page.locator('hass-tabs-subpage > .container')).toHaveCSS('border-radius','24px');
+  const result=await page.locator('ha-config-entities').evaluate(async element=>{
+    const host=document.createElement('ha-first-paint-probe');
+    const shadow=host.attachShadow({mode:'open'});
+    element.shadowRoot!.append(host);
+    await new Promise(requestAnimationFrame);
+    const card=document.createElement('ha-card');card.textContent='First paint';
+    const loading=document.createElement('hass-loading-screen');
+    shadow.append(card,loading);
+    await new Promise(requestAnimationFrame);
+    const a=getComputedStyle(card),b=getComputedStyle(loading);
+    const result={blur:a.backdropFilter,border:a.borderTopWidth,radius:a.borderRadius,loading:b.backgroundColor};
+    host.remove();return result;
+  });
+  expect(result).toEqual({blur:'blur(8px)',border:'3px',radius:'24px',loading:'rgba(0, 0, 0, 0)'});
+ }finally{ws.close();}
+});
+
+test("Marketplace loading screen exposes wallpaper while native requests are pending",async({page})=>{
+ const auth=await login(),ws=await connect(auth);
+ const pending:Array<()=>void>=[];let hold=true;
+ await page.routeWebSocket('**/api/websocket',socket=>{
+  const server=socket.connectToServer(),ids=new Set<number>();
+  socket.onMessage(message=>{
+   const request=JSON.parse(message.toString());
+   if(request.type?.startsWith('marketplace/'))ids.add(request.id);
+   server.send(message);
+  });
+  server.onMessage(message=>{
+   const parsed=JSON.parse(message.toString());
+   for(const response of (Array.isArray(parsed)?parsed:[parsed])) {
+    const data=JSON.stringify(response);
+    if(hold&&response.type==='result'&&ids.has(response.id))pending.push(()=>socket.send(data));
+    else socket.send(data);
+   }
+  });
+ });
+ try {
+  await localLab(page,auth,ws);await writeValues(page,appearance);
+  await page.goto('/marketplace/browse');
+  const loading=page.locator('ha-panel-marketplace hass-loading-screen');
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  // HA's own route fade may briefly blend the whole page; keep the loading
+  // response held while measuring the final wallpaper behind the spinner.
+  await expect.poll(async()=>{
+   const png=PNG.sync.read(await page.screenshot({scale:'css'}));
+   const i=(400*png.width+700)*4;
+   return [...png.data.subarray(i,i+3)];
+  }).toEqual([36,104,160]);
+  hold=false;for(const release of pending)release();
+  await expect(loading).toHaveCount(0);
+  await expect(page.locator('ha-marketplace-dashboard')).toBeVisible();
+ }finally{ws.close();}
+});

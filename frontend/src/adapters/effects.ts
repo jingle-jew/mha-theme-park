@@ -7,7 +7,7 @@ import { DialogScrims } from "./dialog-scrim";
 import { NativeBackgroundHeader } from "./native-background";
 import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
-import { hasHeaderAppearance, NativeHeaderBand, nativeHeaderHosts } from "./header";
+import { NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { ProfileModeButtons } from "./profile-mode";
 import { SidebarTitle, DrawerPosition } from "./sidebar";
@@ -22,12 +22,10 @@ import { SettingsAlerts } from "./settings-alerts";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
-  "hass-tabs-subpage-data-table", "ha-data-table", "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
+  "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
-  "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
 
 export function needsAdapters(env: Environment | undefined): boolean {
   return !!env && Object.keys(env.values).length > 0;
@@ -84,9 +82,9 @@ export class Effects {
     if (!this.#watch && app) {
       this.#watch = new ShadowWatch(tags, this.#defer, (root) => {
         const values = this.#environment?.values;
-        if (!values || (!hasHeaderAppearance(values) && values["sidebar.floating"] !== true) || !headerHosts.has(root.host.localName)) return;
-        // Shadow roots are discovered before paint, so the header can use its
-        // resolved colors on the first frame without waiting for the batched sync.
+        if (!values) return;
+        // Paint every discovered/updated surface before the next frame.
+        // Keep geometry measurements and DOM controllers in the batched sync.
         try { this.#styles.apply(root, rulesFor(root, values, styleFlags(values))); }
         catch { this.runtime.report("Styles", "error"); }
       });
