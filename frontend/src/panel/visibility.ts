@@ -5,13 +5,14 @@ import { barMode } from "../adapters/bar-aggregation";
 
 export type VisibilityContext = {
   values: Values;
+  mobile?: boolean;
   native?: Readonly<Record<string,string>>;
 };
 const zero=(value:unknown)=>value===0||typeof value==="string"&&/^0(?:\.0+)?(?:px)?$/.test(value);
 
 /** Pure presentation rules. Never normalize or delete stored preferences here.
  * Uncertain native states must not hide controls that can still take effect. */
-export function settingVisible(key:string,{values:v,native:n={}}:VisibilityContext):boolean {
+export function settingVisible(key:string,{values:v,native:n={},mobile}:VisibilityContext):boolean {
   const clock=v["screensaver.clock"]!==false;
   const saverKind=backgroundMode(v);
   const bgKind=v["background.kind"]??({"Solid color":"solid","Gradient":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
@@ -20,6 +21,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
   const bars=barMode(v);
   if(key.startsWith("screensaver.clock")&&key!=="screensaver.clock"&&!clock)return false;
   switch(key){
+    case "native.settingsCards":return mobile !== false;
     case "screensaver.clockWeatherEntity":return v["screensaver.clockWeather"]===true;
     case "screensaver.clockFormat":return !["dial","dot"].includes(faceOf(v));
     case "screensaver.kind":case "screensaver.clockArt":return false;
