@@ -25,6 +25,7 @@ export const availableModuleIds = moduleIds.filter(moduleAvailable);
 export function moduleOf(key: string): ModuleId | undefined {
   const base = key.split("@")[0]!;
   if (!setting(key)) return;
+  if (base === "native.floatingHeader") return "header";
   const prefix = base.split(".")[0];
   switch (prefix) {
     case "module": {

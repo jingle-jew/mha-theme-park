@@ -108,7 +108,7 @@ const activity = `
   ha-logbook { flex: 1 1 0; height: 0; min-height: 0; margin-block-start: 14px; --logbook-horizontal-padding: clamp(4px, 1.75vw, 18px); }
 `;
 
-const activityFeed = `
+const activityFeed = (surface: string) => `
   :host([virtualize]) lit-virtualizer { overscroll-behavior-y: contain; }
   .date {
     margin-block: 14px 6px;
@@ -117,12 +117,16 @@ const activityFeed = `
     font-weight: 650;
   }
   .floating-date {
-    background-color: var(--primary-background-color) !important;
-    border-radius: 0 0 var(--mha-records-radius) var(--mha-records-radius);
+    box-sizing: border-box;
+    background-color: var(--mha-records-surface);
+    border: 1px solid var(--mha-records-line);
+    border-radius: var(--mha-records-radius);
+    box-shadow: var(--mha-records-shadow);
+    ${surface}
   }
 `;
 
-const activityEntry = `
+const activityEntry = (surface: string) => `
   .entry.layout-timeline {
     grid-template-columns: clamp(54px, 8vw, 78px) 32px minmax(0, 1fr);
     column-gap: clamp(7px, 1vw, 14px);
@@ -136,9 +140,10 @@ const activityEntry = `
     border-radius: var(--mha-records-radius);
     background: var(--mha-records-surface);
     box-shadow: var(--mha-records-shadow);
+    ${surface}
   }
   .entry.layout-timeline.clickable:hover .body {
-    background: color-mix(in srgb, var(--mha-records-surface) 94%, var(--mha-records-accent));
+    background-image: linear-gradient(color-mix(in srgb, var(--mha-records-accent) 6%, transparent) 0 100%);
   }
   .time { font-variant-numeric: tabular-nums; }
   .primary { font-weight: 600; }
@@ -296,7 +301,7 @@ function mediaGlyphRules(root: ShadowRoot): string {
   `;
 }
 
-export function nativePageRules(root: ShadowRoot, values: Values): string {
+export function nativePageRules(root: ShadowRoot, values: Values, activitySurface = ""): string {
   const { host } = root;
   const icons = values["native.settingsIcons"] === true;
   const palette = typeof values["palette.accent"] === "string" || typeof values["palette.primary"] === "string";
@@ -431,9 +436,9 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
     case "ha-panel-logbook":
       return values["native.activity"] === true ? panel + recordsPopoverBlur(values) + activity : "";
     case "ha-logbook-renderer":
-      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityFeed : "";
+      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityFeed(activitySurface) : "";
     case "ha-logbook-entry":
-      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityEntry : "";
+      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityEntry(activitySurface) : "";
     default:
       return "";
   }

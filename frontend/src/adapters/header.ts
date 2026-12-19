@@ -3,8 +3,13 @@ import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
 const opaqueHeaderColor = /^#(?:[\da-f]{3}f?|[\da-f]{6}(?:ff)?)$/i;
 
+/** Existing sidebar preferences retain their layout until explicitly overridden. */
+export function detachedHeader(values: Values): boolean {
+  return (values["native.floatingHeader"] ?? values["sidebar.floating"]) === true;
+}
+
 export function usesFloatingHeaderBackground(values: Values): boolean {
-  return values["sidebar.floating"] === true && values["header.sameAsPage"] !== false && values["header.color"] === undefined;
+  return detachedHeader(values) && values["header.sameAsPage"] !== false && values["header.color"] === undefined;
 }
 
 export function floatingHeaderBackground(values: Values): string {
@@ -210,23 +215,21 @@ export function headerRules(values: Values, floating: boolean, target: HeaderTar
   // pages. Explicit header preferences still apply to their native surface.
   const implicitNative = !dashboard && !hasHeaderAppearance(values);
   const plainRules = implicitNative ? `@media (min-width:871px){${plain}}` : plain;
-  if (!dashboard || !a.extend || mobilePhone()) return implicitNative && mobilePhone() ? "" : plainRules;
-  const height = target.height ?? "var(--header-height,56px)";
+  if (!a.extend || mobilePhone()) return implicitNative && mobilePhone() ? "" : plainRules;
   const extendedSurface = css({
     "background-color": "transparent",
     "backdrop-filter": "none",
     "-webkit-backdrop-filter": "none",
     "box-shadow": a.shadow === undefined ? undefined : "none",
   });
-  const bandRule = `content:"";position:fixed;pointer-events:none;box-sizing:border-box;
-    left:var(--mha-frame-left,0px);right:var(--mha-frame-right,0px);
-    top:var(--mha-frame-top,0px);height:calc(${height} + ${pageHeaderTop});
+  const bandRule = `content:"";position:absolute;pointer-events:none;box-sizing:border-box;
+    inset-inline:var(--mha-sidebar-gap,8px);top:${pageHeaderTop};bottom:0;
     background-color:${a.band};backdrop-filter:${a.bandBlur};-webkit-backdrop-filter:${a.bandBlur};
-    border-radius:var(--mha-frame-radius,0px) var(--mha-frame-radius,0px) 0 0;z-index:-1;
+    border-radius:var(--ha-card-border-radius,var(--mha-sidebar-radius,0px));z-index:-1;
     ${a.shadow === undefined ? "" : `box-shadow:${a.shadow};`}
     ${a.separator === undefined ? "" : `border-bottom:${a.separator};`}`;
   return `${plainRules}@media (min-width:871px){
-    ${surface}{${extendedSurface}${toolbar ? "position:relative;z-index:4;" : ""}}
+    ${surface}{${extendedSurface}isolation:isolate;${surface === ".toolbar" || toolbar ? "position:relative;z-index:4;" : ""}}
     ${surface}::before{${bandRule}}
     ${a.separator === undefined ? "" : `${divider}{border-bottom:none!important;}`}
   }`;
@@ -257,6 +260,9 @@ function nativeHeaderTarget(root: ShadowRoot): HeaderTarget | undefined {
 }
 
 export function nativeHeaderRules(root: ShadowRoot, values: Values, floating: boolean): string {
+  if (floating && root.host.localName === "ha-config-integrations-dashboard" && !mobilePhone()) {
+    return "@media (min-width:871px){:host .search{background:transparent!important;border-bottom-color:transparent!important;box-shadow:none!important}}";
+  }
   const target = nativeHeaderTarget(root);
   if (!target) return "";
   // Native panels keep their own surface. The shell paints only the missing
@@ -350,7 +356,8 @@ export class NativeHeaderBand {
     for (const host of hosts) {
       const root = host.shadowRoot;
       if (!host.isConnected || !root || acrossShadow(host, "partial-panel-resolver") !== panel) continue;
-      const target = nativeHeaderTarget(root);
+      const target = host.localName === "hui-root" && !host.hasAttribute("embedded")
+        ? {surface: ".header", divider: ".toolbar"} : nativeHeaderTarget(root);
       const header = target && root.querySelector<HTMLElement>(target.surface);
       if (!target || !header) continue;
       const rect = header.getBoundingClientRect();

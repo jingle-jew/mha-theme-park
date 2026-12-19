@@ -93,6 +93,9 @@ test("mobile settings cards opt in through Global and restore native geometry",a
     const native=await first.evaluate(e=>({radius:getComputedStyle(e).borderRadius,left:e.getBoundingClientRect().left,width:e.getBoundingClientRect().width}));
     await page.goto("/mha-theme-park/global");
     const toggle=page.locator('mha-theme-park-editor ha-switch[id="native.settingsCards"]');
+    await page.setViewportSize({width:601,height:844});
+    await expect(toggle).toHaveCount(0);
+    await page.setViewportSize({width:600,height:844});
     await expect(toggle).toBeVisible();await toggle.click();
     await expect.poll(async()=>(await local.read()).entries["native.settingsCards"]?.value).toBe(true);
     await page.goto("/config");

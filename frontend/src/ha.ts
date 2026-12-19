@@ -58,7 +58,7 @@ export function route(hass: Hass | undefined, pathname = location.pathname): Rou
   const path = pathname.split("/")[1] || "";
   return {
     path,
-    dashboard: hass?.panels && Object.hasOwn(hass.panels, path) && isDashboard(hass.panels[path]) ? path : undefined,
+    dashboard: hass?.panels && Object.hasOwn(hass.panels, path) && (isDashboard(hass.panels[path]) || hass.panels[path]?.component_name === "energy") ? path : undefined,
     settings: path === "config",
     panel: path === "mha-theme-park",
   };

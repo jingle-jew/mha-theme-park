@@ -1060,7 +1060,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
           return undefined;
         };
         const header = panel && findHeader(panel);
-        if (header) resolve(getComputedStyle(header).backgroundColor);
+        if (header) resolve(getComputedStyle(header, "::before").backgroundColor);
         else if (performance.now() > deadline) reject(new Error("Native header did not render"));
         else requestAnimationFrame(sample);
       };
@@ -1070,7 +1070,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     }));
     expect(await firstNativeFrame).toBe(pageColor);
     await expect.poll(() => cssVar(page, "--primary-background-color")).toBe("#e2e8f1");
-    await expect(nativeHeader).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => nativeHeader.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await expect(nativeHeader).toHaveCSS("color", "rgb(32, 44, 70)");
     await expect.poll(async () => Math.abs((await nativeHeader.boundingBox())!.x - desktopLeft)).toBeLessThan(2);
     await info.attach("Native header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
@@ -1083,14 +1083,14 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
         const box = (await actions.boundingBox())!;
         return box.x + box.width;
       }).toBeLessThanOrEqual(width);
-      await expect(nativeHeader).toHaveCSS("background-color", width <= 870 ? settingsHeaderColor : pageColor);
+      await expect.poll(() => nativeHeader.evaluate(node => getComputedStyle(node, innerWidth > 870 ? "::before" : null).backgroundColor)).toBe(width <= 870 ? settingsHeaderColor : pageColor);
       await page.keyboard.press("Tab");
     }
     await page.setViewportSize({ width: 1280, height: 840 });
     await navigate("/config/repairs");
-    await expect(page.locator("hass-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => page.locator("hass-subpage .toolbar:visible").first().evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await navigate("/config/areas/dashboard");
-    await expect(page.locator("hass-tabs-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => page.locator("hass-tabs-subpage .toolbar:visible").first().evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await navigate(dashboard);
     await write(page, { ...floating, "header.color": setting("#112233") });
     await expect.poll(() => dashboardHeader.evaluate((node) =>
@@ -1101,7 +1101,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await expect.poll(() => dashboardHeader.evaluate((node) => {
       const band = getComputedStyle(node, "::before");
       return [band.left, band.right, band.top];
-    })).toEqual(["14px", "14px", "14px"]);
+    })).toEqual(["8px", "8px", "8px"]);
     await info.attach("Custom dashboard header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
     await write(page, { ...floating, "header.color": setting("#ffe4ba") });
     await expect(dashboardHeader).toHaveCSS("color", "rgb(0, 0, 0)");
@@ -1135,7 +1135,7 @@ test("global header appearance is identical across dashboards and native pages",
   ] as const;
   const extension = page.locator("home-assistant-main [data-mha-native-header-band]");
   const base = {
-    "sidebar.floating": setting(true, "frontend"), "frame.margin": setting("16px", "frontend"),
+    "sidebar.floating": setting(true, "frontend"), "shape.cards": setting("24px"), "frame.margin": setting("16px", "frontend"),
     "frame.radius": setting("20px", "frontend"),
   };
   try {
@@ -1144,44 +1144,19 @@ test("global header appearance is identical across dashboards and native pages",
       await write(page, { ...prefs, "header.sameAsPage": setting(false), "header.color": setting("#112233"),
         "header.opacity": setting(100), "header.blur": setting("8px"),
         "header.shadow": setting("soft"), "header.divider": setting(true), "header.border": setting("#aabbcc") });
-      const margin = framed ? "16px" : "0px";
       for (const [path, selector] of targets) {
         await navigate(path);
         const header = page.locator(selector).first();
         await expect(header).toBeVisible();
-        const isDashboard = path === dashboard;
-        if (!isDashboard) await expect(extension).toBeVisible();
-        else await expect(extension).toHaveCount(0);
-        const pseudo = (property: string) => (isDashboard ? header : extension).evaluate((node, args) =>
-          getComputedStyle(node, args.part).getPropertyValue(args.property), { part: isDashboard ? "::before" : null, property });
+        await expect(extension).toHaveCount(0);
+        const pseudo = (property:string) => header.evaluate((node,property)=>getComputedStyle(node,"::before").getPropertyValue(property),property);
         await expect.poll(() => pseudo("background-color")).toBe("rgb(17, 34, 51)");
         await expect.poll(() => pseudo("backdrop-filter")).toBe("blur(8px)");
         await expect.poll(() => pseudo("border-bottom-color")).toBe("rgb(170, 187, 204)");
         await expect.poll(() => pseudo("box-shadow")).not.toBe("none");
-        for (const edge of isDashboard ? ["left", "right", "top"] : ["left", "top"]) await expect.poll(() => pseudo(edge)).toBe(margin);
-        if (!isDashboard) {
-          await expect(header).toHaveCSS("background-color", "rgb(17, 34, 51)");
-          await expect.poll(async () => {
-            const a = await extension.boundingBox(), b = await header.boundingBox();
-            if (!a || !b) return Infinity;
-            return Math.max(Math.abs(a.x + a.width - b.x), Math.abs(a.y - b.y), Math.abs(a.height - b.height));
-          }).toBeLessThanOrEqual(1);
-        }
-        await expect.poll(() => pseudo("border-top-left-radius")).toBe(framed ? "20px" : "0px");
-        await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::after").content)).toBe("none");
-        const bandHeight = parseFloat(await pseudo("height"));
-        await expect.poll(async () => {
-          const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
-          const inset = framed ? 16 : 0;
-          const y = inset + Math.floor(bandHeight / 2);
-          const box = await header.boundingBox();
-          if (!box) return false;
-          return [inset + 3, Math.floor(box.x - 3), Math.ceil(box.x + 3), png.width - inset - 4].every(x => {
-            const offset = (y * png.width + x) * 4;
-            const [r, g, b] = png.data.subarray(offset, offset + 3);
-            return Math.abs((r ?? 255) - 17) < 10 && Math.abs((g ?? 255) - 34) < 10 && Math.abs((b ?? 255) - 51) < 10;
-          });
-        }).toBe(true);
+        for (const edge of ["left","right","top"]) await expect.poll(()=>pseudo(edge)).toBe("8px");
+        await expect(header).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+        await expect.poll(()=>pseudo("border-top-left-radius")).toBe("24px");
         await info.attach(`Global header ${path} framed=${framed}`, {
           body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png",
         });
@@ -1190,31 +1165,15 @@ test("global header appearance is identical across dashboards and native pages",
       await write(page, { ...prefs, "header.sameAsPage": setting(false) });
       for (const [path, selector] of targets) {
         await navigate(path);
-        if (path === dashboard) await expect.poll(() => page.locator(selector).first().evaluate(node =>
-          getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(67, 46, 87)");
-        else await expect(extension).toHaveCSS("background-color", "rgb(67, 46, 87)");
+        await expect.poll(()=>page.locator(selector).first().evaluate(node=>getComputedStyle(node,"::before").backgroundColor)).toBe("rgb(67, 46, 87)");
       }
       await write(page, { ...prefs, "header.sameAsPage": setting(true) });
       for (const [path, selector] of targets) {
         await navigate(path);
         const header = page.locator(selector).first();
-        await expect(header).toHaveCSS("background-color", path === dashboard ? "rgba(0, 0, 0, 0)" : "rgb(226, 232, 241)");
-        if (path === dashboard) {
-          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe("rgb(226, 232, 241)");
-          await expect.poll(() => header.evaluate(node => getComputedStyle(node, "::before").borderBottomWidth)).toBe("2px");
-        } else {
-          await expect(extension).toHaveCSS("background-color", "rgb(226, 232, 241)");
-          await expect(extension).toHaveCSS("border-bottom-width", "2px");
-          await expect.poll(async () => {
-            const box = await extension.boundingBox();
-            if (!box) return false;
-            const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
-            const y = Math.floor(box.y + box.height - 1), x = Math.floor(box.x + 3);
-            const offset = (y * png.width + x) * 4;
-            const [r,g,b] = png.data.subarray(offset, offset + 3);
-            return Math.abs((r ?? 255) - 18) < 10 && Math.abs((g ?? 255) - 52) < 10 && Math.abs((b ?? 255) - 86) < 10;
-          }).toBe(true);
-        }
+        await expect(header).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+        await expect.poll(()=>header.evaluate(node=>getComputedStyle(node,"::before").backgroundColor)).toBe("rgb(226, 232, 241)");
+        await expect.poll(()=>header.evaluate(node=>getComputedStyle(node,"::before").borderBottomWidth)).toBe("2px");
       }
     }
     await write(page, { "sidebar.floating": setting(false, "frontend"), "header.color": setting("#112233") });
@@ -1245,11 +1204,11 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
   await expect.poll(() => pseudo("::before", "background-color")).toBe("rgba(0, 0, 0, 0)");
   await write(page, { ...floating, "header.sameAsPage": setting(false), "header.color": setting("#123456") });
   await expect.poll(() => pseudo("::before", "background-color")).toBe("rgb(18, 52, 86)");
-  await expect.poll(() => pseudo("::before", "left")).toBe("0px");
-  await expect.poll(() => pseudo("::before", "right")).toBe("0px");
+  await expect.poll(() => pseudo("::before", "left")).toBe("8px");
+  await expect.poll(() => pseudo("::before", "right")).toBe("8px");
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
   await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
-  await info.attach("Continuous header on dark native background", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await info.attach("Independent header on dark native background", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
   await write(page, { ...floating, "header.sameAsPage": setting(true), "header.opacity": setting(0) });
   await page.getByRole("tab", { name: "Secondary lab" }).click();
   await expect.poll(() => pseudo("::after", "content")).toBe("none");
@@ -1257,11 +1216,11 @@ test("native dashboard backgrounds adapt the floating header and its frame per v
   await expect(header).toHaveCSS("color", "rgb(0, 0, 0)");
 });
 
-test("floating sidebar header extends across the window without a thin frame", async ({ page }, info) => {
+test("floating sidebar header remains separate from the page header", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 840 });
   const front = (value: Entry["value"]) => setting(value, "frontend");
   const preferences = {
-    "sidebar.floating": front(true), "sidebar.radius": front("24px"),
+    "sidebar.floating": front(true), "sidebar.radius": front("24px"), "shape.cards":front("24px"), "sidebar.floatingShadow":front("none"),
     "header.sameAsPage": setting(false), "header.color": setting("#112233"),
     "header.opacity": setting(100), "header.blur": setting("0px"),
     "background.kind": setting("solid"), "background.color": setting("#ffffff"),
@@ -1275,35 +1234,29 @@ test("floating sidebar header extends across the window without a thin frame", a
     getComputedStyle(node, args.part).getPropertyValue(args.property), { part, property });
   for (const floating of [false, true]) {
     await write(page, { ...preferences, "frame.enabled": front(floating) });
-    const margin = floating ? 16 : 0;
     for (const edge of ["top", "right", "left"]) {
-      await expect.poll(() => pseudo("::before", edge)).toBe(`${margin}px`);
+      await expect.poll(() => pseudo("::before", edge)).toBe("8px");
     }
     await expect.poll(() => pseudo("::after", "content")).toBe("none");
     await expect.poll(() => pseudo("::before", "background-color")).toBe("rgb(17, 34, 51)");
     await expect.poll(() => pseudo("::before", "pointer-events")).toBe("none");
-    await expect.poll(() => pseudo("::before", "border-top-left-radius")).toBe(`${margin}px`);
-    await expect.poll(() => pseudo("::before", "border-top-right-radius")).toBe(`${margin}px`);
-    await expect.poll(() => pseudo("::before", "border-bottom-left-radius")).toBe("0px");
-    await expect.poll(() => pseudo("::before", "border-bottom-right-radius")).toBe("0px");
+    await expect.poll(() => pseudo("::before", "border-top-left-radius")).toBe("24px");
+    await expect.poll(() => pseudo("::before", "border-top-right-radius")).toBe("24px");
+    await expect.poll(() => pseudo("::before", "border-bottom-left-radius")).toBe("24px");
+    await expect.poll(() => pseudo("::before", "border-bottom-right-radius")).toBe("24px");
     await expect.poll(async () => {
       const height = parseFloat(await pseudo("::before", "height"));
-      return Math.abs(height - (await header.boundingBox())!.height);
+      return Math.abs(height + 8 - (await header.boundingBox())!.height);
     }).toBeLessThanOrEqual(1);
     await expect.poll(async () => {
       const png = PNG.sync.read(await page.screenshot({ animations: "disabled", scale: "css" }));
-      const left = margin + 3;
-      const right = png.width - 1 - left;
-      const pixel = (x: number, y: number) => {
-        const i = (y * png.width + x) * 4;
-        return [...png.data.subarray(i, i + 3)];
-      };
-      const top = margin + 28;
-      const below = png.height - margin - 30;
-      return [left, right].every(x =>
-        Math.max(...pixel(x, top)) < 80 && Math.min(...pixel(x, below)) > 180);
+      const box=(await header.boundingBox())!;
+      const sidebar=(await page.locator("home-assistant-main ha-sidebar").boundingBox())!;
+      const y=Math.floor(box.y+12);
+      const pixel=(x:number)=>{const i=(y*png.width+Math.floor(x))*4;return [...png.data.subarray(i,i+3)];};
+      return Math.max(...pixel(box.x+box.width/2))<80 && Math.min(...pixel(sidebar.x+sidebar.width+4))>180;
     }).toBe(true);
-    await info.attach(`Full-width header - floating frame ${floating}`, {
+    await info.attach(`Independent header - floating frame ${floating}`, {
       body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png",
     });
   }

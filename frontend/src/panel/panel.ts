@@ -56,6 +56,8 @@ const descriptions: Record<string, string> = {
   "dialog.brightness": "Darkens or brightens the background. At 100%, brightness is unchanged.",
   "dialog.surfaceBlur": "Blurs what is visible through the dialog surface.",
   "dialog.surfaceOpacity": "Reduce opacity to see blur through the surface.",
+  "native.floatingHeader": "Detach the page header on wide screens. By default it follows the floating sidebar.",
+  "native.floatingLists": "Places native list pages in one floating surface on wide screens.",
   "native.activity": "Adds surfaces and spacing to the original timeline.",
   "native.history": "Displays charts and their filters in separate panels.",
   "native.todo": "Styles the to-do list panel and its creation buttons.",
@@ -311,7 +313,7 @@ class ThemeParkEditor extends LitElement {
 
   constructor() { super(); this.narrow = false; }
 
-  #resizeWallpaper=()=>{if(this.#tab==="background")this.requestUpdate();};
+  #resizeWallpaper=()=>{if(this.#tab==="background"||this.#tab==="global")this.requestUpdate();};
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -892,7 +894,7 @@ class ThemeParkEditor extends LitElement {
       if(value!==undefined&&(def.type==="color"&&displayColor(raw)||validValue(def,value)))visualDefaults[key]=value;
     }
     const visualPreviewValues={...visualDefaults,...effectiveValues};
-    const visibility={values:saverValues,native};
+    const visibility={values:saverValues,native,mobile:matchMedia("(max-width:600px)").matches};
     const activePage=pageModules(tab).some(id=>storedValues[suspensionKey(id)]!==true);
 
     const field = (key: string, def: Definition, label?:string) => {

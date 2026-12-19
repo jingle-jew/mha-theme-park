@@ -29,3 +29,9 @@ L’écran de veille possède un contrôleur autonome : toutes les routes HA, di
 Les ClockFaces partagent un moteur SVG entre les miniatures et le dialogue de veille. Le modèle de sélection reste indépendant du rendu chargé à la demande. Les préférences sont locales, les données météo sont lues dans l’état HA courant, et la minuterie du dialogue actualise le rendu sans nouvelle souscription ni appel réseau supplémentaire.
 
 Les aperçus sont contextuels : aucun dashboard d’essai ni session de prévisualisation externe. Le lecteur médias flottant conserve ses commandes natives, réserve sa propre rangée et reprend le style des cartes. Les animations des activités attendent la stabilisation des positions du virtualiseur et ne modifient ni les données ni la géométrie native.
+
+## Listes natives flottantes
+
+`native.floatingLists` appartient au module Global / Pages natives et reste désactivé par défaut. L’adaptateur `native-lists` transforme le `.container` de `hass-tabs-subpage-data-table` en une seule surface, espace vide et panneau de filtres desktop compris. Il réutilise la couleur, l’opacité, le flou, les bordures, l’ombre et le rayon des cartes, avec l’espacement de la sidebar flottante. L’en-tête et les onglets restent à l’extérieur. Les tableaux dans les dialogues, les feuilles mobiles et les cartes sont exclus ; les autres structures de liste conservent leur rendu natif.
+
+Le tableau natif conserve son défilement, ses lignes virtualisées, ses en-têtes fixes et sa sélection. Le stylage flottant s’applique uniquement au-dessus du seuil étroit de HA (870px), et reste désactivé pour les navigateurs identifiés comme téléphones. Sur écran étroit, la recherche et les outils gardent leurs emplacements HA d’origine. Les adaptations mobiles introduites le 18 décembre ont été retirées à la demande du propriétaire.
