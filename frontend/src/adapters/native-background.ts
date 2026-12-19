@@ -1,6 +1,6 @@
 import type { Values } from "../registry";
 import { acrossShadow, ShadowStyles } from "./shadow";
-import { usesFloatingHeaderBackground } from "./header";
+import { usesFloatingHeaderBackground, detachedHeader } from "./header";
 
 type ViewBackground = HTMLElement & { background?: string | { image?: unknown } };
 
@@ -79,7 +79,7 @@ export class NativeBackgroundHeader {
 
   apply(dashboard: HTMLElement | undefined, values: Values): void {
     // Sample wallpaper contrast only when the header actually exposes it.
-    const eligible = values["header.opacity"] === 0 && values["sidebar.floating"] === true &&
+    const eligible = values["header.opacity"] === 0 && detachedHeader(values) &&
       (values["header.sameAsPage"] === true || usesFloatingHeaderBackground(values)) && values["background.kind"] === undefined;
     const root = eligible ? dashboard?.shadowRoot : undefined;
     const background = root?.querySelector<ViewBackground>("hui-view-background");

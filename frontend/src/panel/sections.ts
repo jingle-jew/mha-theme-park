@@ -20,7 +20,7 @@ export const sectionCards:Partial<Record<ModuleId,readonly SettingsCard[]>>={
   section("section.colors",row("sidebar.color","short.background"),row("sidebar.floatingBorder","short.outline"),row("sidebar.border","short.separator"))
  ]),card("Icons",[section("section.icons",row("icons.sidebar"),row("names.sidebar"))],"ui.name_and_icon")],
  header:[card("Header",[
-  section("section.general",row("header.actions","short.group_actions"),row("header.divider","short.separator")),
+  section("section.general",row("native.floatingHeader"),row("header.actions","short.group_actions"),row("header.divider","short.separator")),
   section("section.appearance",row("header.opacity","short.opacity"),row("header.blur","short.blur"),row("header.shadow","short.shadow")),
   section("section.colors",row("header.sameAsPage"),child("header.color","short.background"),row("header.border","short.separator"))
  ])],

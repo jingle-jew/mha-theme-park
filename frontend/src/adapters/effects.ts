@@ -4,6 +4,7 @@ import type { PreferenceMap } from "../registry";
 import type { ScreenSaverController } from "../screensaver/controller";
 import { DashboardControls } from "./dashboard";
 import { DialogScrims } from "./dialog-scrim";
+import { NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { NativeBackgroundHeader } from "./native-background";
 import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
@@ -36,6 +37,7 @@ export class Effects {
   #dashboards = new DashboardControls();
   #energyControls = new DashboardControls();
   #dialogScrims = new DialogScrims();
+  #nativeHeaderBand = new NativeHeaderBand();
   #nativeBackground = new NativeBackgroundHeader();
   #labels = new MenuLabels();
   #icons = new Icons();
@@ -162,6 +164,11 @@ export class Effects {
     this.#energyControls.prune(energy && flags.dashboard ? new Set([energy]) : undefined);
 
     const main = [...watch.of("home-assistant-main")][0];
+    try {
+      const attached = !!flags.floatingSidebar && !flags.detachedHeader;
+      const hosts = attached ? [...nativeHeaderHosts, "hui-root"].flatMap(tag => [...watch.of(tag)]) : [];
+      this.#nativeHeaderBand.apply(main, hosts, attached);
+    } catch { this.#nativeHeaderBand.clear(); this.runtime.report("Styles", "error"); }
     const wrapper = dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar")?.parentElement?.parentElement ?? undefined;
     if (wrapper !== this.#wrapper) {
       this.#editObserver?.disconnect();
@@ -255,6 +262,7 @@ export class Effects {
     this.#styles.prune();
     this.#dialogScrims.apply(new Set(), false);
     this.#nativeBackground.clear();
+    this.#nativeHeaderBand.clear();
     this.#styleVersion = -1;
     this.#cssEnabled = false;
     this.#dashboards.prune();

@@ -6,7 +6,7 @@ import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
+import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { calendarSurfaceRules } from "./calendar-surface";
@@ -70,11 +70,11 @@ function controlRules(type: string, selector: string, values: Values, suffix: st
   ];
 }
 
-function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
+function dashboardRules(values: Values, detached: boolean): Rule[] {
   const tabs = get(values, "tabs.style");
   const header = ".header:where(:not(.edit-mode .header))";
   const {paint:background,blur,dim} = pageBackground(values);
-  const appearance = headerAppearance(values, floatingSidebar, true);
+  const appearance = headerAppearance(values, detached, true);
   const tabsSelector = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group";
   const tab = ":is(.toolbar,.tab-bar):where(:not(.edit-mode *)) ha-tab-group-tab";
   return [
@@ -82,9 +82,9 @@ function dashboardRules(values: Values, floatingSidebar: boolean): Rule[] {
       "--ha-tab-indicator-color": tabs === "pills" || tabs === "underline" ? "transparent" : undefined,
     })],
     [`${header} ha-tab-group`, css({ "--ha-tab-active-text-color": appearance.ink })],
-    [`${header} ha-tab-group::part(scroll-button)`, floatingSidebar ?
+    [`${header} ha-tab-group::part(scroll-button)`, detached ?
       css({ background: !appearance.samePage ? `linear-gradient(90deg,${appearance.band},transparent)` : "transparent" }) : ""],
-    [`${header} ha-tab-group::part(scroll-button-end)`, floatingSidebar ?
+    [`${header} ha-tab-group::part(scroll-button-end)`, detached ?
       css({ background: !appearance.samePage ? `linear-gradient(270deg,${appearance.band},transparent)` : "transparent" }) : ""],
     ["ha-tab-group[data-mha-tab-list]", tabs === "hidden" ? "display:none!important" : ""],
     [`${tab}[aria-selected="true"]::part(base)`, css({
@@ -190,6 +190,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
     tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
     sidebar: sidebarSurface || has("shape.buttons"),
+    detachedHeader: detachedHeader(values),
     floatingSidebar: values["sidebar.floating"] === true,
     sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
     floatingNotifications: values["sidebar.notificationsFloating"] === true,
@@ -255,7 +256,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   }
   const mainDashboard = name === "hui-root" && !root.host.hasAttribute("embedded") &&
     !!acrossShadow(root.host, "ha-panel-lovelace,ha-panel-home,ha-panel-energy");
-  if (mainDashboard && (flags.dashboard || flags.floatingSidebar)) rules.push(...dashboardRules(values, !!flags.floatingSidebar));
+  if (mainDashboard && (flags.dashboard || flags.detachedHeader)) rules.push(...dashboardRules(values, !!flags.detachedHeader));
   if (flags.dialog && name === "ha-drawer") {
     rules.push(["wa-drawer::part(dialog)::backdrop", "backdrop-filter:var(--ha-dialog-scrim-backdrop-filter,none)"]);
   }
@@ -325,20 +326,21 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     ]);
   }
   const targeted = rules.filter(([, declarations]) => declarations).map(([selector, declarations]) => `${selector}{${declarations}}`).join("\n");
-  const header = mainDashboard && (flags.header || flags.floatingSidebar) ? headerRules(values, !!flags.floatingSidebar, {
+  const header = mainDashboard && (flags.header || flags.detachedHeader) ? headerRules(values, !!flags.detachedHeader, {
     surface: ".header:where(:not(.edit-mode .header))", divider: ".toolbar:where(:not(.edit-mode .toolbar))", dashboard: true,
-  }) : (flags.header || flags.floatingSidebar) ? nativeHeaderRules(root, values, !!flags.floatingSidebar) : "";
+  }) : (flags.header || flags.detachedHeader) ? nativeHeaderRules(root, values, !!flags.detachedHeader) : "";
   const profileModes = flags.profileMode && name === "ha-theme-settings" && acrossShadow(root.host,"ha-pick-theme-row")
     ? profileModeRules + (flags.controls && (controlPresets[get(values,"buttons.button") ?? ""] || values["buttons.inactive"] !== undefined) && values["buttons.active"] === undefined
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
-  return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.floatingSidebar) ? headerContextRules : "") +
+  return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.detachedHeader) ? headerContextRules : "") +
     (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
     (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +
+    (flags.floatingSidebar && !flags.detachedHeader && name === "home-assistant-main" ? nativeHeaderBandRules : "") +
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
-    (flags.floatingSidebar && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
+    ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +
     nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]})) +

@@ -409,3 +409,61 @@ test("native map keeps its controls inside a floating container and restores nat
     await expect(card).not.toHaveCSS("overflow", "hidden");
   } finally { ws.close(); }
 });
+
+test("Detached header can change independently of the floating sidebar", async ({page}) => {
+  test.setTimeout(120_000);
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    const values = {...appearance, "header.color":"#112233", "frame.enabled":true, "frame.margin":"14px"};
+    const sidebar = page.locator("home-assistant-main ha-sidebar");
+    const band = page.locator("[data-mha-native-header-band]");
+    for (const path of ["/mha-theme-park/global", "/config/entities", "/lab-main/main", "/calendar", "/energy/electricity"]) {
+      await writeValues(page, {...values, "native.floatingHeader":false});
+      await page.goto(path);
+      const header = page.locator("ha-top-app-bar-fixed .top-app-bar, ha-two-pane-top-app-bar-fixed .top-app-bar, hass-tabs-subpage > .toolbar, hui-root .header").filter({visible:true}).first();
+      await expect(header).toBeVisible();
+      await expect(band).toBeVisible();
+      await expect(band).toHaveCSS("background-color","rgb(17, 34, 51)");
+      await expect.poll(async () => {
+        const h = (await header.boundingBox())!, b = (await band.boundingBox())!, s = (await sidebar.boundingBox())!;
+        const menu = (await sidebar.locator(".menu").boundingBox())!;
+        return Math.abs(h.x - b.x - b.width) < 1 && Math.abs(h.height - b.height) < 1 &&
+          Math.abs(s.y - h.y - 8) < 1 && Math.abs(menu.y + menu.height - h.y - h.height) < 2;
+      }, {message:path}).toBe(true);
+      await sidebar.locator(".menu ha-icon-button").first().click({trial:true});
+      await page.screenshot({path:test.info().outputPath("attached-"+path.split("/")[1]+".png")});
+      await writeValues(page, {...values, "native.floatingHeader":true});
+      await expect(band).toHaveCount(0);
+      await expect.poll(async () => (await sidebar.boundingBox())!.y).toBeLessThan(30);
+    }
+    for (const detached of [true,false]) {
+      await writeValues(page, {...values, "sidebar.floating":false, "native.floatingHeader":detached});
+      await expect(band).toHaveCount(0);
+      await expect.poll(() => page.locator("hui-root .header").first().evaluate(e =>
+        getComputedStyle(e,"::before").content !== "none")).toBe(detached);
+    }
+  } finally { ws.close(); }
+});
+
+test("Header and tabs stores an explicit attached header without changing the sidebar", async ({page}) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const {read} = await localLab(page, auth, ws);
+    await writeValues(page, {"sidebar.floating":true});
+    await page.goto("/mha-theme-park/global");
+    await page.locator("mha-theme-park-editor #module-suspension").click();
+    await expect(page.locator('[data-setting="native.floatingHeader"]')).toHaveCount(0);
+    await page.goto("/mha-theme-park/header");
+    await page.locator("mha-theme-park-editor #module-suspension").click();
+    const row = page.locator('mha-theme-park-editor [data-setting="native.floatingHeader"]');
+    await expect(row).toContainText(/En-tête détachée|Detached header/);
+    const toggle = row.locator("ha-switch");
+    await expect.poll(() => toggle.evaluate((e:any) => e.checked)).toBe(true);
+    await toggle.click();
+    await expect.poll(async () => (await read()).entries["native.floatingHeader"]?.value).toBe(false);
+    expect((await read()).entries["sidebar.floating"]?.value).toBe(true);
+    await page.reload();
+    await expect.poll(() => toggle.evaluate((e:any) => e.checked)).toBe(false);
+  } finally { ws.close(); }
+});

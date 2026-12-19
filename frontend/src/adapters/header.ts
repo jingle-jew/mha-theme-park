@@ -3,8 +3,13 @@ import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
 const opaqueHeaderColor = /^#(?:[\da-f]{3}f?|[\da-f]{6}(?:ff)?)$/i;
 
+/** Existing sidebar preferences retain their layout until explicitly overridden. */
+export function detachedHeader(values: Values): boolean {
+  return (values["native.floatingHeader"] ?? values["sidebar.floating"]) === true;
+}
+
 export function usesFloatingHeaderBackground(values: Values): boolean {
-  return values["sidebar.floating"] === true && values["header.sameAsPage"] !== false && values["header.color"] === undefined;
+  return detachedHeader(values) && values["header.sameAsPage"] !== false && values["header.color"] === undefined;
 }
 
 export function floatingHeaderBackground(values: Values): string {
@@ -301,5 +306,136 @@ export function nativeHeaderScrollRules(root: ShadowRoot, values: Values): strin
       .toolbar + .container:not(:has(> .pane)) > .content { padding-top:${height}!important;scroll-padding-top:${height}; }`;
     default:
       return "";
+  }
+}
+
+export const nativeHeaderBandRules = `
+  @media (min-width:871px) {
+    [data-mha-native-header-band] {
+      position:fixed; box-sizing:border-box; pointer-events:none;
+      z-index:5; border-top-left-radius:var(--mha-frame-radius,0px);
+      border-top-right-radius:0;
+      clip-path:inset(0 0 -80px 0);
+    }
+    [data-mha-native-header-band][data-side="right"] {
+      border-top-left-radius:0; border-top-right-radius:var(--mha-frame-radius,0px);
+    }
+    :host([modal]) [data-mha-native-header-band] { display:none; }
+  }
+  @media (max-width:870px) { [data-mha-native-header-band] { display:none; } }
+`;
+
+/** Continue the native bar behind the sidebar without changing panel overflow,
+ * overlapping translucent surfaces, or creating a second interactive header. */
+export class NativeHeaderBand {
+  #main?: HTMLElement;
+  #header?: HTMLElement;
+  #divider?: HTMLElement;
+  #band?: HTMLElement;
+  #resize?: ResizeObserver;
+  #attributes?: MutationObserver;
+  #frame = 0;
+
+  apply(main: HTMLElement | undefined, hosts: Iterable<HTMLElement>, enabled: boolean): void {
+    if (!enabled || mobilePhone() || !main?.shadowRoot || main.hasAttribute("modal") || innerWidth <= 870) {
+      this.clear();
+      return;
+    }
+    const panel = main.shadowRoot.querySelector("partial-panel-resolver");
+    if (!panel) { this.clear(); return; }
+    const shell = getComputedStyle(main);
+    const top = parseFloat(shell.getPropertyValue("--mha-frame-top")) || 0;
+    // Custom properties may be calc()/max() strings. The drawer rectangle
+    // gives the actual resolved bounds in both framed and unframed modes.
+    const drawer = main.shadowRoot.querySelector("ha-drawer");
+    const expectedTop = drawer?.getBoundingClientRect().top ?? top;
+    const candidates: { header: HTMLElement; divider: HTMLElement; rect: DOMRect }[] = [];
+    for (const host of hosts) {
+      const root = host.shadowRoot;
+      if (!host.isConnected || !root || acrossShadow(host, "partial-panel-resolver") !== panel) continue;
+      const target = host.localName === "hui-root" && !host.hasAttribute("embedded")
+        ? {surface: ".header", divider: ".toolbar"} : nativeHeaderTarget(root);
+      const header = target && root.querySelector<HTMLElement>(target.surface);
+      if (!target || !header) continue;
+      const rect = header.getBoundingClientRect();
+      const style = getComputedStyle(header);
+      if (!rect.width || !rect.height || style.visibility === "hidden" || style.display === "none" ||
+        Math.abs(rect.top - expectedTop) > 3) continue;
+      const divider = [...root.querySelectorAll<HTMLElement>(target.divider)].filter(node => {
+        const box = node.getBoundingClientRect();
+        return box.height > 0 && box.width > 0 && getComputedStyle(node).display !== "none";
+      }).sort((a,b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0] ?? header;
+      candidates.push({ header, divider, rect });
+    }
+    candidates.sort((a,b) => b.rect.width - a.rect.width);
+    const active = candidates[0];
+    if (!active) { this.clear(); return; }
+    if (main !== this.#main || active.header !== this.#header || active.divider !== this.#divider) {
+      this.clear();
+      this.#main = main;
+      this.#header = active.header;
+      this.#divider = active.divider;
+      const band = document.createElement("div");
+      band.dataset.mhaOwned = "";
+      band.dataset.mhaNativeHeaderBand = "";
+      band.setAttribute("aria-hidden", "true");
+      main.shadowRoot.append(band);
+      this.#band = band;
+      this.#resize = new ResizeObserver(this.#schedule);
+      this.#resize.observe(main);
+      this.#resize.observe(active.header);
+      this.#resize.observe(active.divider);
+      if (drawer) this.#resize.observe(drawer);
+      this.#attributes = new MutationObserver(this.#schedule);
+      this.#attributes.observe(active.header, { attributes:true, attributeFilter:["class","style","hidden"] });
+      this.#attributes.observe(main, { attributes:true, attributeFilter:["modal","expanded","style","dir"] });
+    }
+    this.#paint();
+  }
+
+  #schedule = (): void => {
+    if (!this.#frame) this.#frame = requestAnimationFrame(() => {
+      this.#frame = 0;
+      this.#paint();
+    });
+  };
+
+  #paint(): void {
+    const main = this.#main, header = this.#header, divider = this.#divider, band = this.#band;
+    if (!main || !header || !divider || !band) return;
+    const drawer = main.shadowRoot?.querySelector("ha-drawer");
+    const bounds = drawer?.getBoundingClientRect();
+    const rect = header.getBoundingClientRect();
+    if (!header.isConnected || !bounds || !rect.width || !rect.height || main.hasAttribute("modal") ||
+      Math.abs(rect.top - bounds.top) > 3) { band.hidden = true; return; }
+    const sidebar = drawer?.shadowRoot?.querySelector(".sidebar-shell")?.getBoundingClientRect();
+    const rtl = sidebar ? sidebar.left > bounds.left + bounds.width / 2 : getComputedStyle(main).direction === "rtl";
+    const left = rtl ? rect.right : bounds.left;
+    const right = rtl ? bounds.right : rect.left;
+    if (right - left <= 0) { band.hidden = true; return; }
+    const style = getComputedStyle(header);
+    const line = getComputedStyle(divider);
+    band.hidden = false;
+    band.dataset.side = rtl ? "right" : "left";
+    band.style.left = `${left}px`;
+    band.style.top = `${rect.top}px`;
+    band.style.width = `${right - left}px`;
+    band.style.height = `${rect.height}px`;
+    band.style.backgroundColor = style.backgroundColor;
+    const filter = style.getPropertyValue("backdrop-filter") || style.getPropertyValue("-webkit-backdrop-filter");
+    band.style.setProperty("backdrop-filter", filter);
+    band.style.setProperty("-webkit-backdrop-filter", filter);
+    band.style.boxShadow = style.boxShadow;
+    band.style.borderBottom = `${line.borderBottomWidth} ${line.borderBottomStyle} ${line.borderBottomColor}`;
+  }
+
+  clear(): void {
+    this.#resize?.disconnect();
+    this.#attributes?.disconnect();
+    cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
+    this.#band?.remove();
+    this.#band = this.#header = this.#divider = this.#main = undefined;
+    this.#resize = this.#attributes = undefined;
   }
 }
