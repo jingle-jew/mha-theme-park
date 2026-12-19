@@ -58,14 +58,16 @@ function preset(style: string | undefined, values: Values): string {
 }
 
 function controlRules(type: string, selector: string, values: Values, suffix: string): Rule[] {
+  // Disabled chips keep their surface and HA's disabled behavior. Hover stays interactive only.
   const enabled = `${selector}:not([disabled]):not([aria-disabled="true"])`;
+  const base = type === "buttons.chip" ? selector : enabled;
   const neutral = get(values, "buttons.inactive");
   const active = get(values, "buttons.active");
   const hover = get(values, "buttons.hover");
   return [
-    [`${enabled}${suffix}`, preset(get(values, type), values)],
-    [`${enabled}:not([active]):not([aria-pressed="true"]):not([selected])${suffix}`, paintWithContrast(neutral)],
-    [`${enabled}:is([active],[aria-pressed="true"],[selected])${suffix}`, paintWithContrast(active)],
+    [`${base}${suffix}`, preset(get(values, type), values)],
+    [`${base}:not([active]):not([aria-pressed="true"]):not([selected])${suffix}`, paintWithContrast(neutral)],
+    [`${base}:is([active],[aria-pressed="true"],[selected])${suffix}`, paintWithContrast(active)],
     [`${enabled}:hover${suffix}`, paintWithContrast(hover)],
   ];
 }
@@ -261,6 +263,14 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     rules.push(["wa-drawer::part(dialog)::backdrop", "backdrop-filter:var(--ha-dialog-scrim-backdrop-filter,none)"]);
   }
   if (flags.icons && ["ha-sidebar", "ha-config-navigation-list"].includes(name)) rules.push(["[data-mha-original-icon]", "display:none!important"]);
+  const fallback = get(values, "palette.secondaryBackground") ?? get(values, "palette.card");
+  const chips = ":is(ha-assist-chip,ha-filter-chip,ha-input-chip,ha-chip)";
+  if (fallback && root.querySelector(chips) && !values["buttons.chip"]) {
+    rules.push([`${chips}:not([active],[selected],[aria-pressed=true])::part(base)`, paintWithContrast(fallback)]);
+  }
+  if (fallback && name === "ha-badge" && !values["buttons.badge"]) {
+    rules.push([":host(:not([active],[selected],[aria-pressed=true])) .badge", paintWithContrast(fallback)]);
+  }
   if (flags.controls) {
     if (root.querySelector("ha-button")) rules.push(...controlRules("buttons.button", "ha-button", values, "::part(base)"));
     const fab = nativeFabSelector(root);
@@ -268,17 +278,16 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
       `${fab}:not([disabled]):not([aria-disabled="true"]):is(:not([active]):not([aria-pressed="true"]):not([selected]),[active],[aria-pressed="true"],[selected]):hover::part(base)`,
       paintWithContrast(get(values, "buttons.hover")),
     ]);
-    const chips = ":is(ha-assist-chip,ha-filter-chip,ha-input-chip,ha-chip)";
     if (root.querySelector(chips)) {
       rules.push([chips, css({ "--ha-button-border-radius": get(values, "shape.chips") })]);
       rules.push(...controlRules("buttons.chip", chips, values, "::part(base)"));
     }
     if (name === "ha-badge") {
       const style = get(values, "buttons.badge");
-      rules.push([":host(:not([disabled])) .badge:not(:focus-visible), :host([data-mha-pointer-focus]:not([disabled])) .badge", preset(style, values)]);
+      rules.push([":host .badge:not(:focus-visible), :host([data-mha-pointer-focus]) .badge", preset(style, values)]);
       rules.push([":host(:not([active]):not([selected]):not([aria-pressed=true])) .badge", paintWithContrast(get(values, "buttons.inactive"))]);
       rules.push([":host(:is([active],[selected],[aria-pressed=true])) .badge", paintWithContrast(get(values, "buttons.active"))]);
-      rules.push([":host(:not([disabled])) .badge:hover", paintWithContrast(get(values, "buttons.hover"))]);
+      rules.push([":host(:not([disabled],[aria-disabled=true])) .badge:hover", paintWithContrast(get(values, "buttons.hover"))]);
     }
   }
   if (flags.menus && ["ha-dropdown", "ha-generic-picker"].includes(name)) {
