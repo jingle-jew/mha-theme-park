@@ -260,6 +260,9 @@ function nativeHeaderTarget(root: ShadowRoot): HeaderTarget | undefined {
 }
 
 export function nativeHeaderRules(root: ShadowRoot, values: Values, floating: boolean): string {
+  if (floating && root.host.localName === "ha-config-integrations-dashboard" && !mobilePhone()) {
+    return "@media (min-width:871px){:host .search{background:transparent!important;border-bottom-color:transparent!important;box-shadow:none!important}}";
+  }
   const target = nativeHeaderTarget(root);
   if (!target) return "";
   // Native panels keep their own surface. The shell paints only the missing
