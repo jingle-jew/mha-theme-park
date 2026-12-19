@@ -51,14 +51,18 @@ test("native list pages share one full-height surface and restore on suspension"
       const surface = layout.locator("hass-tabs-subpage > .container");
       await expect(surface).toHaveCSS("border-radius", "24px");
       await expect(surface).toHaveCSS("backdrop-filter", "blur(8px)");
+      // Allow one CSS pixel of cross-browser rounding after layout settles.
+      await expect(async () => {
+        const box = (await surface.boundingBox())!;
+        const shell = (await layout.boundingBox())!;
+        const toolbar = (await layout.locator("hass-tabs-subpage > .toolbar").boundingBox())!;
+        expect(box.height, path).toBeGreaterThan(500);
+        expect(box.y + box.height, path).toBeLessThanOrEqual(840);
+        expect(box.x - shell.x, `Left gap on ${path}`).toBeGreaterThanOrEqual(7);
+        expect(shell.x + shell.width - box.x - box.width, `Right gap on ${path}`).toBeGreaterThanOrEqual(7);
+        expect(toolbar.y + toolbar.height, path).toBeLessThanOrEqual(box.y);
+      }).toPass({ timeout: 10_000 });
       const box = (await surface.boundingBox())!;
-      expect(box.height).toBeGreaterThan(500);
-      expect(box.y + box.height).toBeLessThanOrEqual(840);
-      const shell = (await layout.boundingBox())!;
-      expect(box.x - shell.x).toBeGreaterThanOrEqual(8);
-      expect(shell.width - box.width).toBeGreaterThanOrEqual(16);
-      const toolbar = (await layout.locator("hass-tabs-subpage > .toolbar").boundingBox())!;
-      expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(box.y);
       // The margin really exposes the wallpaper, including through parent shells.
       await expectWallpaper(page, box.x - 4, box.y + box.height / 2, path);
     }
@@ -428,12 +432,14 @@ test("Detached header can change independently of the floating sidebar", async (
       await expect(header).toBeVisible();
       await expect(band).toBeVisible();
       await expect(band).toHaveCSS("background-color","rgb(17, 34, 51)");
-      await expect.poll(async () => {
+      await expect(async () => {
         const h = (await header.boundingBox())!, b = (await band.boundingBox())!, s = (await sidebar.boundingBox())!;
         const menu = (await sidebar.locator(".menu").boundingBox())!;
-        return Math.abs(h.x - b.x - b.width) < 1 && Math.abs(h.height - b.height) < 1 &&
-          Math.abs(s.y - h.y - 8) < 1 && Math.abs(menu.y + menu.height - h.y - h.height) < 2;
-      }, {message:path}).toBe(true);
+        expect(Math.abs(h.x - b.x - b.width), path + ": band/header horizontal alignment").toBeLessThan(1);
+        expect(Math.abs(h.height - b.height), path + ": band/header height difference").toBeLessThan(1);
+        expect(Math.abs(s.y - h.y - 8), path + ": sidebar top offset").toBeLessThan(1);
+        expect(Math.abs(menu.y + menu.height - h.y - h.height), path + ": menu/header bottom alignment").toBeLessThan(2);
+      }).toPass({timeout:12_000});
       await sidebar.locator(".menu ha-icon-button").first().click({trial:true});
       await page.screenshot({path:test.info().outputPath("attached-"+path.split("/")[1]+".png")});
       await writeValues(page, {...values, "native.floatingHeader":true});
