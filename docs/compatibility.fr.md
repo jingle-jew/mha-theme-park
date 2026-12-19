@@ -2,7 +2,7 @@
 
 [English](compatibility.md)
 
-La version 0.1.1 cible Home Assistant 2026.12.2, avec une couverture de compatibilité de 2026.11.3. Le [bilan de tests](testing.fr.md) distingue les combinaisons exécutées sur un vrai Core, les tests unitaires et les appareils physiques à valider.
+La version 0.2.0 cible Home Assistant 2026.12.2, avec une couverture de compatibilité de 2026.11.3. Le [bilan de tests](testing.fr.md) distingue les combinaisons exécutées sur un vrai Core, les tests unitaires et les appareils physiques à valider.
 
 | Surface | Condition de prise en charge | Repli |
 | --- | --- | --- |

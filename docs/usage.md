@@ -22,6 +22,12 @@ On the first load of the local-only preference model, MHA merges the previous de
 
 Under **Cards → Tile slider style**, choose **Native** for Home Assistant rendering, **OneUI** for a pill-shaped track or **Material** for the segmented track and vertical thumb of Material Design 3. In Material mode, gradient sliders such as color temperature retain their Home Assistant rendering.
 
+On wide screens, open **Header and tabs → Detached header** to control the header separately from the sidebar. Leave it unset to follow the sidebar, or turn it off to keep a full-width header above a floating sidebar.
+
+Enable **Global → Native pages → Floating list containers** to group supported lists such as Entities and Automations in one floating panel. Narrow screens keep the native list layout.
+
+For an image in **Background**, choose **Fill** to cover the screen or **Fit** to show the whole image at 100%. Zoom up to 300% and drag the preview or use the horizontal and vertical controls to position the image.
+
 Under **Global → Native pages**, enable to-do list styling to round lists, hide their separators and emphasize list creation.
 
 Controls display inherited values: colors, radii, borders, background opacity, blur and shadows from the active HA theme. Unchanged controls reflect observed native values when available; unknown values are not written as overrides. These indications do not create saved overrides. Native values that vary by component or configuration are identified; custom shadows retain their CSS definition in the list.

@@ -4,6 +4,10 @@ The Theme Park page-width change was checked in a loopback-only Home Assistant C
 
 [Français](testing.fr.md)
 
+## 0.2.0 validation
+
+[GitHub Actions on 1bb7da0](https://github.com/jingle-jew/mha-theme-park/actions/runs/50506376512) passed on Core 2026.11.3 and 2026.12.2 with Chromium, Firefox and WebKit. The detached header check measures all four elements in one frame with reduced motion. The original CI failure did not reproduce locally. A deliberate 4 px offset failed as expected. These checks used browsers in laboratories. Physical Companion devices and Safari remain unverified.
+
 ## Beta 15 validation — December 11, 2026
 
 E2E fixtures use v2 browser-local preferences and the registry-defined application scopes. Legacy WebSocket write commands are only used to assert rejection.

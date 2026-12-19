@@ -6,7 +6,7 @@
 
 myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. Donnez à votre interface une apparence qui vous ressemble, sans reconstruire vos dashboards, remplacer vos cartes ou écrire du YAML. Ouvrez **Theme Park** dans la barre latérale, choisissez un module et personnalisez-le.
 
-> Version stable v0.1.1 · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
+> Version stable v0.2.0 · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
 
 ## Avant et après Theme Park
 

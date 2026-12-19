@@ -2,7 +2,7 @@
 
 [Français](compatibility.fr.md)
 
-Version 0.1.1 targets Home Assistant 2026.12.2, with compatibility coverage on 2026.11.3. The [test report](testing.md) distinguishes combinations tested on real Core instances, unit tests and physical devices still to be validated.
+Version 0.2.0 targets Home Assistant 2026.12.2, with compatibility coverage on 2026.11.3. The [test report](testing.md) distinguishes combinations tested on real Core instances, unit tests and physical devices still to be validated.
 
 | Surface | Support condition | Fallback |
 | --- | --- | --- |

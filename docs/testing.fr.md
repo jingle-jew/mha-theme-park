@@ -2,6 +2,10 @@
 
 [English](testing.md)
 
+## Validation de la version 0.2.0
+
+[GitHub Actions sur 1bb7da0](https://github.com/jingle-jew/mha-theme-park/actions/runs/50506376512) a réussi sur Core 2026.11.3 et 2026.12.2 avec Chromium, Firefox et WebKit. Le test de l’en-tête détaché mesure les quatre éléments dans la même image avec les animations réduites. L’échec initial de la CI ne s’est pas reproduit en laboratoire. Un décalage volontaire de 4 px a bien fait échouer le test. Safari et les appareils physiques avec Companion restent à vérifier.
+
 ## Validation bêta 15 — 11 décembre 2026
 
 Les fixtures E2E utilisent les préférences locales v2 du navigateur et les surfaces définies par le registre. Les commandes WebSocket historiques d’écriture servent uniquement à vérifier leur rejet.

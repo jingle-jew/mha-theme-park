@@ -22,6 +22,12 @@ Au premier chargement du modèle de préférences locales, MHA fusionne les anci
 
 Dans **Cartes → Style des curseurs de tuile**, choisissez **Natif** pour le rendu Home Assistant, **OneUI** pour arrondir la piste en pilule ou **Material** pour la piste segmentée et la poignée verticale de Material Design 3. Avec Material, les curseurs à dégradé comme la température de couleur gardent leur rendu Home Assistant.
 
+Sur grand écran, ouvrez **En-tête et onglets → En-tête détachée** pour régler l’en-tête indépendamment de la barre latérale. Par défaut, il suit la barre latérale. Désactivez cette option pour conserver un en-tête pleine largeur avec une barre flottante.
+
+Activez **Global → Pages natives → Conteneurs de listes flottants** pour regrouper les listes compatibles, comme les entités et les automatisations, dans un panneau flottant. Les écrans étroits conservent la présentation native.
+
+Pour une image dans **Arrière-plan**, choisissez **Remplir** pour couvrir l’écran ou **Ajuster** pour afficher l’image entière à 100 %. Zoomez jusqu’à 300 %, puis faites glisser l’aperçu ou utilisez les réglages horizontal et vertical pour positionner l’image.
+
 Dans **Global → Pages natives**, activez **Mise en forme des listes de tâches** pour arrondir les listes, masquer leurs séparateurs et mettre en valeur la création d’une liste.
 
 Les contrôles affichent leurs valeurs héritées : couleurs, rayons, bordures, opacité du fond, flou et ombres du thème HA actif. Les contrôles non modifiés reflètent les valeurs natives observées lorsqu’elles sont disponibles. Une valeur inconnue ne devient pas une surcharge. Ces indications ne créent aucune surcharge enregistrée. Une valeur native qui varie selon les composants ou la configuration est signalée ; une ombre personnalisée conserve sa définition CSS dans la liste.

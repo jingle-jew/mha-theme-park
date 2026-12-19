@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+Your saved settings carry over from v0.1.1. Floating list containers are optional. On wide screens, the header follows the floating sidebar until you choose a different setting.
+
+### What's new
+
+- **Frame your wallpaper.** In Background, choose Fill or Fit, zoom from 100% to 300%, then drag the preview or use the position controls to keep the part of the image you want in view.
+- **Keep a full-width header with a floating sidebar.** Turn off Detached header under Header and tabs. You can also detach the header while keeping the sidebar in its native position.
+- **Float native lists on wide screens.** Enable Floating list containers under Global → Native pages to group filters and rows in one panel on pages such as Entities, Devices and Automations. Phones keep their native list controls.
+
+### Other improvements
+
+- Calendar navigation and day cards are easier to use on small screens. The mobile Settings cards option appears only where it applies.
+- Home shortcuts and Energy show your chosen background more consistently. The map keeps its controls inside the frame.
+- Chips and disabled badges follow the palette more closely. Disabled badges stay inactive.
+- **Update all** now lists eligible updates for confirmation and checks eligibility again before installation.
+
 ## 0.1.1
 
 - Custom icons in Settings keep the native circle size and label alignment on Home Assistant 2026.11 and 2026.12.
