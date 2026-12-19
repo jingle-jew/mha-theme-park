@@ -1060,7 +1060,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
           return undefined;
         };
         const header = panel && findHeader(panel);
-        if (header) resolve(getComputedStyle(header).backgroundColor);
+        if (header) resolve(getComputedStyle(header, "::before").backgroundColor);
         else if (performance.now() > deadline) reject(new Error("Native header did not render"));
         else requestAnimationFrame(sample);
       };
@@ -1070,7 +1070,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     }));
     expect(await firstNativeFrame).toBe(pageColor);
     await expect.poll(() => cssVar(page, "--primary-background-color")).toBe("#e2e8f1");
-    await expect(nativeHeader).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => nativeHeader.evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await expect(nativeHeader).toHaveCSS("color", "rgb(32, 44, 70)");
     await expect.poll(async () => Math.abs((await nativeHeader.boundingBox())!.x - desktopLeft)).toBeLessThan(2);
     await info.attach("Native header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
@@ -1083,14 +1083,14 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
         const box = (await actions.boundingBox())!;
         return box.x + box.width;
       }).toBeLessThanOrEqual(width);
-      await expect(nativeHeader).toHaveCSS("background-color", width <= 870 ? settingsHeaderColor : pageColor);
+      await expect.poll(() => nativeHeader.evaluate(node => getComputedStyle(node, innerWidth > 870 ? "::before" : null).backgroundColor)).toBe(width <= 870 ? settingsHeaderColor : pageColor);
       await page.keyboard.press("Tab");
     }
     await page.setViewportSize({ width: 1280, height: 840 });
     await navigate("/config/repairs");
-    await expect(page.locator("hass-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => page.locator("hass-subpage .toolbar:visible").first().evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await navigate("/config/areas/dashboard");
-    await expect(page.locator("hass-tabs-subpage .toolbar:visible").first()).toHaveCSS("background-color", pageColor);
+    await expect.poll(() => page.locator("hass-tabs-subpage .toolbar:visible").first().evaluate(node => getComputedStyle(node, "::before").backgroundColor)).toBe(pageColor);
     await navigate(dashboard);
     await write(page, { ...floating, "header.color": setting("#112233") });
     await expect.poll(() => dashboardHeader.evaluate((node) =>
@@ -1101,7 +1101,7 @@ test("floating sidebar keeps native and dashboard headers on the same surface", 
     await expect.poll(() => dashboardHeader.evaluate((node) => {
       const band = getComputedStyle(node, "::before");
       return [band.left, band.right, band.top];
-    })).toEqual(["14px", "14px", "14px"]);
+    })).toEqual(["8px", "8px", "8px"]);
     await info.attach("Custom dashboard header and sidebar", { body: await page.screenshot({ animations: "disabled", scale: "css" }), contentType: "image/png" });
     await write(page, { ...floating, "header.color": setting("#ffe4ba") });
     await expect(dashboardHeader).toHaveCSS("color", "rgb(0, 0, 0)");

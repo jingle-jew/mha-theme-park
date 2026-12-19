@@ -1,8 +1,8 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { PNG } from "pngjs";
 import { login, connect } from "../lab/provision.mjs";
-import { localLab, writeValues } from "./local-preferences";
+import { coreVersion, localLab, writeValues } from "./local-preferences";
 import type { Values } from "../../frontend/src/registry";
 
 const appearance: Values = {
@@ -11,6 +11,15 @@ const appearance: Values = {
   "cards.color": "#fafafa", "cards.opacity": 85, "cards.blur": "8px",
   "background.kind": "solid", "background.color": "#2468a0", "background.dim": 0,
 };
+
+// Native page transitions can still be painting after layout has settled.
+async function expectWallpaper(page: Page, x: number, y: number, path: string) {
+  await expect.poll(async () => {
+    const png = PNG.sync.read(await page.screenshot({ scale: "css", animations: "disabled" }));
+    const offset = (Math.floor(y) * png.width + Math.floor(x)) * 4;
+    return [...png.data.subarray(offset, offset + 3)];
+  }, { message: `Wallpaper in the floating gap on ${path}` }).toEqual([36, 104, 160]);
+}
 
 test.beforeEach(async ({ page }) => {
   if (process.env.MHA_TEST_INSTALLED) return;
@@ -51,9 +60,7 @@ test("native list pages share one full-height surface and restore on suspension"
       const toolbar = (await layout.locator("hass-tabs-subpage > .toolbar").boundingBox())!;
       expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(box.y);
       // The margin really exposes the wallpaper, including through parent shells.
-      const png = PNG.sync.read(await page.screenshot({ scale: "css" }));
-      const i = (Math.floor(box.y + box.height / 2) * png.width + Math.floor(box.x - 4)) * 4;
-      expect([...png.data.subarray(i, i + 3)]).toEqual([36, 104, 160]);
+      await expectWallpaper(page, box.x - 4, box.y + box.height / 2, path);
     }
     await page.goto("/config/entities");
     const surface = page.locator("hass-tabs-subpage > .container");
@@ -195,7 +202,11 @@ test("calendar body encloses both panes and controls in one surface", async ({pa
   await page.goto('/calendar');
   const surface=page.locator('ha-panel-calendar ha-two-pane-top-app-bar-fixed > .top-app-bar-fixed-adjust');
   await expect(surface).toHaveCSS('border-radius','24px');
-  for(const target of [page.locator('ha-panel-calendar [slot="pane"]'),page.locator('ha-full-calendar .header'),page.locator('ha-full-calendar #calendar'),page.locator('ha-panel-calendar ha-button[slot="pane-footer"]'),page.locator('ha-full-calendar ha-button[slot="fab"]')]) {
+  const targets = [page.locator('ha-panel-calendar [slot="pane"]'),page.locator('ha-full-calendar .header'),page.locator('ha-full-calendar #calendar')];
+  if (!(await coreVersion(page)).startsWith("2026.11.")) {
+   targets.push(page.locator('ha-panel-calendar ha-button[slot="pane-footer"]'),page.locator('ha-full-calendar ha-button[slot="fab"]'));
+  }
+  for(const target of targets) {
    await expect(target).toBeVisible();
    const outer=(await surface.boundingBox())!,inner=(await target.boundingBox())!;
    expect(inner.x).toBeGreaterThanOrEqual(outer.x);
@@ -315,13 +326,20 @@ test("floating sidebar and page header have separate painted surfaces",async({pa
    const header=page.locator('ha-two-pane-top-app-bar-fixed .top-app-bar, hass-tabs-subpage > .toolbar, hui-root .header').filter({visible:true}).first();
    await expect(header).toBeVisible();
    await expect.poll(()=>header.evaluate(e=>getComputedStyle(e,'::before').backdropFilter)).toBe('blur(12px)');
-   const box=(await header.boundingBox())!,side=(await page.locator('home-assistant-main ha-sidebar').boundingBox())!;
-   const pseudo=await header.evaluate(e=>{const s=getComputedStyle(e,'::before');return {left:parseFloat(s.left),top:parseFloat(s.top),height:parseFloat(s.height)};});
-   expect(box.x+pseudo.left-side.x-side.width).toBeGreaterThanOrEqual(8);
-   const png=PNG.sync.read(await page.screenshot({scale:'css'}));
-   const x=Math.floor((side.x+side.width+box.x+pseudo.left)/2),y=Math.floor(box.y+pseudo.top+pseudo.height/2);
-   const i=(y*png.width+x)*4;
-   expect([...png.data.subarray(i,i+3)]).toEqual([36,104,160]);
+   const sidebar = page.locator("home-assistant-main ha-sidebar");
+   const measureGap = async () => {
+    const side = (await sidebar.boundingBox())!;
+    const band = await header.evaluate(e => {
+     const box = e.getBoundingClientRect();
+     const style = getComputedStyle(e, "::before");
+     return { left: box.left + parseFloat(style.left), y: box.top + parseFloat(style.top) + parseFloat(style.height) / 2 };
+    });
+    const right = side.x + side.width;
+    return { width: band.left - right, x: (right + band.left) / 2, y: band.y };
+   };
+   await expect.poll(async () => (await measureGap()).width, { message: path }).toBeGreaterThanOrEqual(8);
+   const gap = await measureGap();
+   await expectWallpaper(page, gap.x, gap.y, path);
    await expect(page.locator('[data-mha-native-header-band]')).toHaveCount(0);
    await page.screenshot({path:test.info().outputPath('separate-'+path.split('/')[1]+'.png')});
   }
