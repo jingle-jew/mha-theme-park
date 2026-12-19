@@ -419,6 +419,8 @@ test("native map keeps its controls inside a floating container and restores nat
 
 test("Detached header can change independently of the floating sidebar", async ({page}) => {
   test.setTimeout(120_000);
+  // This test checks the final layout after navigation, independently of HA's entrance animations.
+  await page.emulateMedia({reducedMotion:"reduce"});
   const auth = await login(), ws = await connect(auth);
   try {
     await localLab(page, auth, ws);
@@ -433,12 +435,22 @@ test("Detached header can change independently of the floating sidebar", async (
       await expect(band).toBeVisible();
       await expect(band).toHaveCSS("background-color","rgb(17, 34, 51)");
       await expect(async () => {
-        const h = (await header.boundingBox())!, b = (await band.boundingBox())!, s = (await sidebar.boundingBox())!;
-        const menu = (await sidebar.locator(".menu").boundingBox())!;
-        expect(Math.abs(h.x - b.x - b.width), path + ": band/header horizontal alignment").toBeLessThan(1);
+        // Read all four rectangles in the same frame, even if HA is still laying out the drawer.
+        const elements = await Promise.all([
+          header.elementHandle(), band.elementHandle(), sidebar.elementHandle(), sidebar.locator(".menu").elementHandle(),
+        ]);
+        const {h, b, s, menu} = await page.evaluate(([header, band, sidebar, menu]) => {
+          const rect = (element: Element) => {
+            const bounds = element.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) throw new Error("Header or sidebar layout is not ready");
+            return {left:bounds.left, right:bounds.right, top:bounds.top, bottom:bounds.bottom, height:bounds.height};
+          };
+          return {h:rect(header), b:rect(band), s:rect(sidebar), menu:rect(menu)};
+        }, elements);
+        expect(Math.abs(h.left - b.right), path + ": band/header horizontal alignment").toBeLessThan(1);
         expect(Math.abs(h.height - b.height), path + ": band/header height difference").toBeLessThan(1);
-        expect(Math.abs(s.y - h.y - 8), path + ": sidebar top offset").toBeLessThan(1);
-        expect(Math.abs(menu.y + menu.height - h.y - h.height), path + ": menu/header bottom alignment").toBeLessThan(2);
+        expect(Math.abs(s.top - h.top - 8), path + ": sidebar top offset").toBeLessThan(1);
+        expect(Math.abs(menu.bottom - h.bottom), path + ": menu/header bottom alignment").toBeLessThan(2);
       }).toPass({timeout:12_000});
       await sidebar.locator(".menu ha-icon-button").first().click({trial:true});
       await page.screenshot({path:test.info().outputPath("attached-"+path.split("/")[1]+".png")});
