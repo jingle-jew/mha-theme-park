@@ -371,7 +371,7 @@ test("native map keeps its controls inside a floating container and restores nat
   const auth = await login(), ws = await connect(auth);
   try {
     await localLab(page, auth, ws);
-    await writeValues(page, appearance);
+    await writeValues(page, { ...appearance, "native.floatingHeader": false });
     await page.goto("/map/0");
     const map = page.locator("hui-map-card"), card = map.locator("#card");
     await expect(card).toHaveCSS("border-radius", "24px");
@@ -394,7 +394,10 @@ test("native map keeps its controls inside a floating container and restores nat
     await tabs.nth(1).click();
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: test.info().outputPath("map-container.png") });
-    await writeValues(page, { ...appearance, "sidebar.floating": false });
+    await writeValues(page, { ...appearance, "native.floatingHeader": true });
+    await expect(page.locator("[data-mha-native-header-band]")).toHaveCount(0);
+    await expect(card).toHaveCSS("overflow", "hidden");
+    await writeValues(page, { ...appearance, "sidebar.floating": false, "native.floatingHeader": true });
     await expect(card).not.toHaveCSS("overflow", "hidden");
     await writeValues(page, appearance);
     await expect(card).toHaveCSS("overflow", "hidden");

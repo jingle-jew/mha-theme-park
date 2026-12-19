@@ -202,7 +202,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
-    menus: has("cards.", "palette.card", "shape.fields"),
+    menus: has("cards.", "palette.card", "palette.secondaryBackground", "shape.fields"),
     native: values["native.floatingLists"] === true || values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette.primary", "palette.accent"),
     controls: has("buttons.", "shape.chips"),
     buttonSpacing: !!controlPresets[get(values, "buttons.button") ?? ""] ||
@@ -290,13 +290,41 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
       rules.push([":host(:not([disabled],[aria-disabled=true])) .badge:hover", paintWithContrast(get(values, "buttons.hover"))]);
     }
   }
-  if (flags.menus && ["ha-dropdown", "ha-generic-picker"].includes(name)) {
-    rules.push([name === "ha-dropdown" ? "#menu" : "wa-popover::part(body)", css({
-      ...surface(values, "cards", cardsNative, get(values, "palette.card")),
+  if (flags.menus) {
+    const paint = get(values, "cards.color") ?? get(values, "palette.card") ?? get(values, "palette.secondaryBackground");
+    const popup = name === "ha-dropdown" ? "#menu" :
+      name === "ha-generic-picker" || name === "ha-date-range-nav" ? "wa-popover::part(body)" :
+      name === "hui-root" ? "[data-mha-action-menu]::part(menu), [data-mha-menu] nav" : "";
+    if (popup) rules.push([popup, css({
+      ...surface(values, "cards", cardsNative, paint),
       "border-color": get(values, "cards.border"),
       "border-width": get(values, "cards.borderWidth"),
       "border-radius": get(values, "shape.fields"),
     })]);
+    // Sticky labels need a solid backing when results scroll underneath.
+    if (name === "ha-picker-combo-box" || name === "ha-list-selectable-virtualized") {
+      rules.push(["ha-section-title", css({"background-color": paint, color: paint && "var(--secondary-text-color)"})]);
+    }
+    if (name === "ha-data-table") {
+      rules.push([".group-header-row, .sticky-group-header, .mdc-data-table__header-row",
+        css({"background-color": paint})]);
+    }
+    if (name === "ha-config-integrations-dashboard" || name === "hass-tabs-subpage-data-table") {
+      rules.push([name === "ha-config-integrations-dashboard" ? ".search" : ".table-header, .narrow-header-row",
+        css({"background-color": paint, "border-color": get(values, "cards.border")})]);
+    }
+  }
+  if (name === "ha-input-search" && (flags.fields || flags.menus)) {
+    const field = get(values, "fields.style");
+    const paint = get(values, "palette.secondaryBackground") ?? get(values, "cards.color") ?? get(values, "palette.card");
+    const fill = field === "outline" ? "transparent" : field === "soft" ? soft :
+      field === "filled" ? `color-mix(in srgb,var(--primary-color) 19%,${paint ?? "var(--ha-color-form-background)"})` : paint;
+    rules.push(["wa-input::part(base)", css({"border-radius": get(values, "shape.fields")})]);
+    rules.push(["wa-input:not([disabled]):not(.invalid):not([aria-invalid=true])::part(base)", css({
+      "background-color": fill, color: fill && "var(--primary-text-color)",
+    })]);
+    rules.push([":host(:not(:focus-within)) wa-input:not([disabled]):not(.invalid):not([aria-invalid=true])::part(base)",
+      css({"border-color": get(values, "cards.border") ?? (fill && "var(--divider-color)")})]);
   }
   if ((flags.menus || flags.fields) && name === "ha-picker-combo-box") {
     rules.push([':host([mode="popover"]) ha-input-search', "padding-inline:0!important"]);
@@ -341,8 +369,10 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   const profileModes = flags.profileMode && name === "ha-theme-settings" && acrossShadow(root.host,"ha-pick-theme-row")
     ? profileModeRules + (flags.controls && (controlPresets[get(values,"buttons.button") ?? ""] || values["buttons.inactive"] !== undefined) && values["buttons.active"] === undefined
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
+  const activitySurface = values["native.activity"] === true && (name === "ha-logbook-renderer" || name === "ha-logbook-entry")
+    ? css({...cardSurfaceProperties(values), "border-color":get(values,"cards.border"), "border-width":get(values,"cards.borderWidth")}) : "";
   return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.detachedHeader) ? headerContextRules : "") +
-    (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values) : "") +
+    (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values, activitySurface) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
     (flags.frame && !mobilePhone() && (name !== "hui-root" || mainDashboard) ? `@media (min-width:871px){${frameRules(name, values)}}` : "") +
     (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +
