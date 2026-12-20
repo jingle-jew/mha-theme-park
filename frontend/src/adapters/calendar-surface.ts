@@ -6,7 +6,14 @@ import { sidebarFloatingGap } from "./sidebar";
 
 /** Paint the native two-pane body once, including its calendars and controls. */
 export function calendarSurfaceRules(root: ShadowRoot, values: Values, surface: string): string {
-  if (values["native.calendar"] !== true || mobilePhone() || !acrossShadow(root.host,"ha-panel-calendar")) return "";
+  if (values["native.calendar"] !== true || !acrossShadow(root.host,"ha-panel-calendar")) return "";
+  // On phones the individual days replace the wide two-pane surface.
+  const days = root.host.localName === "ha-full-calendar" ? `
+    :host([narrow]) #calendar .ha-fc-list-day {
+      backdrop-filter:var(--ha-card-backdrop-filter,none); ${surface}
+    }
+  ` : "";
+  if (mobilePhone()) return days;
   let rules = "";
   switch (root.host.localName) {
     case "ha-two-pane-top-app-bar-fixed": rules = `
@@ -27,5 +34,6 @@ export function calendarSurfaceRules(root: ShadowRoot, values: Values, surface: 
     case "ha-panel-calendar": rules = `ha-full-calendar { height:100%!important; min-height:0; --calendar-border-width:0; --calendar-border-radius:0; }`; break;
     case "ha-full-calendar": rules = `#calendar { background:transparent!important; border:0; border-radius:0; --fc-classic-background:transparent; }`; break;
   }
-  return rules ? `@media(min-width:871px) { ${rules} }` : "";
+  return (days ? `@media(max-width:870px) { ${days} }` : "") +
+    (rules ? `@media(min-width:871px) { ${rules} }` : "");
 }

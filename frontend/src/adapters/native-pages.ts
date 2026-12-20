@@ -363,6 +363,39 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
     case "ha-panel-calendar":
       return calendarRules(root, values) + (values["native.calendar"] === true ? paneItems(values) + `
         ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) { padding-inline:12px; }
+        /* Share the panel's mobile state across both native shadow roots. */
+        :host([mobile]) ha-two-pane-top-app-bar-fixed[data-mha-calendar-mobile] {
+          container:mha-calendar-mobile / inline-size;
+        }
+        @container mha-calendar-mobile (width > 0px) {
+          ha-icon-button[slot="actionItems"]:not([data-mha-owned]) { display:none; }
+          [data-mha-owned="calendar-refresh"]:not(wa-divider + *) { border-top:1px solid var(--divider-color); }
+          [data-mha-owned="calendar-today"] > span {
+            position:relative; display:grid; place-items:end center; box-sizing:border-box;
+            width:24px; height:23px; border:2px solid; border-radius:4px; margin-top:2px;
+            font-size:13px; line-height:14px; font-weight:700;
+            background:linear-gradient(currentColor,currentColor) 0 4px/100% 2px no-repeat;
+          }
+          [data-mha-owned="calendar-today"] > span::before,
+          [data-mha-owned="calendar-today"] > span::after {
+            content:""; position:absolute; top:-5px; left:3px; width:2px; height:6px;
+            background:currentColor; border-radius:2px;
+          }
+          [data-mha-owned="calendar-today"] > span::after { left:auto; right:3px; }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"] {
+            position:absolute; inset-inline-start:8px; top:calc(100% + var(--mha-calendar-row,44px));
+            height:40px; max-width:calc(100% - 208px); display:flex; align-items:center;
+          }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) {
+            font-size:14px; padding-inline:8px; height:34px; min-height:34px; max-width:100%;
+          }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(label) {
+            white-space:normal; line-height:1.1; overflow-wrap:anywhere;
+          }
+        }
+        @container mha-calendar-mobile (width < 355px) {
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) { font-size:13px; padding-inline:4px; }
+        }
         ha-dropdown[slot="title"]::part(menu) { padding:8px; box-sizing:border-box; text-align:start; }
         ha-dropdown[slot="title"] > ha-dropdown-item[type="checkbox"]::part(label) {
           white-space:normal; overflow-wrap:anywhere; min-width:0; line-height:1.35;
@@ -396,6 +429,10 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
         }
         .header > .controls.buttons > .today { margin:0; }
         .header > .controls.buttons > div { margin-inline-start:auto; }
+        @container mha-calendar-mobile (width > 0px) {
+          :host([narrow]) .header > .controls.buttons { min-height:40px; }
+          :host([narrow]) .header > .controls.buttons > .today { display:none; }
+        }
         :host([narrow]) #calendar:has(.ha-fc-listWeek) {
           background:transparent; border:0; --fc-classic-background:transparent;
         }
@@ -439,6 +476,7 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
           :host([narrow]) #navigation { padding-inline-end:0; }
           :host([narrow]) #actions { padding-inline-start:0; }
           :host([narrow]) #navigation .title { flex:1; padding-inline:0; text-align:center; }
+          :host([data-mha-calendar-mobile]) #navigation .title { text-align:start; padding-inline-start:8px; }
         ` : ""}
       ` : "";
     case "hui-todo-list-card":

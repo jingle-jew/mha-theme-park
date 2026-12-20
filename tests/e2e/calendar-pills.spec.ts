@@ -72,14 +72,29 @@ test("calendar navigation is ordered and independent of task styling",async({pag
   await expect(today).toBeVisible();
   await appearance(page,true);
   const title=calendar.locator(".header h1");
-  for(const width of [1280,320,390]){
-    await page.setViewportSize({width,height:840});
+  const menu=page.locator('ha-panel-calendar ha-dropdown[slot="title"] [slot="trigger"]');
+  const stamp=page.locator('[data-mha-owned="calendar-today"]');
+  for(const width of [1280,320,393,600,393]){
+    const current=width<600?stamp:today;
+    await page.setViewportSize({width,height:852});
     await expect.poll(async()=>{
-      const [a,b,c]=await Promise.all([prev.boundingBox(),today.boundingBox(),next.boundingBox()]);
-      if(width<600){
+      const [a,b,c]=await Promise.all([prev.boundingBox(),current.boundingBox(),next.boundingBox()]);
+      if(width<=600){
         const period=await title.boundingBox(),views=await calendar.locator(".header ha-button-toggle-group").boundingBox();
         if(!a||!b||!c||!period||!views)return false;
         const center=(box:typeof a)=>box.y+box.height/2;
+        if(width<600){
+          const button=await menu.boundingBox();
+          const bar=await page.locator("ha-panel-calendar .top-app-bar").boundingBox();
+          if(!button||!bar)return false;
+          const heading=await page.locator('[data-mha-owned="calendar-title"]').boundingBox();
+          return !!heading && heading.x>=48 && heading.x<85 && heading.x+heading.width<b.x &&
+            Math.abs(center(b)-center(bar))<3 && b.x>width-70 && period.y>=bar.y+bar.height &&
+            Math.abs(period.x+period.width/2-width/2)<2 && Math.abs(center(a)-center(period))<4 &&
+            Math.abs(center(c)-center(period))<4 && a.x+a.width<=period.x && period.x+period.width<=c.x &&
+            button.y>=period.y+period.height && button.x+button.width<=views.x && Math.abs(center(button)-center(views))<6 &&
+            views.x+views.width<=width;
+        }
         return Math.abs(period.x+period.width/2-width/2)<2 && a.x+a.width<=period.x+1 &&
           period.x+period.width<=c.x+1 && Math.abs(center(a)-center(period))<4 &&
           Math.abs(center(c)-center(period))<4 && b.y>=period.y+period.height &&
@@ -87,18 +102,21 @@ test("calendar navigation is ordered and independent of task styling",async({pag
       }
       return !!a&&!!b&&!!c&&a.x+a.width<=b.x+1&&b.x+b.width<=c.x+1&&Math.abs(a.y+a.height/2-b.y-b.height/2)<3&&Math.abs(c.y+c.height/2-b.y-b.height/2)<3;
     }).toBe(true);
-    await today.click();
+    await current.click();
     const initial=await title.innerText();
     await next.click();
     await expect(title).not.toHaveText(initial);
     await prev.click();
     await expect(title).toHaveText(initial);
     await next.click();
-    await today.click();
+    await current.click();
     await expect(title).toHaveText(initial);
   }
-  await page.setViewportSize({width:1280,height:840});
   await appearance(page,false,true);
+  await expect(stamp).toHaveCount(0);
+  await expect(today).toBeVisible();
+  await expect(page.locator('ha-panel-calendar ha-icon-button[slot="actionItems"]')).toBeVisible();
+  await page.setViewportSize({width:1280,height:840});
   await expect.poll(async()=> (await today.boundingBox())!.x < (await prev.boundingBox())!.x).toBe(true);
 });
 
@@ -122,6 +140,48 @@ test("calendar toggle can be saved independently in Global",async({page})=>{
   }
 });
 
+test("mobile calendar delegates refresh and keeps today's date when navigating",async({page})=>{
+  await page.setViewportSize({width:393,height:852});
+  await page.addInitScript(a=>{
+    localStorage.setItem("hassTokens",JSON.stringify(a));
+    localStorage.setItem("selectedLanguage",JSON.stringify("fr"));
+  },await login());
+  await page.goto("/calendar");
+  await appearance(page,true);
+  const panel=page.locator("ha-panel-calendar");
+  const stamp=panel.locator('[data-mha-owned="calendar-today"]');
+  await expect(panel.locator('[data-mha-owned="calendar-title"]')).toHaveText("Calendrier");
+  const day=await panel.evaluate((e:any)=>new Intl.DateTimeFormat("fr",{
+    day:"numeric",timeZone:e.hass.locale.time_zone==="server"?e.hass.config.time_zone:undefined
+  }).format(new Date()));
+  await expect(stamp).toHaveText(day);
+  await panel.locator(".header .next").click();
+  await expect(stamp).toHaveText(day);
+  const native=panel.locator('ha-icon-button[slot="actionItems"]:not([data-mha-owned])');
+  await expect(native).toBeHidden();
+  await native.evaluate(e=>e.addEventListener("click",()=>e.setAttribute("data-clicked",String(Number(e.getAttribute("data-clicked"))+1))));
+  const menu=panel.locator('ha-dropdown[slot="title"]');
+  await menu.locator('[slot="trigger"]').click();
+  const refresh=menu.locator('[data-mha-owned="calendar-refresh"]');
+  await expect(refresh).toHaveText("Actualiser");
+  const items=menu.locator("ha-dropdown-item");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  if(!await items.last().getAttribute("data-mha-owned"))await page.keyboard.press("ArrowUp");
+  await expect(refresh).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(native).toHaveAttribute("data-clicked","1");
+  await expect(refresh).toBeHidden();
+  await menu.locator('[slot="trigger"]').click();
+  await refresh.click();
+  await expect(native).toHaveAttribute("data-clicked","2");
+  await expect(refresh).toBeHidden();
+  await appearance(page,false);
+  await expect(refresh).toHaveCount(0);
+  await expect(native).toBeVisible();
+});
+
 test("mobile calendar menu keeps HA selection, color and creation action",async({page})=>{
   await page.setViewportSize({width:360,height:800});
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
@@ -135,7 +195,7 @@ test("mobile calendar menu keeps HA selection, color and creation action",async(
   await trigger.click();
   await expect(row).toBeVisible();
   await expect(check).toBeHidden();
-  await expect(menu.locator('ha-dropdown-item[type="normal"]')).toBeVisible();
+  await expect(menu.locator('ha-dropdown-item[type="normal"]:not([data-mha-owned])')).toBeVisible();
   const color=await row.locator("ha-state-icon").evaluate(e=>(e as HTMLElement).style.getPropertyValue("--icon-primary-color"));
   expect(color).toBeTruthy();
   await expect.poll(()=>row.evaluate(e=>getComputedStyle(e).getPropertyValue("--mha-calendar-color").trim())).toBe(color);
@@ -165,21 +225,8 @@ test("calendar palette follows native events and restores the original colors",a
   const token=(item:typeof rows,key:string)=>item.evaluate((e,k)=>getComputedStyle(e).getPropertyValue(k).trim(),key);
   const first=rows.first().locator("ha-state-icon");
   const native=await token(first,"--icon-primary-color");
-  const date=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(Date.now()+offset*86400000);
   const entity_id=await rows.first().evaluate((e:any)=>e.value);
-  const ws=await connect(auth);
-  try{
-    const title="Theme Park palette test";
-    const events=await page.request.get(auth.hassUrl+"/api/calendars/"+entity_id,{
-      params:{start:date(-1)+"T00:00:00Z",end:date(2)+"T00:00:00Z"},
-      headers:{Authorization:"Bearer "+auth.access_token}
-    });
-    if(!(await events.json()).some((item:{summary:string})=>item.summary===title)){
-      await ws.call({type:"call_service",domain:"calendar",service:"create_event",
-        service_data:{entity_id,start_date:date(0),end_date:date(1),summary:title}});
-      await page.reload();
-    }
-  }finally{ws.close();}
+  await ensureCalendarEvent(page,auth,entity_id);
   await expect(event).toBeVisible();
   const original=await token(event,"--fc-event-color");
   await writeValues(page,colors);
@@ -249,4 +296,50 @@ test("calendar colors are editable below States and can follow the palette again
     await expect.poll(async()=>(await read()).entries["palette.calendars@light"]).toBeUndefined();
     await expect(swatch.locator("span")).toHaveCSS("background-color","rgb(18, 52, 86)");
   }finally{ws.close();}
+});
+
+async function ensureCalendarEvent(page:Page,auth:Awaited<ReturnType<typeof login>>,entity_id:string){
+  const date=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(Date.now()+offset*86400000);
+  const ws=await connect(auth);
+  try{
+    const title="Theme Park palette test";
+    const events=await page.request.get(auth.hassUrl+"/api/calendars/"+entity_id,{
+      params:{start:date(-1)+"T00:00:00Z",end:date(2)+"T00:00:00Z"},
+      headers:{Authorization:"Bearer "+auth.access_token}
+    });
+    if(!(await events.json()).some((item:{summary:string})=>item.summary===title)){
+      await ws.call({type:"call_service",domain:"calendar",service:"create_event",
+        service_data:{entity_id,start_date:date(0),end_date:date(1),summary:title}});
+      await page.reload();
+    }
+  }finally{ws.close();}
+}
+
+test("mobile calendar days inherit card surfaces and clear overrides",async({page})=>{
+  const auth=await login();
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  await page.goto("/calendar");
+  test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy lab lacks the calendar fixture.");
+  const row=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option').first();
+  await ensureCalendarEvent(page,auth,await row.evaluate((e:any)=>e.value));
+  await page.setViewportSize({width:393,height:852});
+  await writeValues(page,{"native.calendar":true});
+  const calendar=page.locator("ha-full-calendar");
+  await calendar.locator(".header ha-button-toggle-group button").last().click();
+  const day=calendar.locator(".ha-fc-list-day").first();
+  await expect(day).toBeVisible();
+  const initial=await day.evaluate(e=>getComputedStyle(e).backgroundColor);
+  await writeValues(page,{"native.calendar":true,"cards.color":"#123456","cards.opacity":50,
+    "cards.blur":"8px","cards.shadow":"soft","cards.borderWidth":"3px","cards.border":"#abcdef"});
+  await expect(day).toHaveCSS("backdrop-filter","blur(8px)");
+  await expect(day).toHaveCSS("border-top-width","3px");
+  await expect(day).toHaveCSS("border-top-color","rgb(171, 205, 239)");
+  await expect(day).not.toHaveCSS("box-shadow","none");
+  await expect(day).not.toHaveCSS("background-color",initial);
+  await writeValues(page,{"native.calendar":true,"cards.opacity":0,"cards.blur":"0px","cards.shadow":"none","cards.borderWidth":"0px"});
+  await expect(day).toHaveCSS("border-top-width","0px");
+  await expect(day).toHaveCSS("box-shadow","none");
+  await expect(day).toHaveCSS("backdrop-filter","blur(0px)");
+  await writeValues(page,{"native.calendar":true});
+  await expect(day).toHaveCSS("background-color",initial);
 });
