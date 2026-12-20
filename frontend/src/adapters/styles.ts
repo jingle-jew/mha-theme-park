@@ -203,7 +203,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     frame: values["frame.enabled"] === true,
     dialog: has("dialog."),
     menus: has("cards.", "palette.card", "palette.secondaryBackground", "shape.fields"),
-    native: values["native.floatingLists"] === true || values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette.primary", "palette.accent"),
+    native: values["native.floatingLists"] === true || values["native.activity"] === true || values["native.history"] === true || values["native.todo"] === true || values["native.calendar"] === true || values["native.settingsIcons"] === true || values["native.settingsCards"] === true || has("palette."),
     controls: has("buttons.", "shape.chips"),
     buttonSpacing: !!controlPresets[get(values, "buttons.button") ?? ""] ||
       has("shape.buttons", "buttons.inactive", "buttons.active", "buttons.hover"),

@@ -1,4 +1,7 @@
+import { calendarColors } from "../calendar-colors";
+import type { HassElement } from "../ha";
 import type { Values } from "../registry";
+import { headerTextOn } from "./header";
 import { acrossShadow } from "./shadow";
 
 const panel = `
@@ -219,12 +222,22 @@ const navigationIcons = `
   ha-list-item-button > [slot="start"] :is(ha-svg-icon,ha-icon),
   ha-list-item-button > :is(ha-svg-icon,ha-icon)[slot="start"] { color:${accent}!important; }
 `;
-function calendarColors(root: ShadowRoot): string {
-  return [...root.querySelectorAll<HTMLElement>(calendarRow)].map((row,index) => {
-    const color = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
-    // Native calendar colors are CSS colors. Reject arbitrary declaration syntax.
-    if (!color || /[;{}]/.test(color) || !CSS.supports("color",color)) return "";
-    return `${calendarRow}:nth-of-type(${index+1}) { --mha-calendar-color:${color}; }`;
+function calendarRules(panel: ShadowRoot, values: Values, events = false): string {
+  const colors = new Map(calendarColors((panel.host as HassElement).hass,values)
+    .map(({id,override,inherited})=>[id,override ?? inherited]));
+  if (events) return [...colors].map(([id,color])=>color ? `
+    #calendar .mha-${id.replace(".","-")} {
+      --fc-event-color:${color}!important;
+      --fc-event-contrast-color:${headerTextOn(color) ?? "var(--primary-text-color)"}!important;
+    }` : "").join("\n");
+  return [...panel.querySelectorAll<HTMLElement & {value?:string}>(calendarRow)].map((row,index)=>{
+    const color = colors.get(row.value ?? "");
+    const native = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
+    const paint = color ?? native;
+    if (!paint || /[;{}]/.test(paint) || !CSS.supports("color",paint)) return "";
+    const selector = calendarRow + ":nth-of-type(" + (index + 1) + ")";
+    return (values["native.calendar"]===true ? `${selector} { --mha-calendar-color:${paint}; }` : "") +
+      (color ? `${selector} ha-state-icon { --icon-primary-color:${color}!important; }` : "");
   }).join("\n");
 }
 
@@ -348,16 +361,18 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
     case "ha-panel-todo":
       return values["native.todo"] === true ? paneItems(values) : "";
     case "ha-panel-calendar":
-      return values["native.calendar"] === true ? paneItems(values) + calendarColors(root) + `
+      return calendarRules(root, values) + (values["native.calendar"] === true ? paneItems(values) + `
         ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) { padding-inline:12px; }
         ha-dropdown[slot="title"]::part(menu) { padding:8px; box-sizing:border-box; text-align:start; }
         ha-dropdown[slot="title"] > ha-dropdown-item[type="checkbox"]::part(label) {
           white-space:normal; overflow-wrap:anywhere; min-width:0; line-height:1.35;
         }
         ha-full-calendar { --calendar-border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg)); --calendar-border-width:1px; }
-      ` : "";
-    case "ha-full-calendar":
-      return values["native.calendar"] === true && acrossShadow(host, "ha-panel-calendar") ? `
+      ` : "");
+    case "ha-full-calendar": {
+      const panelRoot = acrossShadow(host, "ha-panel-calendar")?.shadowRoot;
+      if (!panelRoot) return "";
+      return calendarRules(panelRoot, values, true) + (values["native.calendar"] === true ? `
         .navigation { gap: 4px; }
         .navigation > .prev { order: 0; }
         .navigation > .today { order: 1; margin: 0; }
@@ -402,7 +417,8 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
         :host([narrow]) #calendar .ha-fc-list-event:is(:hover,:focus-visible) {
           background-color:color-mix(in srgb,var(--primary-color) 10%,var(--ha-card-background,var(--card-background-color)));
         }
-      ` : "";
+      ` : "");
+    }
     case "ha-top-app-bar-fixed":
       return ((values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook")) ||
         (values["native.history"] === true && acrossShadow(host, "ha-panel-history"))) ? `

@@ -42,6 +42,7 @@
   "gauges.thresholdColors": {"label":"Threshold colors","group":"Gauges","type":"boolean"},
   "gauges.thickness": {"label":"Thickness","group":"Gauges","type":"number","min":4,"max":24,"suffix":"px"},
   "gauges.color": {"label":"Progress color","group":"Gauges","type":"color","modes":true},
+  "palette.calendars": {"label":"Calendars","group":"Palette","type":"colors","modes":true,"application":"frontend"},
   "palette.primary": {"label":"Primary color","group":"Palette","type":"color","modes":true,"token":"primary-color"},
   "palette.onPrimary": {"label":"Text on primary color","group":"Palette","type":"color","modes":true,"token":"text-primary-color"},
   "palette.accent": {"label":"Accent color","group":"Palette","type":"color","modes":true,"token":"accent-color"},
