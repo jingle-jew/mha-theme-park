@@ -12,6 +12,7 @@ import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { ProfileModeButtons } from "./profile-mode";
 import { SidebarTitle, DrawerPosition } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
+import { CalendarEvents } from "./calendar-events";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
 import { gaugesAvailable } from "../modules/availability";
@@ -47,6 +48,7 @@ export class Effects {
   #settingsAlerts = new SettingsAlerts();
   #recordsPeriod = new RecordsPeriod();
   #activityFade = new ActivityFade();
+  #calendarEvents = new CalendarEvents();
   #charts = new NativeCharts(() => this.#defer());
   #gauges = new NativeGauges();
   #saverLibrary?: typeof import("../screensaver/controller");
@@ -118,6 +120,8 @@ export class Effects {
       this.#presence("Settings alerts",env.values["native.collapsibleAlerts"]===true,alerts>0);
     } catch {this.#settingsAlerts.clear();this.runtime.report("Settings alerts","error");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
+    try { this.#calendarEvents.apply(watch.of("ha-full-calendar"),env.values); }
+    catch { this.runtime.report("Calendar","native fallback"); }
     const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
     this.runtime.report("Charts", !chartRequested(env.values) ? "inactive" : charts.count ? "active" : charts.fallback ? "native fallback" : "target absent");
     if (gaugesAvailable) {
@@ -245,6 +249,7 @@ export class Effects {
   }
 
   #clear(): void {
+    this.#calendarEvents.apply(new Set(),{});
     this.#charts.clear();
     this.#gauges.clear();
     this.#recordsPeriod.clear();

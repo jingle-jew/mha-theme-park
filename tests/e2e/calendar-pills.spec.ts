@@ -152,3 +152,101 @@ test("mobile calendar menu keeps HA selection, color and creation action",async(
   if(await trigger.getAttribute("aria-expanded")==="false")await trigger.click();
   await expect(check).toBeVisible();
 });
+
+test("calendar palette follows native events and restores the original colors",async({page})=>{
+  const auth=await login();
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+  await page.goto("/calendar");
+  test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy calendar components retain native fallback.");
+  const rows=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option');
+  await expect(rows.first()).toBeVisible();
+  const event=page.locator('ha-full-calendar #calendar [style*="--fc-event-color:"]').filter({hasText:'Theme Park palette test'}).first();
+  const colors={"palette.primary":"#122334","palette.accent":"#fedcba"};
+  const token=(item:typeof rows,key:string)=>item.evaluate((e,k)=>getComputedStyle(e).getPropertyValue(k).trim(),key);
+  const first=rows.first().locator("ha-state-icon");
+  const native=await token(first,"--icon-primary-color");
+  const date=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(Date.now()+offset*86400000);
+  const entity_id=await rows.first().evaluate((e:any)=>e.value);
+  const ws=await connect(auth);
+  try{
+    const title="Theme Park palette test";
+    const events=await page.request.get(auth.hassUrl+"/api/calendars/"+entity_id,{
+      params:{start:date(-1)+"T00:00:00Z",end:date(2)+"T00:00:00Z"},
+      headers:{Authorization:"Bearer "+auth.access_token}
+    });
+    if(!(await events.json()).some((item:{summary:string})=>item.summary===title)){
+      await ws.call({type:"call_service",domain:"calendar",service:"create_event",
+        service_data:{entity_id,start_date:date(0),end_date:date(1),summary:title}});
+      await page.reload();
+    }
+  }finally{ws.close();}
+  await expect(event).toBeVisible();
+  const original=await token(event,"--fc-event-color");
+  await writeValues(page,colors);
+  await expect.poll(()=>token(first,"--icon-primary-color")).toBe("#122334");
+  await expect.poll(()=>token(event,"--fc-event-color")).toBe("#122334");
+  await expect.poll(()=>token(event,"--fc-event-contrast-color")).toBe("white");
+  await expect(event).toHaveCSS("background-color","rgb(18, 35, 52)");
+  await writeValues(page,{...colors,"palette.calendars@light":{[entity_id]:"#ffccbb"}});
+  await expect(event).toHaveCSS("background-color","rgb(255, 204, 187)");
+  await expect.poll(()=>token(first,"--icon-primary-color")).toBe("#ffccbb");
+  await expect.poll(()=>token(event,"--fc-event-contrast-color")).toBe("black");
+  await writeValues(page,{...colors,"module.palette.suspended":true});
+  await expect.poll(()=>token(event,"--fc-event-color")).toBe(original);
+  await expect(event).not.toHaveClass(/mha-calendar-/);
+  await writeValues(page,colors);
+  await expect(event).toHaveCSS("background-color","rgb(18, 35, 52)");
+  await expect(rows.first().locator('[part="checkbox"]')).toBeVisible();
+  if(await rows.count()>1){
+    const second=rows.nth(1).locator("ha-state-icon");
+    await expect.poll(()=>token(second,"--icon-primary-color")).not.toBe("#122334");
+    const secondColor=await token(second,"--icon-primary-color");
+    await rows.first().click();
+    await expect.poll(()=>token(second,"--icon-primary-color")).toBe(secondColor);
+    await rows.first().click();
+  }
+  await writeValues(page,{...colors,"native.calendar":true});
+  await expect(rows.first()).toHaveCSS("color","rgb(18, 35, 52)");
+  await page.setViewportSize({width:390,height:844});
+  const mobile=page.locator('ha-dropdown[slot="title"] ha-dropdown-item[type="checkbox"] ha-state-icon').first();
+  await expect.poll(()=>token(mobile,"--icon-primary-color")).toBe("#122334");
+  await writeValues(page,{});
+  await expect.poll(()=>token(mobile,"--icon-primary-color")).toBe(native);
+  await expect.poll(()=>token(event,"--fc-event-color")).toBe(original);
+});
+
+test("calendar colors are editable below States and can follow the palette again",async({page})=>{
+  const auth=await login(),ws=await connect(auth);
+  try{
+    const {read}=await localLab(page,auth,ws);
+    await writeValues(page,{"palette.primary":"#123456"});
+    await page.goto("/mha-theme-park/palette");
+    const editor=page.locator("mha-theme-park-editor");
+    const section=editor.locator('[data-section="section.states"] + [data-section="section.calendars"]');
+    await expect(section.locator("h3")).toHaveText("Calendriers");
+    const row=section.locator("[data-setting]").first();
+    const id=(await row.getAttribute("data-setting"))!;
+    const swatch=row.locator("button.visual-color-swatch");
+    await expect(swatch.locator("span")).toHaveCSS("background-color","rgb(18, 52, 86)");
+    await swatch.click();
+    await expect(editor.getByRole("group",{name:"Calendriers",exact:true}).locator(".color-palette-swatch")).toHaveCount(12);
+    await editor.locator("#native-color-picker").fill("#bb3344");
+    await editor.getByRole("button",{name:"Appliquer",exact:true}).click();
+    for(const mode of ["light","dark"])
+      await expect.poll(async()=>(await read()).entries["palette.calendars@"+mode]?.value).toEqual({[id]:"#bb3344"});
+    await page.goto("/calendar");
+    if(!(await coreVersion(page)).startsWith("2026.11.")){
+      const icon=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option ha-state-icon');
+      await expect.poll(()=>icon.evaluateAll((icons,key)=>{
+        const match=icons.find((i:any)=>i.stateObj.entity_id===key);
+        return match && getComputedStyle(match).getPropertyValue("--icon-primary-color").trim();
+      },id)).toBe("#bb3344");
+    }
+    await page.goto("/mha-theme-park/palette");
+    await page.setViewportSize({width:390,height:844});
+    await swatch.click();
+    await editor.getByRole("button",{name:"Suivre la palette",exact:true}).click();
+    await expect.poll(async()=>(await read()).entries["palette.calendars@light"]).toBeUndefined();
+    await expect(swatch.locator("span")).toHaveCSS("background-color","rgb(18, 52, 86)");
+  }finally{ws.close();}
+});

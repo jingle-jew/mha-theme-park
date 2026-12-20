@@ -1,3 +1,4 @@
+import { calendarColors, calendarKey, calendarPalette } from "../calendar-colors";
 import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyle } from "../adapters/gauges/classification";
 import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
@@ -8,7 +9,7 @@ import { Draft } from "../draft";
 import { AutoSaveQueue } from "../autosave";
 import { isDashboard, navigate, type Hass } from "../ha";
 import { getDocument, resolveDevice, resolveDeviceRaw, deviceScope, sameKey, type DocumentKey } from "../preferences";
-import { definitions, setting, validValue, type Application, type Definition, type Mode, type Value, type Values } from "../registry";
+import { definitions, setting, validValue, type Application, type PreferenceMap, type Definition, type Mode, type Value, type Values } from "../registry";
 import { availableModuleIds, moduleOf, modules, owns, suspensionKey, visualKeys, type ModuleId } from "../modules/registry";
 import { exportYaml, makePreset, parsePreset, planImport, type Preset, type TransferChange } from "../modules/transfer";
 import { cssNameForKey, validCssName } from "../advanced/validation";
@@ -211,7 +212,7 @@ class ThemeParkEditor extends LitElement {
   #clockPreviewTimer?: number;
   #unsubscribeLanguage?: ()=>void;
   #yamlExpanded = false;
-  #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string; seed?:boolean} |
+  #dialog?: {kind:"color"; key:string; def:Definition; raw:string; inherited:string; seed?:boolean; calendarId?:string; calendarSwatches?:string[]} |
     {kind:"confirm"; title:string; message:string; action:()=>void} |
     {kind:"demo"} |
     {kind:"palette";id:string;actor:string;name:string;original:string} |
@@ -266,10 +267,14 @@ class ThemeParkEditor extends LitElement {
         },!state.name.trim()||state.name.trim()===state.original,true)}
       `;
     }else if(state?.kind==="color"){
-      title=settingLabel(state.key,state.def.label);
+      title=state.calendarId ? state.def.label : settingLabel(state.key,state.def.label);
       const resolved=parseHexColor(state.raw)??parseHexColor(displayColor(state.inherited)??"");
       const rgb=resolved?.rgb??[0,0,0] as Rgb;
       const alpha=resolved?.alpha??255;
+      const applyColor=(value?:string)=>{
+        if(state.calendarId)this.#setCalendarColor(state.calendarId,value);
+        else this.#set(state.key,state.def,value);
+      };
       const activeStyle=getComputedStyle(this);
       const palette=paletteSwatches(definitions,token=>activeStyle.getPropertyValue("--"+token));
       const selectedColor=resolved?formatHexColor(rgb,255):undefined;
@@ -287,6 +292,14 @@ class ThemeParkEditor extends LitElement {
           <input id="native-color-picker" type="color" aria-label=${t("ui.open_native_color_picker")} title=${t("ui.open_native_color_picker")}
             .value=${formatHexColor(rgb,255)} @input=${nativeColor} @change=${nativeColor}>
         </div>
+        ${state.calendarSwatches?.length?html`<div class="color-palette" role="group" aria-label=${t("section.calendars")}>
+          <span class="color-palette-label">${t("section.calendars")}</span>
+          <div class="color-palette-swatches">${state.calendarSwatches.map(color=>html`
+            <button type="button" class="color-palette-swatch" title=${color} aria-label=${color}
+              aria-pressed=${selectedColor===color} @click=${()=>change(formatHexColor(parseHexColor(color)!.rgb,alpha))}>
+              <span style=${styleMap({backgroundColor:color})}></span>
+            </button>`)}</div>
+        </div>`:nothing}
         ${palette.length?html`<div class="color-palette" role="group" aria-label=${t("ui.active_palette")}>
           <span class="color-palette-label">${t("ui.active_palette")}</span>
           <div class="color-palette-swatches">${palette.map(item=>html`
@@ -301,9 +314,9 @@ class ThemeParkEditor extends LitElement {
           @alpha-changed=${(event:CustomEvent<{value:number}>)=>change(formatHexColor(rgb,event.detail.value))}></mha-color-sliders>
       </div>`;
       actions=html`
-          ${state.key.split("@")[0]==="charts.color"?nativeButton(this.#ui,t("ui.follow_palette"),()=>{this.#set(state.key,state.def,undefined);this.#closeDialog();}):nothing}
+          ${state.calendarId || state.key.split("@")[0]==="charts.color"?nativeButton(this.#ui,t("ui.follow_palette"),()=>{applyColor();this.#closeDialog();}):nothing}
           ${nativeButton(this.#ui,t("ui.cancel"),this.#closeDialog)}
-          ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed){const next=formatHexColor(parseHexColor(state.raw)!.rgb,255);if(next!==this.#seed)this.#generatedPalette=undefined;this.#seed=next;}else this.#set(state.key,state.def,state.raw);}this.#closeDialog();},!state.raw,true)}
+          ${nativeButton(this.#ui,t("ui.apply"),()=>{if(state.raw){if(state.seed){const next=formatHexColor(parseHexColor(state.raw)!.rgb,255);if(next!==this.#seed)this.#generatedPalette=undefined;this.#seed=next;}else applyColor(state.raw);}this.#closeDialog();},!state.raw,true)}
       `;
 
     }
@@ -636,6 +649,19 @@ class ThemeParkEditor extends LitElement {
     return card(this.#ui,html`<div class="module-card-content">${content}</div>${actions&&actions!==nothing?html`<div class="card-actions mha-card-actions">${actions}</div>`:nothing}`);
   }
 
+  #setCalendarColor(id:string,value?:string) {
+    const profile=this.#draft().document;
+    const def=definitions[calendarKey]!;
+    // Update only the selected entity in each mode, preserving other differences.
+    for(const mode of this.#mode ? [this.#mode] : ["light","dark"] as const){
+      const key=calendarKey+"@"+mode;
+      const next={...(profile.entries[key]?.value as PreferenceMap | undefined)};
+      if(value===undefined)delete next[id];
+      else next[id]=value;
+      this.#set(key,def,Object.keys(next).length ? next : undefined);
+    }
+  }
+
   #palette(draft: Draft, values: Values, mode: Mode) {
     const selected = (preset: Values) => Object.entries(preset).every(([key, value]) => values[key] === value);
     const apply = (light: Values, dark: Values) => {
@@ -945,7 +971,28 @@ class ThemeParkEditor extends LitElement {
         </div><span class="preset-name">${label}</span>`,faceOf(saverValues)===id,()=>this.#set("screensaver.clockStyle",definitions["screensaver.clockStyle"]!,id));
       })}</div>
     </div>`;
-    const sectionFields=(spec:SettingsCard)=>visibleSections(spec,visibility).map(part=>html`<div class="settings-subsection" data-section=${part.title}>
+    const calendarSection=()=>{
+      const items=calendarColors(hass,values);
+      if(!items.length)return nothing;
+      return html`<div class="settings-subsection" data-section="section.calendars">
+        <h3>${t("section.calendars")}</h3>
+        <div class="native-settings">${items.map(({id,label,override,inherited})=>{
+          const def:Definition={type:"color",label,group:"Palette"};
+          const fallback=inherited ?? t("ui.native");
+          return html`<div class="section-field">${controlRow({
+            ui:this.#ui,hass,id,def,label,dashboards:board,inherited:fallback,
+            entry:override ? {value:override,apply:"frontend"} : undefined,
+            openColor:()=>{
+              this.#dialog={kind:"color",key:id,calendarId:id,calendarSwatches:calendarPalette(values),def,raw:override ?? "",inherited:fallback};
+              this.requestUpdate();
+            },
+            set:value=>this.#setCalendarColor(id,typeof value==="string"?value:undefined),
+            invalid:()=>{},
+          })}</div>`;
+        })}</div>
+      </div>`;
+    };
+    const sectionFields=(spec:SettingsCard)=>visibleSections(spec,visibility).map(part=>part.title==="section.calendars" ? calendarSection() : html`<div class="settings-subsection" data-section=${part.title}>
       <h3>${t(part.title)}</h3><div class="native-settings">${part.rows.map(r=>html`<div class="section-field" ?data-child=${r.child===true}>${field(r.key,definitions[r.key]!,rowLabel(r))}</div>`)}</div></div>`);
     const saverCards=sectionCards.screensaver!;
     const saverSettings=()=>html`

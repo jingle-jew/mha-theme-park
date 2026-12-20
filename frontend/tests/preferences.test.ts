@@ -145,7 +145,7 @@ describe("differential preferences", () => {
 
   it("generates contrasting text and independent light and dark palettes from valid seeds", () => {
     expect(generatePalette("transparent", "light")).toBeUndefined();
-    const roles = Object.keys(definitions).filter((key) => key.startsWith("palette.")).sort();
+    const roles = Object.keys(definitions).filter((key) => key.startsWith("palette.") && definitions[key]?.type==="color").sort();
     const luminance = (hex: string) => {
       const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
         .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
