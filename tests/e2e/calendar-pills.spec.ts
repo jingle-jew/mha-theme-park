@@ -473,7 +473,11 @@ test.describe("phone time grid",()=>{
     const first=grid.locator(".slots").getByText("first",{exact:true}).locator("..");
     const second=grid.locator(".slots").getByText("second",{exact:true}).locator("..");
     await expect(first).toBeVisible();
-    const a=await first.boundingBox(),b=await second.boundingBox();
+    await expect(second).toBeVisible();
+    // Read both lanes in one frame while the week may still be sliding.
+    const [a,b]=await first.or(second).evaluateAll(buttons=>
+      buttons.map(button=>button.getBoundingClientRect().toJSON())
+    );
     expect(a!.height).toBeCloseTo(102,0);
     expect(b!.y-a!.y).toBeCloseTo(68,0);
     expect(a!.x+a!.width).toBeLessThanOrEqual(b!.x+1);
@@ -524,7 +528,9 @@ test.describe("phone period navigation",()=>{
     await expect(heading).toBeVisible();
     for(let i=0;i<4;i++){
       await views.nth(i).tap();
-      await expect(views.nth(i)).toHaveAttribute("aria-pressed","true");
+      // HA 2026.11 does not expose aria-pressed on the inner button.
+      const view=await views.nth(i).evaluate(button=>(button as HTMLButtonElement).value);
+      await expect.poll(()=>calendar.evaluate((h:any)=>h.calendar.view.type)).toBe(view);
       await expect(calendar.locator(".header .next")).toBeHidden();
       await expect(calendar.locator(".header .prev")).toBeHidden();
       await expect(native).toBeHidden();
