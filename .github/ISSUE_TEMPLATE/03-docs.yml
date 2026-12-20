@@ -1,0 +1,30 @@
+name: Documentation issue
+description: Flag missing, outdated or unclear instructions in English or French.
+title: '[Docs] '
+body:
+- type: markdown
+  attributes:
+    value: Search existing issues first. You can write in English or French. Remove tokens, private URLs,
+      entity IDs and personal details from text and screenshots. Report vulnerabilities privately following
+      [SECURITY.md](https://github.com/jingle-jew/mha-theme-park/blob/main/SECURITY.md).
+- type: input
+  id: page
+  attributes:
+    label: Page and section
+    description: Link to the public documentation or name the file, language and heading.
+  validations:
+    required: true
+- type: textarea
+  id: issue
+  attributes:
+    label: What needs clarification?
+    description: Describe what is missing, confusing or incorrect.
+  validations:
+    required: true
+- type: textarea
+  id: context
+  attributes:
+    label: Suggested correction
+    description: Share proposed wording or a link to a relevant reference.
+  validations:
+    required: false

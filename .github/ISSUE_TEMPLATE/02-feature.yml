@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a new capability or an improvement to an existing module.
+title: '[Feature] '
+body:
+- type: markdown
+  attributes:
+    value: Search existing issues first. You can write in English or French. Remove tokens, private URLs,
+      entity IDs and personal details from text and screenshots. Report vulnerabilities privately following
+      [SECURITY.md](https://github.com/jingle-jew/mha-theme-park/blob/main/SECURITY.md).
+- type: textarea
+  id: problem
+  attributes:
+    label: Use case
+    description: What are you trying to do in Home Assistant? Where do you run into a limitation?
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: Proposed behavior
+    description: Describe the change and give an example of how you would use it.
+  validations:
+    required: true
+- type: textarea
+  id: context
+  attributes:
+    label: Alternatives and examples
+    description: Share workarounds, sketches or examples that illustrate your idea.
+  validations:
+    required: false
