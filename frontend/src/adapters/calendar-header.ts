@@ -1,3 +1,5 @@
+import { phonePeriod } from "./calendar-swipe";
+import { mobilePhone } from "./header";
 import type { Hass } from "../ha";
 
 type Action = HTMLElement & { path?: string; label?: string };
@@ -38,6 +40,7 @@ export class CalendarHeader {
 
     const heading = owned("span", "calendar-title", "title");
     heading.textContent = title;
+    const clearPeriod = mobilePhone() ? phonePeriod(header, heading) : undefined;
     const button: Action = owned("ha-icon-button", "calendar-today", "actionItems");
     button.label = label;
     const stamp = document.createElement("span");
@@ -56,7 +59,15 @@ export class CalendarHeader {
     menu.addEventListener("wa-select", select);
 
     const day = new Intl.DateTimeFormat(hass?.language, { day: "numeric", timeZone: zone });
+    // Share the existing midnight refresh with the phone agenda.
+    const agenda = mobilePhone() ? owned("style", "calendar-agenda-date") : undefined;
+    if (agenda) calendar?.shadowRoot?.append(agenda);
+    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
     const updateDay = () => {
+      if (agenda) {
+        const rule = `:is(#calendar,[data-mha-owned="continuous-agenda"]) .ha-fc-list-day-header[data-date="${date.format(new Date())}"] { --mha-agenda-today:"${CSS.escape(label)}"; }`;
+        if (agenda.textContent !== rule) agenda.textContent = rule;
+      }
       const value = day.format(new Date());
       if (stamp.textContent !== value) stamp.textContent = value;
     };
@@ -74,12 +85,14 @@ export class CalendarHeader {
     menu.insertBefore(item, menu.querySelector("wa-divider + ha-dropdown-item"));
     pane.setAttribute("data-mha-calendar-mobile", "");
     this.#active = { panel, today, refresh, menu, locale, dispose() {
+      clearPeriod?.();
       observer.disconnect();
       menu.removeEventListener("wa-select", select);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", updateDay);
       pane.removeAttribute("data-mha-calendar-mobile");
       menu.style.removeProperty("--mha-calendar-row");
+      agenda?.remove();
       heading.remove();
       button.remove();
       item.remove();

@@ -370,6 +370,10 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
         @container mha-calendar-mobile (width > 0px) {
           ha-icon-button[slot="actionItems"]:not([data-mha-owned]) { display:none; }
           [data-mha-owned="calendar-refresh"]:not(wa-divider + *) { border-top:1px solid var(--divider-color); }
+          [data-mha-owned="calendar-title"][aria-live] {
+            display:block; max-width:calc(100cqw - 136px); line-height:1.15;
+            font-size:clamp(16px,5cqw,20px); white-space:normal; text-wrap:balance;
+          }
           [data-mha-owned="calendar-today"] > span {
             position:relative; display:grid; place-items:end center; box-sizing:border-box;
             width:24px; height:23px; border:2px solid; border-radius:4px; margin-top:2px;
@@ -430,6 +434,7 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
         .header > .controls.buttons > .today { margin:0; }
         .header > .controls.buttons > div { margin-inline-start:auto; }
         @container mha-calendar-mobile (width > 0px) {
+          :host([narrow]) .header[data-mha-period] > .controls:not(.buttons) { display:none; }
           :host([narrow]) .header > .controls.buttons { min-height:40px; }
           :host([narrow]) .header > .controls.buttons > .today { display:none; }
         }

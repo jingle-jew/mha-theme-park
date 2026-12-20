@@ -343,3 +343,315 @@ test("mobile calendar days inherit card surfaces and clear overrides",async({pag
   await writeValues(page,{"native.calendar":true});
   await expect(day).toHaveCSS("background-color",initial);
 });
+
+test.describe("phone agenda",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)"});
+  test("list cards preserve native event buttons and keep the header in place",async({page})=>{
+    const auth=await login();
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+    await page.goto("/calendar");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy lab lacks the calendar fixture.");
+    const row=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option').first();
+    await ensureCalendarEvent(page,auth,await row.evaluate((e:any)=>e.value));
+    await page.setViewportSize({width:393,height:852});
+    await writeValues(page,{"native.calendar":true});
+    const today=page.locator('[data-mha-owned="calendar-today"]');
+    await expect(today).toBeVisible();
+    const header=await today.boundingBox();
+    const calendar=page.locator("ha-full-calendar");
+    await calendar.locator(".header ha-button-toggle-group button").last().click();
+    const event=calendar.locator('[data-mha-owned="continuous-agenda"] button.ha-fc-list-event').first();
+    await expect(event).toHaveCSS("background-image",/linear-gradient/);
+    expect(await event.evaluate(e=>e.tabIndex)).toBe(0);
+    const title=await event.locator(".ha-fc-list-event-title").boundingBox();
+    const time=await event.locator(".ha-fc-list-event-time").boundingBox();
+    expect(title!.y+title!.height).toBeLessThanOrEqual(time!.y);
+    expect(await today.boundingBox()).toEqual(header);
+    await writeValues(page,{"native.calendar":true,"cards.borderWidth":"3px","cards.blur":"8px"});
+    await expect(event).toHaveCSS("border-top-width","3px");
+    await expect(event).toHaveCSS("backdrop-filter","blur(8px)");
+    await writeValues(page,{});
+    await expect(event).toHaveCount(0);
+    await expect(calendar.locator('#calendar .ha-fc-list-event[role="button"]').first()).toHaveCSS("background-image","none");
+    await expect(calendar.locator('[data-mha-owned="calendar-agenda-date"]')).toHaveCount(0);
+  });
+});
+
+test.describe("phone month",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",timezoneId:"America/Toronto",hasTouch:true});
+  test("keeps the month open, delegates event details and restores native date clicks",async({page})=>{
+    const auth=await login();
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+    await page.goto("/calendar");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy lab lacks the calendar fixture.");
+    const row=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option').first();
+    await ensureCalendarEvent(page,auth,await row.evaluate((e:any)=>e.value));
+    await page.setViewportSize({width:393,height:852});
+    await appearance(page,true);
+    const cal=page.locator("ha-full-calendar");
+    const views=cal.locator(".header ha-button-toggle-group button");
+    const today=page.locator('[data-mha-owned="calendar-today"]');
+    await expect(today).toBeVisible();
+    const header=await today.boundingBox();
+    await views.first().click();
+    const agenda=cal.locator('[data-mha-owned="month-agenda"]');
+    const dates=cal.locator('[data-mha-owned="month-date"]:visible');
+    await expect(agenda).toBeVisible();
+    await expect.poll(()=>dates.count()).toBeGreaterThanOrEqual(28);
+    expect(await today.boundingBox()).toEqual(header);
+    const other=dates.locator('..').filter({hasNot:page.locator('[aria-pressed="true"]')}).first();
+    const target=await other.getAttribute("data-date");
+    await other.locator("button[data-mha-owned]").tap();
+    await expect(agenda.locator("h2")).toContainText(String(Number(target!.slice(-2))));
+    await expect(cal.locator(`[data-date="${target}"] button[data-mha-owned]`)).toHaveAttribute("aria-pressed","true");
+    await swipePeriod(page,-140);
+    await expect(cal.locator(".ha-fc-dayGridMonth")).toBeVisible();
+    await today.click();
+    await expect(cal.locator('[aria-current="date"] [aria-pressed="true"]')).toBeVisible();
+    const fixtureDay=()=>cal.evaluate((h:any)=>h.calendar.getEvents()
+      .find((e:any)=>e.title==="Theme Park palette test")?.startStr.slice(0,10));
+    await expect.poll(fixtureDay).toBeTruthy();
+    const fixture=cal.locator(`[data-date="${await fixtureDay()}"] button[data-mha-owned]`);
+    await expect(fixture.locator("i").first()).toBeVisible();
+    await fixture.tap();
+    const event=agenda.getByText("Theme Park palette test").first();
+    await expect(event).toBeVisible();
+    await event.click();
+    await expect(page.locator("dialog-calendar-event-detail").getByText("Theme Park palette test")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await views.last().click();
+    await expect(agenda).toHaveCount(0);
+    await views.first().click();
+    await expect(agenda).toBeVisible();
+    await page.setViewportSize({width:1100,height:800});
+    await expect(agenda).toHaveCount(0);
+    await expect(cal.locator("[data-mha-owned=month-date]")).toHaveCount(0);
+    await page.setViewportSize({width:360,height:640});
+    await expect(agenda).toBeVisible();
+    await expect(cal).toHaveCSS("overflow-y","auto");
+    await appearance(page,false);
+    await expect(agenda).toHaveCount(0);
+    await expect(dates).toHaveCount(0);
+    await cal.locator('[role="cell"][data-date]').first().click();
+    await expect.poll(()=>cal.evaluate((h:any)=>h.calendar.view.type)).toBe("dayGridDay");
+  });
+});
+
+test.describe("phone time grid",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true});
+  test("keeps HA navigation, lays out timed events and restores the native week",async({page})=>{
+    const auth=await login();
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+    await page.goto("/calendar");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy lab lacks the calendar fixture.");
+    await page.setViewportSize({width:393,height:852});
+    await appearance(page,true);
+    const cal=page.locator("ha-full-calendar");
+    const views=cal.locator(".header ha-button-toggle-group button");
+    const today=page.locator('[data-mha-owned="calendar-today"]');
+    const grid=cal.locator('[data-mha-owned="time-grid"]');
+    await expect(today).toBeVisible();
+    const header=await today.boundingBox();
+    await views.nth(1).tap();
+    await expect(grid.locator(".slots")).toHaveCount(7);
+    await expect(grid.locator(".now")).toHaveCount(1);
+    await expect(cal.locator("#calendar")).toBeHidden();
+    expect(await today.boundingBox()).toEqual(header);
+    await swipePeriod(page,-140);
+    await expect(grid.locator(".now")).toHaveCount(0);
+    await today.tap();
+    await expect(grid.locator(".now")).toHaveCount(1);
+    const date=await grid.locator("time[aria-current=date]").getAttribute("datetime");
+    // These exist in the browser's FullCalendar instance only.
+    await cal.evaluate((h:any,d)=>{
+      for(const [title,start,end] of [["first","09:00","10:30"],["second","10:00","11:00"]]){
+        h.calendar.addEvent({title,start:d+"T"+start,end:d+"T"+end,allDay:false,color:"#ffcc00"});
+      }
+      h.calendar.addEvent({title:"all-day fixture",start:d,allDay:true,color:"#ffcc00"});
+    },date);
+    await expect(grid.locator(".dates").getByText("all-day fixture")).toHaveCount(1);
+    const first=grid.locator(".slots").getByText("first",{exact:true}).locator("..");
+    const second=grid.locator(".slots").getByText("second",{exact:true}).locator("..");
+    await expect(first).toBeVisible();
+    const a=await first.boundingBox(),b=await second.boundingBox();
+    expect(a!.height).toBeCloseTo(102,0);
+    expect(b!.y-a!.y).toBeCloseTo(68,0);
+    expect(a!.x+a!.width).toBeLessThanOrEqual(b!.x+1);
+    await views.nth(2).tap();
+    await expect(grid.locator(".slots")).toHaveCount(1);
+    await expect(first).toBeVisible();
+    expect((await first.boundingBox())!.width).toBeGreaterThan(120);
+    expect(await today.boundingBox()).toEqual(header);
+    await views.last().tap();
+    await expect(grid).toHaveCount(0);
+    await views.nth(1).tap();
+    await expect(grid).toBeVisible();
+    await page.setViewportSize({width:1100,height:800});
+    await expect(grid).toHaveCount(0);
+    await page.setViewportSize({width:360,height:640});
+    await expect(grid).toBeVisible();
+    await appearance(page,false);
+    await expect(grid).toHaveCount(0);
+    await expect(cal.locator(".ha-fc-dayGridWeek")).toBeVisible();
+  });
+});
+
+// Dispatch on visible calendar content, including scrollable time columns.
+async function swipePeriod(page:Page,dx:number,dy=0){
+  await page.locator("ha-full-calendar").evaluate((host,{dx,dy})=>{
+    const root=host.shadowRoot!;
+    const surface=root.querySelector('.hours,[data-mha-owned="continuous-agenda"]') ?? root.querySelector("#calendar")!;
+    const point=(x:number,y:number)=>({clientX:x,clientY:y});
+    const start=point(180,300),end=point(180+dx,300+dy);
+    for(const type of ["touchstart","touchmove","touchend"]){
+      const e=new Event(type,{bubbles:true,cancelable:true,composed:true});
+      Object.assign(e,{touches:type==="touchend"?[]:[type==="touchstart"?start:end],changedTouches:[end]});
+      surface.dispatchEvent(e);
+    }
+  },{dx,dy});
+}
+
+test.describe("phone period navigation",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true,viewport:{width:320,height:720}});
+  test("moves the localized period into the bar and swipes in all four views",async({page})=>{
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+    await page.goto("/calendar");
+    await appearance(page,true);
+    const heading=page.locator('[data-mha-owned="calendar-title"]');
+    const calendar=page.locator("ha-full-calendar");
+    const views=calendar.locator(".header ha-button-toggle-group button");
+    const native=calendar.locator(".header h1");
+    await expect(heading).toBeVisible();
+    for(let i=0;i<4;i++){
+      await views.nth(i).tap();
+      await expect(views.nth(i)).toHaveAttribute("aria-pressed","true");
+      await expect(calendar.locator(".header .next")).toBeHidden();
+      await expect(calendar.locator(".header .prev")).toBeHidden();
+      await expect(native).toBeHidden();
+      const title=(await native.textContent())!.trim();
+      await expect(heading).toHaveText(title);
+      await swipePeriod(page,-20);
+      await swipePeriod(page,60,130);
+      await expect(heading).toHaveText(title);
+      await swipePeriod(page,-140);
+      await expect(heading).not.toHaveText(title);
+      await expect(heading).toHaveText((await native.textContent())!.trim());
+      await swipePeriod(page,140);
+      await expect(heading).toHaveText(title);
+    }
+    await heading.press("ArrowRight");
+    await heading.press("ArrowLeft");
+    await appearance(page,false);
+    await expect(heading).toHaveCount(0);
+    await expect(native).toBeVisible();
+    await expect(calendar.locator(".header .prev")).toBeVisible();
+    await expect(calendar.locator(".header .next")).toBeVisible();
+  });
+});
+
+test.describe("continuous phone agenda",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true});
+  test("extends both ends, keeps the reading position and returns to today",async({page})=>{
+    const auth=await login();
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
+    await page.goto("/calendar");
+    test.skip((await coreVersion(page)).startsWith("2026.11."),"Legacy lab lacks the calendar fixture.");
+    const row=page.locator('ha-panel-calendar [slot="pane"] > ha-list-item-option').first();
+    await ensureCalendarEvent(page,auth,await row.evaluate((e:any)=>e.value));
+    await page.setViewportSize({width:393,height:852});
+    await appearance(page,true);
+    const cal=page.locator("ha-full-calendar");
+    const views=cal.locator(".header ha-button-toggle-group button");
+    await views.last().tap();
+    const list=cal.locator('[data-mha-owned="continuous-agenda"]');
+    const week=list.locator("[data-week]");
+    const title=page.locator('[data-mha-owned="calendar-title"]');
+    const today=page.locator('[data-mha-owned="calendar-today"]');
+    const event=list.getByText("Theme Park palette test").first();
+    await expect(event).toBeVisible();
+    await expect(week).toHaveCount(17);
+    const original=await title.innerText();
+    const visible=()=>list.evaluate(el=>{
+      const top=el.getBoundingClientRect().top;
+      return [...el.querySelectorAll<HTMLElement>("[data-week]")].find(w=>w.getBoundingClientRect().bottom>top+1)?.dataset.week;
+    });
+    const initial=await visible();
+    const first=await week.first().getAttribute("data-week");
+    await list.evaluate(e=>e.scrollTop=0);
+    await expect(week.first()).not.toHaveAttribute("data-week",first!);
+    await expect.poll(visible).toBe(first);
+    await expect(title).not.toHaveText(original);
+    for(let i=0;i<5;i++){
+      const last=await week.last().getAttribute("data-week");
+      await list.evaluate(e=>e.scrollTop=e.scrollHeight);
+      await expect(week.last()).not.toHaveAttribute("data-week",last!);
+      await expect(week).toHaveCount(17);
+    }
+    expect((await visible())!>initial!).toBe(true);
+    await today.tap();
+    await expect.poll(visible).toBe(initial);
+    await expect(title).toHaveText(original);
+    await event.tap();
+    await expect(page.locator("dialog-calendar-event-detail").getByText("Theme Park palette test")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await views.first().click();
+    await expect(list).toHaveCount(0);
+    await views.last().click();
+    await expect(list).toBeVisible();
+    await appearance(page,false);
+    await expect(list).toHaveCount(0);
+    await expect(cal.locator("#calendar")).toBeVisible();
+  });
+});
+
+test.describe("calendar slide",()=>{
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true,viewport:{width:393,height:852}});
+  test("tracks a drag, springs back, slides both ways and honors reduced motion",async({page})=>{
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+    await page.goto("/calendar");
+    await appearance(page,true);
+    const calendar=page.locator("ha-full-calendar");
+    const heading=page.locator('[data-mha-owned="calendar-title"]');
+    await expect(heading).toBeVisible();
+    await calendar.locator(".header ha-button-toggle-group button").first().tap();
+    await expect(calendar.locator("[data-mha-month]")).toBeVisible();
+    const original=await heading.innerText();
+    const snapshot=calendar.locator('[data-mha-owned="calendar-slide"]');
+    const moving=page.locator('ha-full-calendar[data-mha-sliding]');
+    const drag=()=>calendar.evaluate(el=>{
+      const root=el.shadowRoot!;
+      const grid=root.querySelector<HTMLElement>("#calendar")!;
+      const fire=(type:string,x:number)=>{
+        const e=new Event(type,{bubbles:true,cancelable:true,composed:true});
+        const points=[{clientX:x,clientY:300}];
+        Object.assign(e,{touches:type==="touchend"?[]:points,changedTouches:points});
+        grid.dispatchEvent(e);
+      };
+      const left=grid.getBoundingClientRect().left;
+      const bar=root.querySelector(".header")!;
+      const fixed=bar.getBoundingClientRect().left;
+      fire("touchstart",170);
+      fire("touchmove",140);
+      const delta=grid.getBoundingClientRect().left-left;
+      const headerDelta=bar.getBoundingClientRect().left-fixed;
+      fire("touchend",140);
+      return {delta,headerDelta};
+    });
+    expect(await drag()).toEqual({delta:-30,headerDelta:0});
+    await expect(moving).toHaveCount(0);
+    await expect(heading).toHaveText(original);
+    for(const dx of [-120,120]){
+      await swipePeriod(page,dx);
+      await expect(snapshot).toHaveAttribute("aria-hidden","true");
+      await expect(snapshot).toHaveCount(0);
+      await expect(moving).toHaveCount(0);
+    }
+    await expect(heading).toHaveText(original);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    expect(await drag()).toEqual({delta:0,headerDelta:0});
+    await swipePeriod(page,-120);
+    await expect(heading).not.toHaveText(original);
+    await expect(snapshot).toHaveCount(0);
+    await expect(moving).toHaveCount(0);
+  });
+});
