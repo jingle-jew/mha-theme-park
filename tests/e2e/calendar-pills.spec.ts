@@ -576,6 +576,12 @@ test.describe("phone period navigation",()=>{
     const filters=menu.locator('ha-dropdown-item[type="checkbox"]');
     const rows=menu.locator("ha-dropdown-item");
     await expect(current).toBeVisible();
+    // CI creates one local calendar. Check every filter, independent of the four view shortcuts.
+    await expect(filters.first()).toBeVisible();
+    const nativeColors=await filters.evaluateAll(items=>items.map(item=>
+      item.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim()
+    ));
+    expect(nativeColors).toEqual(nativeColors.map(()=>expect.stringMatching(/\S/)));
     await page.mouse.move(315,320);
     const paints=()=>rows.evaluateAll(items=>items.map(item=>{
       const style=getComputedStyle(item);
@@ -587,10 +593,9 @@ test.describe("phone period navigation",()=>{
     await writeValues(page,values);
     await expect.poll(()=>rows.evaluateAll(items=>items.every(item=>getComputedStyle(item).borderRadius==="7px"))).toBe(true);
     await expect.poll(paints).toEqual(original);
-    await expect.poll(()=>filters.evaluateAll(rows=>rows.length>4 && rows.every(row=>
-      getComputedStyle(row).getPropertyValue("--mha-calendar-color").trim()===
-      row.querySelector<HTMLElement>("ha-state-icon")!.style.getPropertyValue("--icon-primary-color").trim()
-    ))).toBe(true);
+    await expect.poll(()=>filters.evaluateAll(items=>items.map(item=>
+      getComputedStyle(item).getPropertyValue("--mha-calendar-color").trim()
+    ))).toEqual(nativeColors);
     await writeValues(page,{...values,"shape.buttons":"0px"});
     await expect(current).toHaveCSS("border-radius","0px");
     await expect.poll(paints).toEqual(original);
