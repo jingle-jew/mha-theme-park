@@ -235,7 +235,10 @@ function calendarRules(panel: ShadowRoot, values: Values, events = false): strin
     const native = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
     const paint = color ?? native;
     if (!paint || /[;{}]/.test(paint) || !CSS.supports("color",paint)) return "";
-    const selector = calendarRow + ":nth-of-type(" + (index + 1) + ")";
+    // View shortcuts and actions share the dropdown item tag with filters.
+    const selector = calendarRow + (row.localName === "ha-dropdown-item"
+      ? `:nth-child(${index + 1} of ha-dropdown-item[type="checkbox"])`
+      : `:nth-of-type(${index + 1})`);
     return (values["native.calendar"]===true ? `${selector} { --mha-calendar-color:${paint}; }` : "") +
       (color ? `${selector} ha-state-icon { --icon-primary-color:${color}!important; }` : "");
   }).join("\n");
@@ -423,6 +426,9 @@ export function nativePageRules(root: ShadowRoot, values: Values, activitySurfac
           backdrop-filter:var(--ha-card-backdrop-filter,none);
         }
         [data-mha-owned="calendar-view"] { min-height:48px; border-radius:12px; }
+        ha-dropdown[data-mha-drawer] > ha-dropdown-item {
+          ${typeof values["shape.buttons"] === "string" ? `border-radius:${values["shape.buttons"]};` : ""}
+        }
         [data-mha-owned="calendar-view"][aria-current="true"] {
           background:color-mix(in srgb,var(--primary-color) 18%,transparent); font-weight:600;
         }

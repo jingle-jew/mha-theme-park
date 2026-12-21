@@ -28,6 +28,20 @@ interface AgendaCalendar {
   getEvents():Entry[];
 }
 
+/** Shared event surface for the phone list and the selected day below the month. */
+export function agendaEventCard(event:Entry,color:string,time:string,open:(info:{event:Entry})=>void){
+  return html`<ha-card>
+    <button class="ha-fc-list-event" type="button"
+      style=${styleMap({"--fc-event-color":color})} @click=${()=>open({event})}>
+      <span class="ha-fc-dot"></span>
+      <div>
+        <div class="ha-fc-list-event-title">${event.title}</div>
+        <div class="ha-fc-list-event-time">${time}</div>
+      </div>
+    </button>
+  </ha-card>`;
+}
+
 export class PhoneAgenda {
   #root=document.createElement("section");
   #range?:ReturnType<typeof agendaWindow>;
@@ -128,17 +142,21 @@ export class PhoneAgenda {
         ${!days.length?html`<div class="empty-week">${short.formatRange(week,shift(week,6))}<p>${empty}</p></div>`:
           days.map(({date,day,items})=>html`<div class="ha-fc-list-day">
             <div class="ha-fc-list-day-header" data-date=${day}>${label.format(date)}</div>
-            ${items.map(event=>html`<button class="ha-fc-list-event" type="button"
-              style=${styleMap({"--fc-event-color":color(event)})} @click=${()=>open({event})}>
-              <span class="ha-fc-dot"></span><div><div class="ha-fc-list-event-title">${event.title}</div>
-              <div class="ha-fc-list-event-time">${time(event)}</div></div></button>`)}
+            ${items.map(event=>agendaEventCard(event,color(event),time(event),open))}
           </div>`)}
       </div>`;
     })}`,root);
     const target=root.querySelector<HTMLElement>(`[data-week="${key}"]`);
     if(target){
       if(this.#jump)this.#week=this.#jump;
-      root.scrollTop+=target.getBoundingClientRect().top-root.getBoundingClientRect().top-offset;
+      const align=()=>root.scrollTop+=target.getBoundingClientRect().top-root.getBoundingClientRect().top-offset;
+      align();
+      // New ha-cards project their content on the next Lit update. Account for
+      // the height of events above the anchor before the first scroll event.
+      const position=root.scrollTop;
+      queueMicrotask(()=>{
+        if(target.isConnected && root.scrollTop===position)align();
+      });
     }
     this.#jump="";
   }

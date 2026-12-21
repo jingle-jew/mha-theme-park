@@ -235,6 +235,8 @@ test("calendar palette follows native events and restores the original colors",a
   const entity_id=await rows.first().evaluate((e:any)=>e.value);
   await ensureCalendarEvent(page,auth,entity_id);
   await expect(event).toBeVisible();
+  // FullCalendar can replace the visible event before its native color resolves.
+  await expect.poll(()=>token(event,"--fc-event-color")).not.toBe("");
   const original=await token(event,"--fc-event-color");
   await writeValues(page,colors);
   await expect.poll(()=>token(first,"--icon-primary-color")).toBe("#122334");
@@ -388,9 +390,23 @@ test.describe("phone agenda",()=>{
     const time=await event.locator(".ha-fc-list-event-time").boundingBox();
     expect(title!.y+title!.height).toBeLessThanOrEqual(time!.y);
     expect(await today.boundingBox()).toEqual(header);
-    await writeValues(page,{"native.calendar":true,"cards.borderWidth":"3px","cards.blur":"8px"});
-    await expect(event).toHaveCSS("border-top-width","3px");
-    await expect(event).toHaveCSS("backdrop-filter","blur(8px)");
+    const card=calendar.locator('[data-mha-owned="continuous-agenda"] ha-card').first();
+    await expect.poll(()=>card.evaluate(el=>!!el.shadowRoot)).toBe(true);
+    const initial=await card.evaluate(el=>getComputedStyle(el).backgroundColor);
+    await writeValues(page,{"native.calendar":true,"cards.borderWidth":"3px","cards.blur":"8px",
+      "cards.color":"#123456","cards.border":"#987654","shape.cards":"22px","cards.shadow":"soft"});
+    await expect(card).toHaveCSS("border-top-width","3px");
+    await expect(card).toHaveCSS("border-top-color","rgb(152, 118, 84)");
+    await expect(card).toHaveCSS("backdrop-filter","blur(8px)");
+    await expect(card).toHaveCSS("background-color","rgb(18, 52, 86)");
+    await expect(card).not.toHaveCSS("box-shadow","none");
+    await expect(card).toHaveCSS("border-radius","22px");
+    await expect(event).toHaveCSS("border-radius","22px");
+    await expect(event).toHaveCSS("background-image",/linear-gradient/);
+    await writeValues(page,{"native.calendar":true,"cards.opacity":0});
+    await expect(event).toHaveCSS("background-image",/ \/ 0\)/);
+    await appearance(page,true);
+    await expect(card).toHaveCSS("background-color",initial);
     await writeValues(page,{});
     await expect(event).toHaveCount(0);
     await expect(calendar.locator('#calendar .ha-fc-list-event[role="button"]').first()).toHaveCSS("background-image","none");
@@ -434,8 +450,20 @@ test.describe("phone month",()=>{
     const fixture=cal.locator(`[data-date="${await fixtureDay()}"] button[data-mha-owned]`);
     await expect(fixture.locator("i").first()).toBeVisible();
     await fixture.tap();
-    const event=agenda.getByText("Theme Park palette test").first();
+    const card=agenda.locator("ha-card").filter({hasText:"Theme Park palette test"}).first();
+    const event=card.locator("button.ha-fc-list-event");
     await expect(event).toBeVisible();
+    const tint=await event.evaluate(el=>getComputedStyle(el).backgroundImage);
+    expect(tint).toContain("linear-gradient");
+    await writeValues(page,{"native.calendar":true,"shape.cards":"19px","cards.borderWidth":"3px",
+      "cards.color":"#123456","cards.blur":"8px","cards.shadow":"soft"});
+    await expect(card).toHaveCSS("border-radius","19px");
+    await expect(card).toHaveCSS("border-top-width","3px");
+    await expect(card).toHaveCSS("background-color","rgb(18, 52, 86)");
+    await expect(card).toHaveCSS("backdrop-filter","blur(8px)");
+    await expect(card).not.toHaveCSS("box-shadow","none");
+    await expect(event).toHaveCSS("background-image",tint);
+    await expect(fixture).toHaveAttribute("aria-pressed","true");
     await event.click();
     await expect(page.locator("dialog-calendar-event-detail").getByText("Theme Park palette test")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -536,6 +564,39 @@ async function swipePeriod(page:Page,dx:number,dy=0){
 
 test.describe("phone period navigation",()=>{
   test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true,viewport:{width:320,height:720}});
+  test("phone drawer inherits only button radius and keeps calendar colors aligned",async({page})=>{
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+    await page.goto("/calendar");
+    const values={"native.calendar":true,"shape.buttons":"7px","buttons.button":"outline",
+      "buttons.active":"#123456","buttons.inactive":"#abcdef","buttons.hover":"#321654"};
+    await appearance(page,true);
+    const menu=page.locator("ha-dropdown[data-mha-drawer]");
+    await menu.locator('[slot="trigger"]').click();
+    const current=menu.locator('[aria-current="true"]');
+    const filters=menu.locator('ha-dropdown-item[type="checkbox"]');
+    const rows=menu.locator("ha-dropdown-item");
+    await expect(current).toBeVisible();
+    await page.mouse.move(315,320);
+    const paints=()=>rows.evaluateAll(items=>items.map(item=>{
+      const style=getComputedStyle(item);
+      return [style.backgroundColor,style.color,style.boxShadow];
+    }));
+    // Wait for HA hover transitions to finish before capturing the reference colors.
+    await rows.evaluateAll(items=>Promise.all(items.flatMap(item=>item.getAnimations().map(a=>a.finished.catch(()=>{})))));
+    const original=await paints();
+    await writeValues(page,values);
+    await expect.poll(()=>rows.evaluateAll(items=>items.every(item=>getComputedStyle(item).borderRadius==="7px"))).toBe(true);
+    await expect.poll(paints).toEqual(original);
+    await expect.poll(()=>filters.evaluateAll(rows=>rows.length>4 && rows.every(row=>
+      getComputedStyle(row).getPropertyValue("--mha-calendar-color").trim()===
+      row.querySelector<HTMLElement>("ha-state-icon")!.style.getPropertyValue("--icon-primary-color").trim()
+    ))).toBe(true);
+    await writeValues(page,{...values,"shape.buttons":"0px"});
+    await expect(current).toHaveCSS("border-radius","0px");
+    await expect.poll(paints).toEqual(original);
+    await appearance(page,true);
+    await expect(current).not.toHaveCSS("border-radius","0px");
+  });
   test("phone drawer keeps filters open and restores the original controls",async({page,browserName})=>{
     await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
     await page.goto("/calendar");

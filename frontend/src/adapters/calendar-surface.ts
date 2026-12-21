@@ -49,8 +49,11 @@ function phoneAgenda(surface: string, opacity: number): string {
       [data-week] { display:flow-root; }
       .empty-week { padding:14px 20px; min-height:90px; font-weight:500; }
       .empty-week p { font-weight:400; color:var(--secondary-text-color); }
+    }
+    :is([data-mha-owned="continuous-agenda"],[data-mha-owned="month-agenda"]) {
       button { font:inherit; cursor:pointer; }
-      button + button { margin-top:6px; }
+      ha-card { display:block; overflow:clip; }
+      ha-card + ha-card { margin-block-start:8px; }
     }
     :host([narrow]) :is(#calendar .ha-fc-listWeek,[data-mha-owned="continuous-agenda"]) .ha-fc-list-day {
       margin:0 16px 22px; overflow:visible; background:none; border:0; box-shadow:none;
@@ -68,12 +71,18 @@ function phoneAgenda(surface: string, opacity: number): string {
     :host([narrow]) :is(#calendar .ha-fc-listWeek,[data-mha-owned="continuous-agenda"],[data-mha-owned="month-agenda"]) .ha-fc-list-event {
       display:grid; grid-template-columns:22px minmax(0,1fr); gap:14px; align-items:start;
       box-sizing:border-box; width:100%; padding:14px 16px; min-height:72px;
+      --mha-agenda-tint:color-mix(in srgb,var(--fc-event-color) ${opacity * .15}%,transparent);
+      background-image:linear-gradient(var(--mha-agenda-tint),var(--mha-agenda-tint));
+    }
+    /* Let HA paint the event card. Only the translucent calendar tint belongs to the button. */
+    :host([narrow]) :is([data-mha-owned="continuous-agenda"],[data-mha-owned="month-agenda"]) ha-card > button.ha-fc-list-event {
+      border:0; border-radius:var(--ha-card-border-radius,0px); background-color:transparent;
+    }
+    :host([narrow]) #calendar .ha-fc-listWeek .ha-fc-list-event {
       border-radius:var(--ha-card-border-radius,16px);
       border:var(--ha-card-border-width,0px) solid var(--ha-card-border-color,var(--divider-color));
       box-shadow:var(--ha-card-box-shadow,none); backdrop-filter:var(--ha-card-backdrop-filter,none);
       background-color:${cardPaint}; ${surface}
-      --mha-agenda-tint:color-mix(in srgb,var(--fc-event-color) ${opacity * .15}%,transparent);
-      background-image:linear-gradient(var(--mha-agenda-tint),var(--mha-agenda-tint));
     }
     :host([narrow]) :is(#calendar .ha-fc-listWeek,[data-mha-owned="continuous-agenda"],[data-mha-owned="month-agenda"]) .ha-fc-list-event:is(:hover,:focus-visible) {
       --mha-agenda-tint:color-mix(in srgb,var(--fc-event-color) ${opacity * .25}%,transparent);
@@ -152,7 +161,6 @@ const monthStyles = `
   [data-mha-owned="month-agenda"] h2 { margin:18px 6px; font-size:28px; font-weight:500; }
   [data-mha-owned="month-agenda"] h2 span { font-size:15px; text-transform:uppercase; vertical-align:middle; }
   [data-mha-owned="month-agenda"] p { color:var(--secondary-text-color); margin-inline:6px; }
-  [data-mha-owned="month-agenda"] button { font:inherit; margin-block-end:6px; cursor:pointer; }
 `;
 
 // Retain HA's calendar instance, toolbar, navigation and event source.

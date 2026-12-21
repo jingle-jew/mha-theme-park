@@ -1,4 +1,4 @@
-import { PhoneAgenda } from "./calendar-agenda";
+import { agendaEventCard, PhoneAgenda } from "./calendar-agenda";
 import { html, render } from "lit";
 import { calendarColors } from "../calendar-colors";
 import type { HassElement } from "../ha";
@@ -158,12 +158,7 @@ export class CalendarMonth {
       const date=dateAtNoon(selected);
       const entries=events.filter(e=>coversDay(e,selected));
       render(html`<h2>${date.getDate()} <span>${date.toLocaleDateString(language,{weekday:"short"})}</span></h2>
-        ${!entries.length?html`<p>${calendar.getOption("noEventsText")}</p>`:entries.map(event=>html`
-          <button class="ha-fc-list-event" style=${"--fc-event-color:"+color(event)}
-            @click=${()=>open({event})}>
-            <span class="ha-fc-dot"></span><div><div class="ha-fc-list-event-title">${event.title}</div>
-            <div class="ha-fc-list-event-time">${time(event)}</div></div>
-          </button>`)}`,details);
+        ${!entries.length?html`<p>${calendar.getOption("noEventsText")}</p>`:entries.map(event=>agendaEventCard(event,color(event),time(event),open))}`,details);
     };
     const schedule=()=>{
       if(!frame)frame=requestAnimationFrame(()=>{
