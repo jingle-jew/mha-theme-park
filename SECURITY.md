@@ -1,6 +1,6 @@
 # Security
 
-myHA Theme Park is a beta Home Assistant custom integration. Please do not
+myHA Theme Park is a Home Assistant custom integration. Please do not
 post access tokens, credentials, private URLs, or unredacted logs publicly.
 Report suspected vulnerabilities privately to the maintainer, using GitHub's
 private vulnerability reporting if enabled.

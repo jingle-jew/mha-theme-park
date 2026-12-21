@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Adds the official HACS and Hassfest checks for Marketplace catalog submission.
+- Verifies that the Marketplace and manual installation ZIPs contain their required runtime files and rebuild reproducibly.
+- Validates the integration on Home Assistant 2026.12.3 and documents update and removal.
+
 ## 0.3.1
 
 - Includes the phone calendar redesign from 0.3.0.
