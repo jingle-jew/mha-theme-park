@@ -383,7 +383,13 @@ test("native map keeps its controls inside a floating container and restores nat
   try {
     await localLab(page, auth, ws);
     await writeValues(page, { ...appearance, "native.floatingHeader": false });
-    await page.goto("/map/0");
+    // Navigate after location state is ready so the map overview can render.
+    await page.waitForFunction(() => {
+      const zone = (document.querySelector("home-assistant") as any)?.hass?.states?.["zone.home"];
+      return typeof zone?.attributes.latitude === "number" && typeof zone?.attributes.longitude === "number";
+    });
+    await page.locator("ha-sidebar").getByRole("link", { name: /^(Map|Carte)$/ }).click();
+    await expect(page).toHaveURL(url => /^\/map(?:\/0)?$/.test(url.pathname));
     const map = page.locator("hui-map-card"), card = map.locator("#card");
     await expect(card).toHaveCSS("border-radius", "24px");
     await expect(card).toHaveCSS("overflow", "hidden");
