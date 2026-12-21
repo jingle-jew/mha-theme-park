@@ -11,7 +11,14 @@ declare global {
 }
 let server:ViteDevServer,url:string;
 test.beforeAll(async()=>{
-  server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0,strictPort:true},logLevel:"error"});
+  server=await createServer({
+    configFile:false,
+    // The first card-effects render also imports the calendar adapters. Prebundle
+    // their lazy Lit directive before the fixture replaces its URL with an editor route.
+    optimizeDeps:{include:["lit/directives/repeat.js"]},
+    server:{host:"127.0.0.1",port:0,strictPort:true},
+    logLevel:"error",
+  });
   await server.listen();
   url="http://127.0.0.1:"+(server.httpServer!.address() as AddressInfo).port+"/tests/lab/visibility.html";
 });
