@@ -121,7 +121,10 @@ test("calendar navigation is ordered and independent of task styling",async({pag
   await expect(today).toBeVisible();
   await expect(page.locator('ha-panel-calendar ha-icon-button[slot="actionItems"]')).toBeVisible();
   await page.setViewportSize({width:1280,height:840});
-  await expect.poll(async()=> (await today.boundingBox())!.x < (await prev.boundingBox())!.x).toBe(true);
+  await expect.poll(async()=>{
+    const [current,previous]=await Promise.all([today.boundingBox(),prev.boundingBox()]);
+    return !!current && !!previous && current.x<previous.x;
+  }).toBe(true);
 });
 
 test("calendar toggle can be saved independently in Global",async({page})=>{
