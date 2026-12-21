@@ -1,3 +1,4 @@
+import { phoneDrawer } from "./calendar-drawer";
 import { phonePeriod } from "./calendar-swipe";
 import { mobilePhone } from "./header";
 import type { Hass } from "../ha";
@@ -19,7 +20,7 @@ export class CalendarHeader {
   apply(panels: Set<HTMLElement>, hass?: Hass) {
     const panel = [...panels].find(el => el.isConnected && el.hasAttribute("mobile"));
     const pane = panel?.shadowRoot?.querySelector("ha-two-pane-top-app-bar-fixed");
-    const menu = pane?.querySelector<HTMLElement>('ha-dropdown[slot="title"]');
+    const menu = pane?.querySelector<HTMLElement>('ha-dropdown[slot="title"],ha-dropdown[data-mha-drawer]');
     const refresh = pane?.querySelector<Action>('ha-icon-button[slot="actionItems"]:not([data-mha-owned])');
     const calendar = pane?.querySelector("ha-full-calendar[narrow]");
     const header = calendar?.shadowRoot?.querySelector<HTMLElement>(".header");
@@ -59,15 +60,22 @@ export class CalendarHeader {
     menu.addEventListener("wa-select", select);
 
     const day = new Intl.DateTimeFormat(hass?.language, { day: "numeric", timeZone: zone });
-    // Share the existing midnight refresh with the phone agenda.
-    const agenda = mobilePhone() ? owned("style", "calendar-agenda-date") : undefined;
-    if (agenda) calendar?.shadowRoot?.append(agenda);
     const date = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+    const badge = mobilePhone() ? owned("ha-badge", "calendar-agenda-today") : undefined;
+    if (badge) badge.textContent = label;
+    const root = calendar!.shadowRoot!;
+    const updateBadge = () => {
+      if (!badge) return;
+      const list = root.querySelector('[data-mha-owned="continuous-agenda"]') ?? root.querySelector("#calendar .ha-fc-listWeek");
+      const target = list?.querySelector(`.ha-fc-list-day-header[data-date="${date.format(new Date())}"]`);
+      if (!target) badge.remove();
+      else if (badge.parentElement !== target) target.append(badge);
+    };
+    // HA and the continuous list can both replace the current day during navigation.
+    const days = badge ? new MutationObserver(updateBadge) : undefined;
+    days?.observe(root, {childList:true, subtree:true, attributes:true, attributeFilter:["data-date"]});
     const updateDay = () => {
-      if (agenda) {
-        const rule = `:is(#calendar,[data-mha-owned="continuous-agenda"]) .ha-fc-list-day-header[data-date="${date.format(new Date())}"] { --mha-agenda-today:"${CSS.escape(label)}"; }`;
-        if (agenda.textContent !== rule) agenda.textContent = rule;
-      }
+      updateBadge();
       const value = day.format(new Date());
       if (stamp.textContent !== value) stamp.textContent = value;
     };
@@ -83,8 +91,10 @@ export class CalendarHeader {
     menu.before(heading);
     refresh.after(button);
     menu.insertBefore(item, menu.querySelector("wa-divider + ha-dropdown-item"));
+    const clearDrawer = mobilePhone() ? phoneDrawer(menu, header) : undefined;
     pane.setAttribute("data-mha-calendar-mobile", "");
     this.#active = { panel, today, refresh, menu, locale, dispose() {
+      clearDrawer?.();
       clearPeriod?.();
       observer.disconnect();
       menu.removeEventListener("wa-select", select);
@@ -92,7 +102,8 @@ export class CalendarHeader {
       document.removeEventListener("visibilitychange", updateDay);
       pane.removeAttribute("data-mha-calendar-mobile");
       menu.style.removeProperty("--mha-calendar-row");
-      agenda?.remove();
+      days?.disconnect();
+      badge?.remove();
       heading.remove();
       button.remove();
       item.remove();

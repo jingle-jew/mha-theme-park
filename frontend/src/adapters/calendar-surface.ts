@@ -59,11 +59,6 @@ function phoneAgenda(surface: string, opacity: number): string {
       padding:10px 4px 14px; border:0; background:none; align-items:center;
       justify-content:flex-start; position:static;
     }
-    :host([narrow]) :is(#calendar .ha-fc-listWeek,[data-mha-owned="continuous-agenda"]) .ha-fc-list-day-header::before {
-      content:var(--mha-agenda-today,none); padding:3px 6px; border-radius:5px;
-      background:var(--primary-text-color); color:var(--primary-background-color);
-      font-weight:600;
-    }
     :host([narrow]) :is(#calendar .ha-fc-listWeek,[data-mha-owned="continuous-agenda"]) .ha-fc-list-day-text {
       margin:0; padding:0; font-size:15px; font-weight:600; color:var(--primary-text-color);
     }

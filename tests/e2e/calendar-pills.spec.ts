@@ -355,6 +355,16 @@ test("mobile calendar days inherit card surfaces and clear overrides",async({pag
   await expect(day).toHaveCSS("background-color",initial);
 });
 
+async function choosePhoneView(page:Page,index:number){
+  const menu=page.locator("ha-dropdown[data-mha-drawer]");
+  const trigger=menu.locator('[slot="trigger"]');
+  await trigger.click();
+  const view=menu.locator('[data-mha-owned="calendar-view"]').nth(index);
+  await view.click();
+  await expect(view).toBeHidden();
+  await expect(view).toHaveAttribute("aria-current","true");
+}
+
 test.describe("phone agenda",()=>{
   test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)"});
   test("list cards preserve native event buttons and keep the header in place",async({page})=>{
@@ -370,7 +380,7 @@ test.describe("phone agenda",()=>{
     await expect(today).toBeVisible();
     const header=await today.boundingBox();
     const calendar=page.locator("ha-full-calendar");
-    await calendar.locator(".header ha-button-toggle-group button").last().click();
+    await choosePhoneView(page,3);
     const event=calendar.locator('[data-mha-owned="continuous-agenda"] button.ha-fc-list-event').first();
     await expect(event).toHaveCSS("background-image",/linear-gradient/);
     expect(await event.evaluate(e=>e.tabIndex)).toBe(0);
@@ -384,7 +394,7 @@ test.describe("phone agenda",()=>{
     await writeValues(page,{});
     await expect(event).toHaveCount(0);
     await expect(calendar.locator('#calendar .ha-fc-list-event[role="button"]').first()).toHaveCSS("background-image","none");
-    await expect(calendar.locator('[data-mha-owned="calendar-agenda-date"]')).toHaveCount(0);
+    await expect(calendar.locator('[data-mha-owned="calendar-agenda-today"]')).toHaveCount(0);
   });
 });
 
@@ -400,11 +410,10 @@ test.describe("phone month",()=>{
     await page.setViewportSize({width:393,height:852});
     await appearance(page,true);
     const cal=page.locator("ha-full-calendar");
-    const views=cal.locator(".header ha-button-toggle-group button");
     const today=page.locator('[data-mha-owned="calendar-today"]');
     await expect(today).toBeVisible();
     const header=await today.boundingBox();
-    await views.first().click();
+    await choosePhoneView(page,0);
     const agenda=cal.locator('[data-mha-owned="month-agenda"]');
     const dates=cal.locator('[data-mha-owned="month-date"]:visible');
     await expect(agenda).toBeVisible();
@@ -430,9 +439,9 @@ test.describe("phone month",()=>{
     await event.click();
     await expect(page.locator("dialog-calendar-event-detail").getByText("Theme Park palette test")).toBeVisible();
     await page.keyboard.press("Escape");
-    await views.last().click();
+    await choosePhoneView(page,3);
     await expect(agenda).toHaveCount(0);
-    await views.first().click();
+    await choosePhoneView(page,0);
     await expect(agenda).toBeVisible();
     await page.setViewportSize({width:1100,height:800});
     await expect(agenda).toHaveCount(0);
@@ -458,12 +467,11 @@ test.describe("phone time grid",()=>{
     await page.setViewportSize({width:393,height:852});
     await appearance(page,true);
     const cal=page.locator("ha-full-calendar");
-    const views=cal.locator(".header ha-button-toggle-group button");
     const today=page.locator('[data-mha-owned="calendar-today"]');
     const grid=cal.locator('[data-mha-owned="time-grid"]');
     await expect(today).toBeVisible();
     const header=await today.boundingBox();
-    await views.nth(1).tap();
+    await choosePhoneView(page,1);
     await expect(grid.locator(".slots")).toHaveCount(7);
     await expect(grid.locator(".now")).toHaveCount(1);
     await expect(cal.locator("#calendar")).toBeHidden();
@@ -492,14 +500,14 @@ test.describe("phone time grid",()=>{
     expect(a!.height).toBeCloseTo(102,0);
     expect(b!.y-a!.y).toBeCloseTo(68,0);
     expect(a!.x+a!.width).toBeLessThanOrEqual(b!.x+1);
-    await views.nth(2).tap();
+    await choosePhoneView(page,2);
     await expect(grid.locator(".slots")).toHaveCount(1);
     await expect(first).toBeVisible();
     expect((await first.boundingBox())!.width).toBeGreaterThan(120);
     expect(await today.boundingBox()).toEqual(header);
-    await views.last().tap();
+    await choosePhoneView(page,3);
     await expect(grid).toHaveCount(0);
-    await views.nth(1).tap();
+    await choosePhoneView(page,1);
     await expect(grid).toBeVisible();
     await page.setViewportSize({width:1100,height:800});
     await expect(grid).toHaveCount(0);
@@ -528,6 +536,41 @@ async function swipePeriod(page:Page,dx:number,dy=0){
 
 test.describe("phone period navigation",()=>{
   test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true,viewport:{width:320,height:720}});
+  test("phone drawer keeps filters open and restores the original controls",async({page,browserName})=>{
+    await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+    await page.goto("/calendar");
+    await writeValues(page,{"native.calendar":true,"header.blur":"12px"});
+    const menu=page.locator("ha-dropdown[data-mha-drawer]");
+    const trigger=menu.locator('[slot="trigger"]');
+    const group=page.locator("ha-full-calendar .header ha-button-toggle-group");
+    await expect(trigger).toBeVisible();
+    await expect(group).toBeHidden();
+    const box=(await trigger.boundingBox())!;
+    expect(box.x).toBeLessThan(30);
+    expect(box.y).toBeGreaterThan(620);
+    await trigger.tap();
+    const views=menu.locator('[data-mha-owned="calendar-view"]');
+    await expect(views).toHaveCount(4);
+    await expect(views.first()).toBeFocused();
+    const filter=menu.locator('[type="checkbox"]').first();
+    await expect(filter).toBeVisible();
+    // Firefox touch emulation sends pointerup without click even in HA's unstyled dropdown.
+    const toggle=()=>browserName==="firefox"?filter.click():filter.tap();
+    const initial=await filter.getAttribute("aria-checked");
+    await toggle();
+    await expect(filter).toHaveAttribute("aria-checked",String(initial!=="true"));
+    await expect(filter).toBeVisible();
+    await toggle();
+    if(browserName==="firefox")await page.mouse.click(312,300);
+    else await page.touchscreen.tap(312,300);
+    await expect(filter).toBeHidden();
+    await trigger.tap();
+    await page.keyboard.press("Escape");
+    await expect(filter).toBeHidden();
+    await appearance(page,false);
+    await expect(menu).toHaveCount(0);
+    await expect(group).toBeVisible();
+  });
   test("moves the localized period into the bar and swipes in all four views",async({page})=>{
     await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
     await page.goto("/calendar");
@@ -538,7 +581,7 @@ test.describe("phone period navigation",()=>{
     const native=calendar.locator(".header h1");
     await expect(heading).toBeVisible();
     for(let i=0;i<4;i++){
-      await views.nth(i).tap();
+      await choosePhoneView(page,i);
       // HA 2026.11 does not expose aria-pressed on the inner button.
       const view=await views.nth(i).evaluate(button=>(button as HTMLButtonElement).value);
       await expect.poll(()=>calendar.evaluate((h:any)=>h.calendar.view.type)).toBe(view);
@@ -578,14 +621,23 @@ test.describe("continuous phone agenda",()=>{
     await page.setViewportSize({width:393,height:852});
     await appearance(page,true);
     const cal=page.locator("ha-full-calendar");
-    const views=cal.locator(".header ha-button-toggle-group button");
-    await views.last().tap();
+    await choosePhoneView(page,3);
     const list=cal.locator('[data-mha-owned="continuous-agenda"]');
     const week=list.locator("[data-week]");
     const title=page.locator('[data-mha-owned="calendar-title"]');
     const today=page.locator('[data-mha-owned="calendar-today"]');
     const event=list.getByText("Theme Park palette test").first();
     await expect(event).toBeVisible();
+    const badge=list.locator('ha-badge[data-mha-owned="calendar-agenda-today"]');
+    await expect(badge).toBeVisible();
+    expect(await badge.evaluate(el=>{
+      const date=document.createRange();
+      date.selectNodeContents(el.parentElement!);
+      date.setEndBefore(el);
+      return date.getBoundingClientRect().right<=el.getBoundingClientRect().left;
+    })).toBe(true);
+    await expect.poll(()=>badge.evaluate(el=>!!el.shadowRoot)).toBe(true);
+    await expect(badge).toHaveText((await cal.locator(".header .today").textContent())!.trim());
     await expect(week).toHaveCount(17);
     const original=await title.innerText();
     const visible=()=>list.evaluate(el=>{
@@ -611,9 +663,9 @@ test.describe("continuous phone agenda",()=>{
     await event.tap();
     await expect(page.locator("dialog-calendar-event-detail").getByText("Theme Park palette test")).toBeVisible();
     await page.keyboard.press("Escape");
-    await views.first().click();
+    await choosePhoneView(page,0);
     await expect(list).toHaveCount(0);
-    await views.last().click();
+    await choosePhoneView(page,3);
     await expect(list).toBeVisible();
     await appearance(page,false);
     await expect(list).toHaveCount(0);
@@ -630,7 +682,7 @@ test.describe("calendar slide",()=>{
     const calendar=page.locator("ha-full-calendar");
     const heading=page.locator('[data-mha-owned="calendar-title"]');
     await expect(heading).toBeVisible();
-    await calendar.locator(".header ha-button-toggle-group button").first().tap();
+    await choosePhoneView(page,0);
     await expect(calendar.locator("[data-mha-month]")).toBeVisible();
     const original=await heading.innerText();
     const snapshot=calendar.locator('[data-mha-owned="calendar-slide"]');

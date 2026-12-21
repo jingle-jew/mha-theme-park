@@ -1,4 +1,8 @@
 {
+  "ui.calendar_month": "Mois",
+  "ui.calendar_week": "Semaine",
+  "ui.calendar_day": "Jour",
+  "ui.calendar_list": "Liste (7 jours)",
   "setting.module.cards.suspended": "Suspendre le module « Cartes »",
   "setting.module.sidebar.suspended": "Suspendre le module « Barre latérale »",
   "setting.module.header.suspended": "Suspendre le module « En-tête »",
