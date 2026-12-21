@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Includes the phone calendar redesign from 0.3.0.
+- Fixes floating native map layout when Home Assistant omits the panel-layout class.
+- Provides the HACS release archive with aligned version metadata.
+
 ## 0.2.0
 
 Your saved settings carry over from v0.1.1. Floating list containers are optional. On wide screens, the header follows the floating sidebar until you choose a different setting.
