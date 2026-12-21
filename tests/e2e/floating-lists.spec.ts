@@ -404,6 +404,55 @@ test("native map keeps its controls inside a floating container and restores nat
     const tabs = page.locator("hui-map-overview .tabs button");
     await tabs.nth(1).click();
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    // Emulate the classless root and inline padding observed in the CI failure.
+    const root = map.locator("#root");
+    const panelBounds = await root.boundingBox();
+    const mapInsets = () => nativeMap.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return ["--ha-map-left-inset", "--ha-map-right-inset", "--ha-map-bottom-inset"]
+        .map((key) => style.getPropertyValue(key).trim());
+    });
+    const zoom = nativeMap.locator(".leaflet-control-zoom-in,.maplibregl-ctrl-zoom-in");
+    const buttons = map.locator("#buttons");
+    const panelZoom = await zoom.boundingBox();
+    const panelButtons = await buttons.boundingBox();
+    expect(panelZoom).not.toBeNull();
+    expect(panelButtons).not.toBeNull();
+    const panelInsets = await mapInsets();
+    expect(panelInsets[0]).not.toBe("");
+    await root.evaluate((el: HTMLElement) => {
+      el.classList.remove("panel-layout");
+      el.style.paddingBottom = "100%";
+    });
+    await expect(root).not.toHaveClass(/panel-layout/);
+    await expect(root).toHaveCSS("padding-bottom", "0px");
+    await expect.poll(() => root.boundingBox()).toEqual(panelBounds);
+    await expect.poll(mapInsets).toEqual(panelInsets);
+    await expect.poll(() => zoom.boundingBox()).toEqual(panelZoom);
+    await expect.poll(() => buttons.boundingBox()).toEqual(panelButtons);
+    await expect(card).toHaveCSS("border-radius", "24px");
+    await expect(card).toHaveCSS("overflow", "hidden");
+    await expect.poll(async () => await nativeMap.boundingBox()).toEqual(await root.boundingBox());
+    // The fallback also preserves HA's mirrored control insets in RTL.
+    await root.evaluate((el: HTMLElement) => {
+      el.classList.add("panel-layout", "rtl");
+      el.setAttribute("dir", "rtl");
+      el.style.removeProperty("padding-bottom");
+    });
+    const rtlInsets = await mapInsets();
+    expect(rtlInsets[0]).toBe(panelInsets[1]);
+    expect(rtlInsets[1]).toBe(panelInsets[0]);
+    await root.evaluate((el: HTMLElement) => {
+      el.classList.remove("panel-layout");
+      el.style.paddingBottom = "100%";
+    });
+    await expect.poll(mapInsets).toEqual(rtlInsets);
+    await root.evaluate((el: HTMLElement) => {
+      el.classList.remove("rtl");
+      el.removeAttribute("dir");
+      el.classList.add("panel-layout");
+      el.style.removeProperty("padding-bottom");
+    });
     await page.screenshot({ path: test.info().outputPath("map-container.png") });
     await writeValues(page, { ...appearance, "native.floatingHeader": true });
     await expect(page.locator("[data-mha-native-header-band]")).toHaveCount(0);
