@@ -301,3 +301,16 @@ The Light, Climate, Security and Maintenance panels render `hui-view-background`
 With the floating sidebar active on wide screens, a native map-strategy dashboard now keeps the map, overview drawer and controls inside one clipped card with the existing 8px gap and card appearance. Its native map bleed is zero, including bottom and RTL sides, so the map no longer extends behind the sidebar. Ordinary embedded map cards and edit mode retain native geometry. Phones and widths below 871px do not receive the container. No preference or HA configuration migration is required.
 
 On the owned Core 2026.12.2 / frontend 20261125.5 laboratory, Chromium, Firefox and WebKit pass checks for the four shortcut backgrounds, module suspension/restoration, map containment and rounded clipping, native overview tab selection, map zoom controls, frame margins, floating-sidebar disabling and narrow-screen restoration. The map with loaded geographic tiles was visually inspected in Chromium. TypeScript, 124 unit tests and package build pass. Physical Safari and Companion devices remain unverified.
+
+### Independent light and dark backgrounds
+
+The Background module supports shared, light and dark overrides for its type,
+colors, image, framing and effects. Existing shared settings remain fallbacks.
+TypeScript, 143 unit tests, the build and isolated Chromium/Firefox editor
+scenarios passed. On the loopback Core 2026.12.3 lab (frontend 20261125.7),
+the installed build passed the live light → dark → light switch in Chromium
+and Firefox on both a Lovelace dashboard and the native Settings page.
+The test uses a solid light background and a dark gradient, checks the shared
+fallback and confirms that suspending the module restores native rendering.
+The isolated WebKit run could not launch because system libraries were missing.
+Physical devices have not been tested.

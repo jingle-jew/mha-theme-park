@@ -186,6 +186,7 @@
   "ui.shapes_mise_en_forme": "Shapes",
   "ui.controls": "Controls",
   "ui.dialogs": "Dialogs",
+  "ui.background_mode_description": "Choose one background for both modes or customize each mode independently. Home Assistant switches automatically.",
   "ui.background": "Background",
   "ui.charts": "Charts",
   "ui.gauges": "Gauges",

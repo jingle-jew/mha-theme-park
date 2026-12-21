@@ -93,6 +93,22 @@ test("suspended module only shows the switch; background preferences survive mod
   await expect(picker).toHaveJSProperty("value","/local/photo.jpg");
   await expect.poll(async()=> (await read(page))["background.image"]?.value).toBe("/local/photo.jpg");
 });
+test("background modes keep separate types and inherit the existing shared settings",async({page})=>{
+  await page.goto(url+"?page=background");
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await control(page,"module-suspension").check();
+  await choose(page,"background.kind","solid");
+  await choose(page,"background-mode","dark");
+  await choose(page,"background.kind@dark","image");
+  await expect(setting(page,"background.image@dark")).toBeVisible();
+  await choose(page,"background-mode","light");
+  await expect(setting(page,"background.color@light")).toBeVisible();
+  await expect(setting(page,"background.image@light")).toHaveCount(0);
+  await expect.poll(async()=> (await read(page))["background.kind@dark"]?.value).toBe("image");
+  expect((await read(page))["background.kind"]?.value).toBe("solid");
+  await choose(page,"background-mode","dark");
+  await expect(control(page,"background.kind@dark")).toHaveValue("image");
+});
 test("clock and artistic background control saver visibility without deleting preferences",async({page})=>{
   await page.goto(url);
   await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
