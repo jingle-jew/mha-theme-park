@@ -13,9 +13,16 @@ const appearance: Values = {
 };
 
 // Native page transitions can still be painting after layout has settled.
-async function expectWallpaper(page: Page, x: number, y: number, path: string) {
+async function expectWallpaper(
+  page: Page, path: string,
+  measure: () => Promise<{ x: number; y: number; width?: number }>,
+) {
   await expect.poll(async () => {
     const png = PNG.sync.read(await page.screenshot({ scale: "css", animations: "disabled" }));
+    // Disabling animations for the screenshot can finish the sidebar transition.
+    // Sample the current gap on every attempt, including its final width.
+    const { x, y, width } = await measure();
+    if (width !== undefined && !(width >= 8)) return { gapWidth: width };
     const offset = (Math.floor(y) * png.width + Math.floor(x)) * 4;
     return [...png.data.subarray(offset, offset + 3)];
   }, { message: `Wallpaper in the floating gap on ${path}` }).toEqual([36, 104, 160]);
@@ -62,9 +69,11 @@ test("native list pages share one full-height surface and restore on suspension"
         expect(shell.x + shell.width - box.x - box.width, `Right gap on ${path}`).toBeGreaterThanOrEqual(7);
         expect(toolbar.y + toolbar.height, path).toBeLessThanOrEqual(box.y);
       }).toPass({ timeout: 10_000 });
-      const box = (await surface.boundingBox())!;
       // The margin really exposes the wallpaper, including through parent shells.
-      await expectWallpaper(page, box.x - 4, box.y + box.height / 2, path);
+      await expectWallpaper(page, path, async () => {
+        const box = (await surface.boundingBox())!;
+        return { x: box.x - 4, y: box.y + box.height / 2 };
+      });
     }
     await page.goto("/config/entities");
     const surface = page.locator("hass-tabs-subpage > .container");
@@ -341,9 +350,7 @@ test("floating sidebar and page header have separate painted surfaces",async({pa
     const right = side.x + side.width;
     return { width: band.left - right, x: (right + band.left) / 2, y: band.y };
    };
-   await expect.poll(async () => (await measureGap()).width, { message: path }).toBeGreaterThanOrEqual(8);
-   const gap = await measureGap();
-   await expectWallpaper(page, gap.x, gap.y, path);
+   await expectWallpaper(page, path, measureGap);
    await expect(page.locator('[data-mha-native-header-band]')).toHaveCount(0);
    await page.screenshot({path:test.info().outputPath('separate-'+path.split('/')[1]+'.png')});
   }
