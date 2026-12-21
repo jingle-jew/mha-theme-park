@@ -2,6 +2,10 @@ import {coreVersion,localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
 
+// Match tests/lab/configuration.yaml even when the runner is already on the next UTC day.
+const calendarZone="America/Toronto";
+test.use({timezoneId:calendarZone});
+
 async function appearance(page:Page,enabled:boolean,todo=false){
   await writeValues(page,{"native.calendar":enabled,"native.todo":todo});
 }
@@ -299,7 +303,9 @@ test("calendar colors are editable below States and can follow the palette again
 });
 
 async function ensureCalendarEvent(page:Page,auth:Awaited<ReturnType<typeof login>>,entity_id:string){
-  const date=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(Date.now()+offset*86400000);
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:calendarZone}).format(new Date());
+  // Add calendar days independently of daylight-saving transitions.
+  const date=(offset:number)=>new Date(Date.parse(today+"T00:00:00Z")+offset*86400000).toISOString().slice(0,10);
   const ws=await connect(auth);
   try{
     const title="Theme Park palette test";
@@ -307,7 +313,9 @@ async function ensureCalendarEvent(page:Page,auth:Awaited<ReturnType<typeof logi
       params:{start:date(-1)+"T00:00:00Z",end:date(2)+"T00:00:00Z"},
       headers:{Authorization:"Bearer "+auth.access_token}
     });
-    if(!(await events.json()).some((item:{summary:string})=>item.summary===title)){
+    expect(events.ok()).toBeTruthy();
+    if(!(await events.json()).some((item:{summary:string;start:{date?:string}})=>
+      item.summary===title && item.start.date===today)){
       await ws.call({type:"call_service",domain:"calendar",service:"create_event",
         service_data:{entity_id,start_date:date(0),end_date:date(1),summary:title}});
       await page.reload();
@@ -378,7 +386,7 @@ test.describe("phone agenda",()=>{
 });
 
 test.describe("phone month",()=>{
-  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",timezoneId:"America/Toronto",hasTouch:true});
+  test.use({userAgent:"Mozilla/5.0 (Linux; Android 16; Mobile)",hasTouch:true});
   test("keeps the month open, delegates event details and restores native date clicks",async({page})=>{
     const auth=await login();
     await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),auth);
