@@ -114,8 +114,10 @@ export class ShadowWatch {
       this.#scan(root);
       return;
     }
+    // A custom panel entry point can register after HA mounts its host.
     if (!this.tags.has(element.localName) && !element.localName.startsWith("hui-") &&
-      !element.localName.startsWith("ha-") && !element.localName.startsWith("mha-theme-park-") && element.localName !== "home-assistant") return;
+      !element.localName.startsWith("ha-") && !element.localName.startsWith("mha-theme-park-") &&
+      element.localName !== "home-assistant" && element.parentElement?.localName !== "ha-panel-custom") return;
     if (this.#pending.has(element)) return;
     this.#pending.add(element);
     const ref = new WeakRef(element);

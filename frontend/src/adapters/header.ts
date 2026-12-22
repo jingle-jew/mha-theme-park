@@ -48,6 +48,32 @@ export const headerContextRules = `:host {
 // The sidebar retains HA's native row height. Only the page surface gains
 // the leading space required by the floating sidebar's actual top inset.
 const pageHeaderTop = "var(--mha-page-header-top,var(--safe-area-inset-top,0px))";
+export const panelHeaderSelector = "[data-mha-panel-header]";
+export const panelHeaderRules = `
+  ha-drawer:has(> ${panelHeaderSelector}) {
+    --mha-panel-header-height:calc(var(--header-height,56px) + ${pageHeaderTop});
+  }
+  ha-drawer > ${panelHeaderSelector} {
+    --mha-frame-app-height:var(--mha-panel-header-height);
+    height:var(--mha-panel-header-height)!important;
+  }
+  ${panelHeaderSelector} + partial-panel-resolver {
+    height:calc(100% - var(--mha-panel-header-height));
+  }
+  ${panelHeaderSelector} + partial-panel-resolver > :is(ha-panel-custom,ha-panel-app) {
+    --safe-area-inset-top:0px;
+  }
+  ${panelHeaderSelector} + partial-panel-resolver > ha-panel-custom {
+    display:block;
+    height:100%;
+    box-sizing:border-box;
+    contain:layout;
+    overflow:auto;
+  }
+  ${panelHeaderSelector} + partial-panel-resolver > ha-panel-custom > iframe {
+    height:100%!important;
+  }
+`;
 export const floatingPageHeaderContextRules = `
   @media (min-width:871px) {
     :host {
@@ -355,7 +381,8 @@ export class NativeHeaderBand {
     const candidates: { header: HTMLElement; divider: HTMLElement; rect: DOMRect }[] = [];
     for (const host of hosts) {
       const root = host.shadowRoot;
-      if (!host.isConnected || !root || acrossShadow(host, "partial-panel-resolver") !== panel) continue;
+      if (!host.isConnected || !root || (acrossShadow(host, "partial-panel-resolver") !== panel &&
+        !(host.matches(panelHeaderSelector) && host.nextElementSibling === panel))) continue;
       const target = host.localName === "hui-root" && !host.hasAttribute("embedded")
         ? {surface: ".header", divider: ".toolbar"} : nativeHeaderTarget(root);
       const header = target && root.querySelector<HTMLElement>(target.surface);

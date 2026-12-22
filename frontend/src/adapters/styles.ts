@@ -6,7 +6,8 @@ import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
+import { floatingPanelRules } from "./floating-panels";
+import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry, panelHeaderRules } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { calendarSurfaceRules } from "./calendar-surface";
@@ -371,6 +372,12 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
   const activitySurface = values["native.activity"] === true && (name === "ha-logbook-renderer" || name === "ha-logbook-entry")
     ? css({...cardSurfaceProperties(values), "border-color":get(values,"cards.border"), "border-width":get(values,"cards.borderWidth")}) : "";
+  const cardSurface = cardSurfaceProperties(values);
+  const floatingPanels = flags.floatingSidebar && name === "home-assistant-main" ? floatingPanelRules(css({
+    ...cardSurface, "background-color": undefined,
+    "--mha-floating-panel-paint": cardSurface["background-color"] ?? cardPaint,
+    "-webkit-backdrop-filter": cardSurface["backdrop-filter"],
+  })) : "";
   return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.detachedHeader) ? headerContextRules : "") +
     (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values, activitySurface) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
@@ -378,10 +385,12 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +
     (flags.floatingSidebar && !flags.detachedHeader && name === "home-assistant-main" ? nativeHeaderBandRules : "") +
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
+    floatingPanels +
+    (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader) ? panelHeaderRules : "") +
     (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +
-    nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]})) +
-    calendarSurfaceRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]}));
+    nativeListRules(root, values, css({...cardSurface, "-webkit-backdrop-filter":cardSurface["backdrop-filter"]})) +
+    calendarSurfaceRules(root, values, css({...cardSurface, "-webkit-backdrop-filter":cardSurface["backdrop-filter"]}));
 }

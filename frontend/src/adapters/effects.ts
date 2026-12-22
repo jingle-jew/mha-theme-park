@@ -11,6 +11,7 @@ import { Icons } from "./icons";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { ProfileModeButtons } from "./profile-mode";
 import { SidebarTitle, DrawerPosition } from "./sidebar";
+import { CustomPanelLayouts, customPanelLayoutTags } from "./floating-panels";
 import { rulesFor, styleFlags } from "./styles";
 import { CalendarHeader } from "./calendar-header";
 import { CalendarMonth } from "./calendar-month";
@@ -25,7 +26,7 @@ import { SettingsAlerts } from "./settings-alerts";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
-  "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
+  "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", ...customPanelLayoutTags, "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -77,6 +78,8 @@ export class Effects {
     });
   };
 
+  #customPanelLayouts = new CustomPanelLayouts(this.#defer);
+
   apply(env: Environment | undefined): void {
     this.#environment = env;
     this.#themeVersion++;
@@ -117,6 +120,8 @@ export class Effects {
     const watch = this.#watch;
     if (!env || !watch) return;
     const flags = styleFlags(env.values);
+    const main = [...watch.of("home-assistant-main")][0];
+    this.#customPanelLayouts.apply(watch, main, !!(flags.floatingSidebar || flags.detachedHeader));
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
     try {
@@ -177,7 +182,6 @@ export class Effects {
     if (energy && flags.dashboard) this.#energyControls.apply(energy,env.values,env.hass,"energy");
     this.#energyControls.prune(energy && flags.dashboard ? new Set([energy]) : undefined);
 
-    const main = [...watch.of("home-assistant-main")][0];
     try {
       const attached = !!flags.floatingSidebar && !flags.detachedHeader;
       const hosts = attached ? [...nativeHeaderHosts, "hui-root"].flatMap(tag => [...watch.of(tag)]) : [];
@@ -266,6 +270,7 @@ export class Effects {
     this.#gauges.clear();
     this.#recordsPeriod.clear();
     this.#activityFade.clear();
+    this.#customPanelLayouts.clear();
     for (const [popover, distance] of this.#pickerOffsets) popover.distance = distance;
     this.#pickerOffsets.clear();
     cancelAnimationFrame(this.#scheduled);
