@@ -6,7 +6,7 @@
 
 myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. Donnez à votre interface une apparence qui vous ressemble, sans reconstruire vos dashboards, remplacer vos cartes ou écrire du YAML. Ouvrez **Theme Park** dans la barre latérale, choisissez un module et personnalisez-le.
 
-> Version stable v0.3.1 · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
+> Home Assistant 2026.11.3 ou plus récent · [Dernière version](https://github.com/jingle-jew/mha-theme-park/releases/latest) · [Compatibilité](docs/compatibility.fr.md)
 
 ## Avant et après Theme Park
 
@@ -97,7 +97,8 @@ Sélectionnez une capture pour l’agrandir.
 ## Conçu pour le Home Assistant que vous utilisez déjà
 
 - **Aucun YAML nécessaire.** Un éditeur visuel familier, des aperçus contextuels et la sauvegarde automatique.
-- **Le rendu natif comme point de départ.** Activez uniquement les modules souhaités ; désactivez-les pour retrouver l’apparence native sans perdre vos choix.
+- **Le rendu natif comme point de départ.** Activez uniquement les modules souhaités. Désactivez-les pour retrouver l’apparence native tout en conservant vos choix.
+- **Gardez votre thème actuel.** Theme Park hérite de ses couleurs et de ses styles tant que vous ne modifiez pas les réglages correspondants.
 - **Un style pour chaque écran.** Les préférences restent dans ce navigateur, pour votre compte Home Assistant. Personnalisez séparément votre ordinateur, tablette ou écran mural.
 - **Emportez votre style.** Exportez et importez vos presets pour retrouver vos réglages sur un autre appareil.
 
@@ -113,6 +114,12 @@ Sélectionnez une capture pour l’agrandir.
 
 Vous pouvez aussi coller `https://github.com/jingle-jew/mha-theme-park` dans **Paramètres → Marketplace → Ajouter à partir d’un lien** ou suivre le [guide d’installation manuelle](docs/usage.fr.md#installation-manuelle).
 <!-- ha-marketplace:exclude-end -->
+
+## Mettre à jour ou retirer Theme Park
+
+Installez les mises à jour dans **Paramètres → Marketplace**, puis redémarrez Home Assistant et actualisez les onglets ouverts. Pour une installation manuelle, utilisez le nouveau ZIP manuel pour remplacer le dossier de l’intégration avant de redémarrer. Les mises à jour conservent les préférences du navigateur.
+
+Pour désinstaller, supprimez **Theme Park** dans **Appareils et services**, puis désinstallez **myHA Theme Park** dans Marketplace ou retirez son dossier si l’installation était manuelle. Redémarrez Home Assistant et actualisez les onglets ouverts. Pour effacer les préférences d’apparence de cet appareil, réinitialisez-le d’abord dans les diagnostics de Theme Park.
 
 ## En savoir plus
 

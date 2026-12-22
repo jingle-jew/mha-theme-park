@@ -11,7 +11,14 @@ declare global {
 }
 let server:ViteDevServer,url:string;
 test.beforeAll(async()=>{
-  server=await createServer({configFile:false,server:{host:"127.0.0.1",port:0,strictPort:true},logLevel:"error"});
+  server=await createServer({
+    configFile:false,
+    // The first card-effects render also imports the calendar adapters. Prebundle
+    // their lazy Lit directive before the fixture replaces its URL with an editor route.
+    optimizeDeps:{include:["lit/directives/repeat.js"]},
+    server:{host:"127.0.0.1",port:0,strictPort:true},
+    logLevel:"error",
+  });
   await server.listen();
   url="http://127.0.0.1:"+(server.httpServer!.address() as AddressInfo).port+"/tests/lab/visibility.html";
 });
@@ -85,6 +92,22 @@ test("suspended module only shows the switch; background preferences survive mod
   await module.check();
   await expect(picker).toHaveJSProperty("value","/local/photo.jpg");
   await expect.poll(async()=> (await read(page))["background.image"]?.value).toBe("/local/photo.jpg");
+});
+test("background modes keep separate types and inherit the existing shared settings",async({page})=>{
+  await page.goto(url+"?page=background");
+  await expect(control(page,"module-suspension")).toBeVisible({timeout:30000});
+  await control(page,"module-suspension").check();
+  await choose(page,"background.kind","solid");
+  await choose(page,"background-mode","dark");
+  await choose(page,"background.kind@dark","image");
+  await expect(setting(page,"background.image@dark")).toBeVisible();
+  await choose(page,"background-mode","light");
+  await expect(setting(page,"background.color@light")).toBeVisible();
+  await expect(setting(page,"background.image@light")).toHaveCount(0);
+  await expect.poll(async()=> (await read(page))["background.kind@dark"]?.value).toBe("image");
+  expect((await read(page))["background.kind"]?.value).toBe("solid");
+  await choose(page,"background-mode","dark");
+  await expect(control(page,"background.kind@dark")).toHaveValue("image");
 });
 test("clock and artistic background control saver visibility without deleting preferences",async({page})=>{
   await page.goto(url);

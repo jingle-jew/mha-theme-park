@@ -383,12 +383,14 @@ test("native map keeps its controls inside a floating container and restores nat
   try {
     await localLab(page, auth, ws);
     await writeValues(page, { ...appearance, "native.floatingHeader": false });
-    // Navigate after location state is ready so the map overview can render.
+    // The native Zones tab needs a location to display.
     await page.waitForFunction(() => {
       const zone = (document.querySelector("home-assistant") as any)?.hass?.states?.["zone.home"];
       return typeof zone?.attributes.latitude === "number" && typeof zone?.attributes.longitude === "number";
     });
-    await page.locator("ha-sidebar").getByRole("link", { name: /^(Map|Carte)$/ }).click();
+    const sidebarLinks = page.locator("ha-sidebar");
+    const mapLink = sidebarLinks.getByRole("link", { name: /^(Map|Carte)$/ });
+    await mapLink.click();
     await expect(page).toHaveURL(url => /^\/map(?:\/0)?$/.test(url.pathname));
     const map = page.locator("hui-map-card"), card = map.locator("#card");
     await expect(card).toHaveCSS("border-radius", "24px");
@@ -402,14 +404,23 @@ test("native map keeps its controls inside a floating container and restores nat
     expect(surface.y + surface.height).toBeLessThanOrEqual(832);
     expect(surface.height).toBeGreaterThan(500);
     const nativeMap = map.locator("ha-map");
+    const zoom = nativeMap.locator(".leaflet-control-zoom-in,.maplibregl-ctrl-zoom-in");
     await expect(nativeMap).toBeVisible();
     await expect(nativeMap.locator("#map")).toBeVisible();
-    await expect(nativeMap.locator(".leaflet-control-zoom-in,.maplibregl-ctrl-zoom-in")).toBeVisible({timeout:30_000});
+    await expect(zoom).toBeVisible({timeout:30_000});
     expect(await nativeMap.boundingBox()).toEqual(await map.locator("#root").boundingBox());
-    await expect(map.locator("#overview")).toBeVisible();
-    const tabs = page.locator("hui-map-overview .tabs button");
+    // On a cold visit HA can render a classless map without its overview.
+    // Keep the geometry checks above on that first visit, then test the
+    // overview on a newly mounted card with the native components loaded.
+    await sidebarLinks.getByRole("link", { name: "Theme Park", exact: true }).click();
+    await expect(map).toHaveCount(0);
+    await mapLink.click();
+    const overview = map.locator("hui-map-overview#overview");
+    await expect(overview).toBeVisible();
+    const tabs = overview.locator(".tabs button");
     await tabs.nth(1).click();
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(zoom).toBeVisible({timeout:30_000});
     // Emulate the classless root and inline padding observed in the CI failure.
     const root = map.locator("#root");
     const panelBounds = await root.boundingBox();
@@ -418,7 +429,6 @@ test("native map keeps its controls inside a floating container and restores nat
       return ["--ha-map-left-inset", "--ha-map-right-inset", "--ha-map-bottom-inset"]
         .map((key) => style.getPropertyValue(key).trim());
     });
-    const zoom = nativeMap.locator(".leaflet-control-zoom-in,.maplibregl-ctrl-zoom-in");
     const buttons = map.locator("#buttons");
     const panelZoom = await zoom.boundingBox();
     const panelButtons = await buttons.boundingBox();

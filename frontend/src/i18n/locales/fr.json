@@ -186,6 +186,7 @@
   "ui.shapes_mise_en_forme": "Mise en forme",
   "ui.controls": "Contrôles",
   "ui.dialogs": "Dialogues",
+  "ui.background_mode_description": "Choisissez un arrière-plan pour les deux modes ou personnalisez chaque mode séparément. Home Assistant bascule automatiquement.",
   "ui.background": "Arrière-plan",
   "ui.charts": "Graphiques",
   "ui.gauges": "Jauges",

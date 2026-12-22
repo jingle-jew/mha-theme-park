@@ -25,4 +25,15 @@ describe("interface-wide backgrounds",()=>{
   expect(pageBackground({"background.kind":"solid","background.color":"transparent","background.dim":0,"background.blur":"0px"})).toEqual({paint:"transparent",dim:0,blur:"0px"});
   expect(pageBackground({"background.kind":"gradient","background.color":"#112233","background.end":"#445566","background.angle":0}).paint).toBe("linear-gradient(0deg, #112233, #445566)");
  });
+ it("resolves independent modes and preserves existing shared backgrounds",()=>{
+  const entries={"background.kind":entry("solid"),"background.color":entry("#123456"),"background.dim":entry(0),
+   "background.kind@dark":entry("gradient"),"background.color@dark":entry("transparent"),
+   "background.end@dark":entry("#abcdef"),"background.angle@dark":entry(0)};
+  const clean=sanitizeEntries(entries,true,false);
+  const profile=doc("device","",clean);
+  expect(pageBackground(resolve([profile],undefined,"light"))).toEqual({paint:"#123456",dim:0,blur:undefined});
+  expect(pageBackground(resolve([profile],undefined,"dark"))).toEqual({paint:"linear-gradient(0deg, transparent, #abcdef)",dim:0,blur:undefined});
+  delete clean["background.kind@dark"];delete clean["background.color@dark"];
+  expect(pageBackground(resolve([profile],undefined,"dark")).paint).toBe("#123456");
+ });
 });

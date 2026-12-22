@@ -943,7 +943,7 @@ class ThemeParkEditor extends LitElement {
         setImage:(value,uploaded)=>{
           if(!sameKey(this.#draft().document,profile)||this.#tab!==tab)return;
           this.#set(entryKey,def,value);
-          if(uploaded&&value){const kind=key==="screensaver.image"?"screensaver.backgroundMode":key.replace(/\.image$/,".kind");if(definitions[kind])this.#set(kind,definitions[kind]!,"image");}
+          if(uploaded&&value){const kind=key==="screensaver.image"?"screensaver.backgroundMode":key.replace(/\.image$/,".kind");if(definitions[kind])this.#set(kind+(definitions[kind]!.modes&&entryKey.includes("@")?entryKey.slice(entryKey.indexOf("@")):""),definitions[kind]!,"image");}
         },
         openColor:def.type==="color"?()=>{this.#dialog={kind:"color",key:entryKey,def,raw:String(profile.entries[entryKey]?.value??""),inherited:inheritedValue};this.requestUpdate();}:undefined,
         id: entryKey, entry: key==="screensaver.backgroundMode"&&saverValues["screensaver.clock"]===false&&profile.entries[entryKey]?.value==="original"?undefined:profile.entries[entryKey],
@@ -1004,7 +1004,7 @@ class ThemeParkEditor extends LitElement {
     `;
     const livePreview = (group:string) => {
       if(tab==="cards"&&group==="Cards")return this.#cardsPreview(effectiveValues);
-      if(tab==="background"&&group==="Background")return backgroundPreview(this,effectiveValues,(key,value)=>this.#set(key,definitions[key]!,value));
+      if(tab==="background"&&group==="Background")return backgroundPreview(this,effectiveValues,(key,value)=>this.#set(key+(this.#mode?"@"+this.#mode:""),definitions[key]!,value));
       if(tab==="shapes"&&group==="Controls")return this.#controlsPreview();
       if(tab==="shapes"&&group==="Dialogs")return html`<div class="mha-module-actions">${nativeButton(this.#ui,t("ui.test_dialog"),()=>{this.#dialog={kind:"demo"};this.requestUpdate();})}</div>`;
       if(tab==="charts"&&group==="Charts")return html`<div class="visual-live contextual-demo" data-preview="charts"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`;
@@ -1020,6 +1020,7 @@ class ThemeParkEditor extends LitElement {
         ${spec.group===modules[tab].label?nothing:html`<h2>${name}</h2>`}
         ${tab==="global"&&spec.group==="Icons"?html`<p class="description">${t("ui.settings_tiles_description")}</p>`:nothing}
         ${spec.group==="Palette"&&!this.#mode?html`<p class="description">${t("ui.a_color_selected_here_applies_to_both_modes")}</p>`:nothing}
+        ${tab==="background"&&spec.group==="Background"?html`<div class="native-mode-select">${nativeSelect(this.#ui,{id:"background-mode",label:t("ui.color_mode"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div><p class="description">${t("ui.background_mode_description")}</p>`:nothing}
         ${spec.group==="Charts"?html`<p class="description">${t("ui.aggregation_groups_compatible_numeric_samples_into_time_intervals_regardless_of_style_times_indicate_the_center_of_each_interval_native_statistical_bar_charts_and_complex_series_retain_their_original_values")}</p>`:nothing}
         ${spec.preview?livePreview(spec.group):nothing}
         ${iconRows===nothing ? sectionFields(spec) : iconRows}

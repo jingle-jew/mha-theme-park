@@ -115,7 +115,7 @@ function editor(control: Control): TemplateResult {
     return toggle(ui,{...field,value:entry?entry.value===true:control.inherited==="Yes",changed:next=>control.set(next)});
   }
   if(def.type==="enum") {
-    const explicitParent=id==="background.kind"||id==="screensaver.kind"||id==="screensaver.backgroundMode"||id==="screensaver.gradientSource"||id==="screensaver.clockColorSource";
+    const explicitParent=id.split("@")[0]==="background.kind"||id==="screensaver.kind"||id==="screensaver.backgroundMode"||id==="screensaver.gradientSource"||id==="screensaver.clockColorSource";
     const defaultLabel=entry?t("ui.default"):explicitParent&&control.inherited?(t("ui.inherited")+" ")+text(control.inherited):text(control.inherited)||t("ui.undetermined");
     const choices=[{value:"__mha_inherited__",label:defaultLabel},...(def.choices??[])
       .map(choice=>({value:choice,label:def.label==="Day and night source"&&choice==="sun"?t("ui.sun_sun_sun"):text(choiceNames[choice]??choice)}))

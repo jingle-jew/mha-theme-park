@@ -6,7 +6,7 @@
 
 myHA Theme Park is a visual customization studio for Home Assistant. Give the interface a look that feels like you, without rebuilding dashboards, replacing cards or writing YAML. Open **Theme Park** from the sidebar, choose a module and make it your own.
 
-> Stable v0.3.1 · Built for Home Assistant 2026.12.2 · [Compatibility](docs/compatibility.md)
+> Home Assistant 2026.11.3 or later · [Latest release](https://github.com/jingle-jew/mha-theme-park/releases/latest) · [Compatibility](docs/compatibility.md)
 
 ## Before and after Theme Park
 
@@ -98,6 +98,7 @@ Select a screenshot to enlarge it.
 
 - **No YAML required.** A familiar visual editor, contextual previews and automatic saving.
 - **Start with the native interface.** Enable only the modules you want; disable them to restore their native appearance without losing your choices.
+- **Keep your existing theme.** Theme Park inherits its colors and styles wherever you leave settings untouched.
 - **Make each screen different.** Preferences live in this browser, for your Home Assistant account. Style a desktop, tablet or wall display independently.
 - **Take your style with you.** Export and import saved presets to reuse your settings on another device.
 
@@ -113,6 +114,12 @@ Select a screenshot to enlarge it.
 
 You can also paste `https://github.com/jingle-jew/mha-theme-park` into **Settings → Marketplace → Add from link** or follow the [manual installation guide](docs/usage.md#manual-installation).
 <!-- ha-marketplace:exclude-end -->
+
+## Update or remove Theme Park
+
+Install available updates in **Settings → Marketplace**, then restart Home Assistant and refresh open tabs. For a manual installation, use the new manual ZIP to replace the integration folder before restarting. Updates retain saved browser preferences.
+
+To uninstall, remove **Theme Park** under **Devices & services**, then uninstall **myHA Theme Park** in Marketplace or remove its folder for a manual installation. Restart Home Assistant and refresh open tabs. Reset this device in Theme Park Diagnostics first if you want to erase its saved appearance settings.
 
 ## Learn more
 

@@ -3,7 +3,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 engine="${MHA_CONTAINER_ENGINE:-podman}"
-version="${MHA_HA_VERSION:-2026.12.2}"
+version="${MHA_HA_VERSION:-2026.12.3}"
 port="${MHA_HA_PORT:-18123}"
 name="mha-theme-park-lab-$port"
 config="$root/.lab/config-$port"
