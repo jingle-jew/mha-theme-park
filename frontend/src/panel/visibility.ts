@@ -45,6 +45,7 @@ export function settingVisible(key:string,{values:v,native:n={},mobile}:Visibili
     case "sidebar.border":return v["sidebar.dividers"]!==false;
     case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Yes"&&v["header.color"]===undefined);
     case "header.border":return v["header.divider"]!==false;
+    case "header.clockBlink":return v["header.clockStyle"]!=="analog";
     case "tabs.content":return v["tabs.style"]!=="hidden";
     case "charts.barSpacing":return bars;
     case "charts.points":case "charts.smooth":case "charts.lineWidth":case "charts.fill":return !bars;

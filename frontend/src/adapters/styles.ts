@@ -5,8 +5,9 @@ import { surfaceShadow, cardPaint, sidebarSurfaceShadow } from "./shadows";
 import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
-import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
+import { floatingSidebarRules, sidebarSideRules, notificationRules, notificationSide } from "./sidebar";
 import { floatingPanelRules } from "./floating-panels";
+import { headerClockRules } from "./header-clock";
 import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry, panelHeaderRules } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
@@ -190,15 +191,18 @@ export function styleFlags(values: Values): Record<string, boolean> {
     animations: values["animations.sidebarItems"]===true || values["animations.settingsItems"]===true || values["animations.newActivity"]===true,
     cards: has("cards.", "shape.tiles"),
     map: has("cards.", "palette.card", "shape.cards", "shape.buttons", "dialog.", "sidebar.floating"),
-    heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
+    heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.") &&
+      !(key === "native.floatingHeader" && values[key] === false)),
     tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
     sidebar: sidebarSurface || has("shape.buttons"),
     detachedHeader: detachedHeader(values),
     floatingSidebar: values["sidebar.floating"] === true,
     sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
     floatingNotifications: values["sidebar.notificationsFloating"] === true,
+    notificationSide: notificationSide(values) !== undefined,
     sidebarTitle: typeof values["sidebar.title"] === "string",
     header: hasHeaderAppearance(values),
+    headerClock: values["header.clock"] === true,
     pageBackground: has("background."),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
@@ -386,8 +390,10 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (flags.floatingSidebar && !flags.detachedHeader && name === "home-assistant-main" ? nativeHeaderBandRules : "") +
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     floatingPanels +
-    (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader) ? panelHeaderRules : "") +
-    (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
+    (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader || flags.headerClock) ? panelHeaderRules : "") +
+    (flags.headerClock ? headerClockRules(root) : "") +
+    (flags.sidebarSide ? sidebarSideRules(root, values) : "") +
+    (flags.notificationSide || flags.floatingNotifications ? notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +

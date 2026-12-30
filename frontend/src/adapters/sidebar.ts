@@ -110,14 +110,24 @@ export class SidebarTitle {
   }
 }
 
+type DrawerSide = "left" | "right";
+
+export function drawerSide(value: unknown): DrawerSide | undefined {
+  return value === "left" || value === "right" ? value : undefined;
+}
+
+export function notificationSide(values: Values): DrawerSide | undefined {
+  return drawerSide(values["sidebar.notificationsPosition"]) ?? drawerSide(values["sidebar.position"]);
+}
+
 export function sidebarSideRules(root: ShadowRoot, values: Values): string {
-  const side = values["sidebar.position"];
-  const explicit = side === "left" || side === "right";
+  const side = drawerSide(values["sidebar.position"]);
+  if (!side) return "";
   const right = side === "right";
   const edge = right ? "right" : "left", other = right ? "left" : "right";
   const floating = values["sidebar.floating"] === true;
   const host = root.host;
-  if (host.localName === "home-assistant-main" && explicit) return `
+  if (host.localName === "home-assistant-main") return `
     :host {
       --mha-sidebar-edge-inset:var(--safe-area-inset-${edge},0px);
     }
@@ -137,11 +147,8 @@ export function sidebarSideRules(root: ShadowRoot, values: Values): string {
     }`;
   if (host.localName !== "ha-drawer") return "";
   const main = !!host.querySelector("ha-sidebar") && !!acrossShadow(host,"home-assistant-main");
-  const notification = !!acrossShadow(host,"notification-drawer");
-  if (!main && !notification) return "";
-  const modalFloating = main ? floating : values["sidebar.notificationsFloating"] === true;
-  let css = "";
-  if (main && explicit) css += `
+  if (!main) return "";
+  return `
     .sidebar-shell {
       ${edge}:var(--mha-frame-${edge},0px); ${other}:auto;
       border-inline-start:0; border-inline-end:0;
@@ -154,19 +161,17 @@ export function sidebarSideRules(root: ShadowRoot, values: Values): string {
     }
     :host([type="dismissible"]:not([open])) .app-content { padding-${edge}:0!important; }
     :host([type="dismissible"]:not([open])) .sidebar-shell { transform:translateX(${right ? "100%" : "-100%"})!important; }
-  `;
-  if (explicit && modalFloating) css += `
+    ${floating ? `
     :host([type="modal"]) wa-drawer::part(dialog) {
       left:${right ? "auto" : "max(var(--mha-sidebar-gap,8px),var(--safe-area-inset-left,0px))"};
       right:${right ? "max(var(--mha-sidebar-gap,8px),var(--safe-area-inset-right,0px))" : "auto"};
-    }`;
-  return css;
+    }` : ""}`;
 }
 
 export function notificationRules(root: ShadowRoot, values: Values, shadow = sidebarShadow): string {
   const host = root.host;
   const floating = values["sidebar.notificationsFloating"] === true;
-  const side = values["sidebar.position"];
+  const side = notificationSide(values);
   if (host.localName === "notification-drawer") {
     const right = side === "right";
     return (side === "left" || right ? `
@@ -183,7 +188,7 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
   if (host.localName !== "ha-drawer" || !acrossShadow(host,"notification-drawer") || !floating) return "";
   const color = values["sidebar.color"] ?? "var(--sidebar-background-color,var(--primary-background-color))";
   const paint = typeof values["sidebar.opacity"] === "number" ? `color-mix(in srgb,${color} ${values["sidebar.opacity"]}%,transparent)` : color;
-  const edge = side === "right" ? "right" : side === "left" ? "left" : undefined;
+  const edge = side;
   return `
     :host {
       --mha-notification-gap:8px;
@@ -213,13 +218,12 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
 type PositionDrawer = HTMLElement & {direction?:"ltr"|"rtl"};
 type WebDrawer = HTMLElement & {placement?:string};
 export class DrawerPosition {
-  #drawers = new Map<PositionDrawer,{direction:"ltr"|"rtl",applied:"ltr"|"rtl",observer:MutationObserver,web?:WebDrawer,placement?:string}>();
-  #side?: "left"|"right";
+  #drawers = new Map<PositionDrawer,{side:DrawerSide,direction:"ltr"|"rtl",applied:"ltr"|"rtl",observer:MutationObserver,web?:WebDrawer,placement?:string}>();
   #sync(drawer:PositionDrawer) {
     const state=this.#drawers.get(drawer);
-    if(!state || !this.#side)return;
+    if(!state)return;
     const dir=getComputedStyle(drawer).direction === "rtl" ? "rtl" : "ltr";
-    const applied=this.#side==="right"?"rtl":"ltr";
+    const applied=state.side==="right"?"rtl":"ltr";
     state.applied=applied;
     if(drawer.direction!==applied)drawer.direction=applied;
     const web=drawer.shadowRoot?.querySelector<WebDrawer>("wa-drawer");
@@ -228,25 +232,31 @@ export class DrawerPosition {
       state.placement=web?.placement;
       if(web)state.observer.observe(web,{attributes:true,attributeFilter:["placement"]});
     }
-    const placement=(this.#side==="right")===(dir==="rtl")?"start":"end";
+    const placement=(state.side==="right")===(dir==="rtl")?"start":"end";
     if(web&&web.placement!==placement)web.placement=placement;
   }
-  apply(drawers:ReadonlySet<HTMLElement>,side:unknown){
-    this.#side=side==="left"||side==="right"?side:undefined;
-    const targets=new Set([...drawers].filter(d=>!!d.querySelector("ha-sidebar")&&!!acrossShadow(d,"home-assistant-main")||!!acrossShadow(d,"notification-drawer"))) as Set<PositionDrawer>;
+  apply(drawers:ReadonlySet<HTMLElement>,values:Values){
+    const targets=new Map<PositionDrawer,DrawerSide>();
+    for(const drawer of drawers){
+      if(!drawer.isConnected)continue;
+      const side=acrossShadow(drawer,"notification-drawer") ? notificationSide(values) :
+        drawer.querySelector("ha-sidebar")&&acrossShadow(drawer,"home-assistant-main") ? drawerSide(values["sidebar.position"]) : undefined;
+      if(side)targets.set(drawer,side);
+    }
     for(const [drawer,state] of this.#drawers){
-      if(this.#side&&targets.has(drawer)&&drawer.isConnected)continue;
+      if(targets.has(drawer))continue;
       state.observer.disconnect();
       if(drawer.direction===state.applied)drawer.direction=state.direction;
       if(state.web&&state.placement)state.web.placement=state.placement;
       this.#drawers.delete(drawer);
     }
-    if(!this.#side)return;
-    for(const drawer of targets){
-      if(!this.#drawers.has(drawer)){
+    for(const [drawer,side] of targets){
+      const state=this.#drawers.get(drawer);
+      if(state)state.side=side;
+      else {
         const observer=new MutationObserver(()=>this.#sync(drawer));
         const direction=drawer.direction??(getComputedStyle(drawer).direction==="rtl"?"rtl":"ltr");
-        this.#drawers.set(drawer,{direction,applied:direction,observer});
+        this.#drawers.set(drawer,{side,direction,applied:direction,observer});
         observer.observe(drawer,{attributes:true,attributeFilter:["direction","type"]});
         if(drawer.shadowRoot)observer.observe(drawer.shadowRoot,{childList:true});
       }

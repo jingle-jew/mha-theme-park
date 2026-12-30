@@ -643,6 +643,18 @@ test("self-contained panels keep the frame and native layouts keep their own sur
     await expect.poll(async () => (await iframe.boundingBox())?.height).toBe((await app.boundingBox())!.height - 6);
     await page.screenshot({ path: test.info().outputPath("integrated-app.png") });
 
+    await writeValues(page, { ...values, "header.clock": true });
+    const clock = header.locator("button[data-mha-header-clock]");
+    await expect(clock).toBeVisible();
+    await expect.poll(() => clock.locator("time").evaluate(el => {
+      const row = el.parentElement!.parentElement!;
+      return Math.round(row.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    })).toBe(18);
+    await clock.click();
+    await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toBeVisible();
+    await page.locator("notification-drawer ha-icon-button-prev").click();
+    await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toHaveCount(0);
+
     await writeValues(page, { ...values, "sidebar.floating": false });
     await expect(app).not.toHaveCSS("border-radius", "24px");
     await expect(resolver).toHaveCSS("padding-top", "0px");
@@ -738,5 +750,43 @@ test("Header and tabs stores an explicit attached header without changing the si
     expect((await read()).entries["sidebar.floating"]?.value).toBe(true);
     await page.reload();
     await expect.poll(() => toggle.evaluate((e:any) => e.checked)).toBe(false);
+  } finally { ws.close(); }
+});
+
+test("suspending Header restores the attached bar with a floating sidebar", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const { read } = await localLab(page, auth, ws);
+    const values = { ...appearance, "native.floatingHeader": false, "header.color": "#112233", "header.clock": true };
+    await writeValues(page, values);
+    await page.goto("/mha-theme-park/header");
+
+    const editor = page.locator("mha-theme-park-editor");
+    const moduleToggle = editor.locator("#module-suspension");
+    const detachToggle = editor.locator('[data-setting="native.floatingHeader"] ha-switch');
+    const header = editor.locator("ha-top-app-bar-fixed .top-app-bar");
+    const band = page.locator("[data-mha-native-header-band]");
+    const sidebar = page.locator("home-assistant-main ha-sidebar");
+    const clock = editor.locator("[data-mha-header-clock]");
+    const detachedSurface = () => header.evaluate(el => getComputedStyle(el, "::before").content !== "none");
+
+    for (const detached of [false, true]) {
+      await expect(clock).toBeVisible();
+      if (detached) await detachToggle.click();
+      await expect.poll(detachedSurface).toBe(detached);
+      await moduleToggle.click();
+      await expect(clock).toHaveCount(0);
+      await expect(band).toBeVisible();
+      expect(await detachedSurface()).toBe(false);
+      await expect(header).not.toHaveCSS("background-color", "rgb(17, 34, 51)");
+      await expect(sidebar).toHaveCSS("border-radius", "24px");
+      const entries = (await read()).entries;
+      expect(entries["native.floatingHeader"]?.value).toBe(detached);
+      expect(entries["sidebar.floating"]?.value).toBe(true);
+
+      await moduleToggle.click();
+      await expect(clock).toBeVisible();
+      await expect.poll(detachedSurface).toBe(detached);
+    }
   } finally { ws.close(); }
 });

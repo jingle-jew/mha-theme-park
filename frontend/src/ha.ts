@@ -38,7 +38,7 @@ export interface Hass {
   config?: { version?: string; safe_mode?: boolean; recovery_mode?: boolean; time_zone?: string; components?: string[] };
   localize?: (key: string) => string;
   language?: string;
-  locale?: { time_zone?: string };
+  locale?: { language?: string; time_zone?: string; time_format?: "language" | "system" | "12" | "24" };
 }
 
 export interface HassElement extends HTMLElement { hass?: Hass; updateComplete?: Promise<boolean> }

@@ -5,6 +5,7 @@ import type { ScreenSaverController } from "../screensaver/controller";
 import { DashboardControls } from "./dashboard";
 import { DialogScrims } from "./dialog-scrim";
 import { NativeHeaderBand, nativeHeaderHosts } from "./header";
+import { HeaderClock } from "./header-clock";
 import { NativeBackgroundHeader } from "./native-background";
 import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
@@ -25,7 +26,7 @@ import { SettingsAlerts } from "./settings-alerts";
 
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
-const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
+const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer", "ha-header-bar",
   "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", ...customPanelLayoutTags, "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
@@ -42,6 +43,7 @@ export class Effects {
   #energyControls = new DashboardControls();
   #dialogScrims = new DialogScrims();
   #nativeHeaderBand = new NativeHeaderBand();
+  #headerClock = new HeaderClock();
   #nativeBackground = new NativeBackgroundHeader();
   #labels = new MenuLabels();
   #icons = new Icons();
@@ -121,14 +123,14 @@ export class Effects {
     if (!env || !watch) return;
     const flags = styleFlags(env.values);
     const main = [...watch.of("home-assistant-main")][0];
-    this.#customPanelLayouts.apply(watch, main, !!(flags.floatingSidebar || flags.detachedHeader));
+    this.#customPanelLayouts.apply(watch, main, !!(flags.floatingSidebar || flags.detachedHeader || flags.headerClock));
     if(flags.profileMode)this.#profileModes.apply(watch.of("ha-theme-settings"));
     else this.#profileModes.clear();
     try {
       const alerts=this.#settingsAlerts.apply(env.route.settings?watch.of("ha-config-dashboard"):new Set(),env.values,env.hass?.user?.id??"local",env.hass?.language??"en",this.runtime.hass??env.hass);
       this.#presence("Settings alerts",env.values["native.collapsibleAlerts"]===true,alerts>0);
     } catch {this.#settingsAlerts.clear();this.runtime.report("Settings alerts","error");}
-    this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
+    this.#drawerPosition.apply(watch.of("ha-drawer"), env.values);
     try {
       if (env.values["native.calendar"] === true) this.#calendarHeader.apply(watch.of("ha-panel-calendar"), this.runtime.hass ?? env.hass);
       else this.#calendarHeader.clear();
@@ -205,6 +207,7 @@ export class Effects {
       if (dashboard) this.#dashboards.remove(dashboard);
       this.runtime.report("Dashboard", "error");
     }
+    this.#headerClock.apply(watch, main, this.runtime.hass ?? env.hass, env.values);
     this.#presence("Cards", !!flags.cards, !!watch.of("ha-card").size);
     const sidebars = watch.of("ha-sidebar");
     const title = env.values["sidebar.title"];
@@ -292,7 +295,8 @@ export class Effects {
     this.#icons.prune(new Set());
     this.#labels.prune(new Set());
     this.#sidebarTitle.apply(new Set(), undefined);
-    this.#drawerPosition.apply(new Set(), undefined);
+    this.#drawerPosition.apply(new Set(), {});
+    this.#headerClock.clear();
     this.#profileModes.clear();
     this.#settingsAlerts.clear();
     this.#saver?.dispose();

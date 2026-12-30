@@ -1,6 +1,15 @@
 import {localLab,writeValues} from "./local-preferences";
 import {expect,test,type Page,type Locator} from "@playwright/test";
 import {login,connect} from "../lab/provision.mjs";
+import { resolve } from "node:path";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.MHA_TEST_INSTALLED) return;
+  await page.route("**/mha_theme_park/**/*.js*", route => {
+    const file = new URL(route.request().url()).pathname.split("/").slice(3).join("/");
+    return route.fulfill({ path: resolve("dist/frontend", file), contentType: "text/javascript" });
+  });
+});
 
 async function preferences(page:Page,values:Record<string,string|number|boolean>){
   await writeValues(page,values);
@@ -73,15 +82,169 @@ test("sidebar position and floating notifications can be stored independently",a
   const auth=await login(),ws=await connect(auth);
   const {read,write}=await localLab(page,auth,ws);
   try{
-    await write({"sidebar.position":{value:"right",apply:"frontend"},"sidebar.notificationsFloating":{value:true,apply:"frontend"}});
+    await write({"sidebar.position":{value:"right",apply:"frontend"},"sidebar.notificationsPosition":{value:"left",apply:"frontend"},"sidebar.notificationsFloating":{value:true,apply:"frontend"}});
     await page.goto("/mha-theme-park/sidebar");
     const editor=page.locator("mha-theme-park-editor");
     await expect(editor.locator('[data-setting="sidebar.position"]')).toContainText("Position de la barre latérale");
+    await expect(editor.locator('[data-setting="sidebar.notificationsPosition"]')).toContainText("Position du panneau de notifications");
     const toggle=editor.locator('[data-setting="sidebar.notificationsFloating"] ha-switch');
     await expect.poll(()=>toggle.evaluate((e:any)=>e.checked)).toBe(true);
     await toggle.click();
     await expect.poll(async()=> (await read()).entries["sidebar.notificationsFloating"]?.value).toBe(false);
+    expect((await read()).entries["sidebar.notificationsPosition"]?.value).toBe("left");
+    expect((await read()).entries["sidebar.position"]?.value).toBe("right");
   }finally{
     ws.close();
   }
+});
+
+test("the right-aligned header clock opens native notifications on their own side", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const { read } = await localLab(page, auth, ws);
+    const values = { "module.header.suspended": false, "header.actions": true,
+      "sidebar.position": "left", "sidebar.notificationsPosition": "right" };
+    await writeValues(page, values);
+    await page.goto("/mha-theme-park/header");
+    const editorClock = page.locator("mha-theme-park-editor [data-setting='header.clock']");
+    const clock = page.locator("button[data-mha-header-clock]");
+    await expect(editorClock).toContainText(/Afficher l’heure dans l’en-tête|Show time in header/);
+    await expect(clock).toHaveCount(0);
+    await page.clock.install();
+    await editorClock.locator("ha-switch").click();
+    await expect.poll(async () => (await read()).entries["header.clock"]?.value).toBe(true);
+    await expect(clock).toBeVisible();
+
+    await page.locator("ha-sidebar #sidebar-panel-lab-main").click();
+    await expect(page).toHaveURL(/\/lab-main/);
+    const dashboardClock = page.locator("hui-root .toolbar button[data-mha-header-clock]");
+    await expect(dashboardClock).toBeVisible();
+    await expect.poll(() => dashboardClock.evaluate(el => {
+      const row = el.parentElement!;
+      const clock = el.getBoundingClientRect();
+      const gap = Math.round(row.getBoundingClientRect().right - clock.right);
+      const overlaps = [...row.children].filter(item => {
+        if (item === el) return false;
+        const bounds = item.getBoundingClientRect();
+        return bounds.width && bounds.right > clock.left + 1;
+      }).map(item => item.localName);
+      return { rightAligned: gap >= 0 && gap <= 24, gap, overlaps };
+    })).toMatchObject({ rightAligned: true, overlaps: [] });
+    const time = dashboardClock.locator("time");
+    const firstMinute = await time.textContent();
+    await page.clock.fastForward(60_000);
+    await expect(time).not.toHaveText(firstMinute!);
+
+    const sidebar = page.locator("home-assistant-main > ha-drawer .sidebar-shell");
+    const drawer = page.locator("notification-drawer wa-drawer [part=dialog]");
+    const close = page.locator("notification-drawer ha-icon-button-prev");
+    await dashboardClock.press("Enter");
+    await expect(drawer).toBeVisible();
+    await expect.poll(async () => Math.round((await geometry(drawer)).right)).toBe(1280);
+    await expect.poll(async () => Math.round((await geometry(sidebar)).left)).toBe(0);
+    await close.click();
+    await expect(drawer).toHaveCount(0);
+
+    await writeValues(page, { ...values, "header.clock": true, "sidebar.position": "right",
+      "sidebar.notificationsPosition": "left", "sidebar.notificationsFloating": true });
+    await dashboardClock.click();
+    await expect(drawer).toBeVisible();
+    await expect.poll(async () => Math.round((await geometry(drawer)).left)).toBe(8);
+    await expect.poll(async () => Math.round((await geometry(sidebar)).right)).toBe(1280);
+    await close.click();
+    await expect(drawer).toHaveCount(0);
+
+    await writeValues(page, { ...values, "header.clock": true, "module.header.suspended": true });
+    await expect(clock).toHaveCount(0);
+  } finally { ws.close(); }
+});
+
+test("the clock has the same right inset across native header layouts", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    await localLab(page, auth, ws);
+    await writeValues(page, {
+      "header.clock": true, "native.floatingHeader": true, "sidebar.floating": true,
+      "frame.enabled": true, "frame.margin": "14px",
+    });
+    const time = page.locator("button[data-mha-header-clock] time");
+    for (const { width, inset } of [{ width: 1280, inset: 18 }, { width: 390, inset: 10 }]) {
+      await page.setViewportSize({ width, height: 840 });
+      for (const path of ["/home/overview", "/calendar", "/logbook", "/config/integrations"]) {
+        await page.goto(path);
+        await expect(time).toBeVisible();
+        await expect.poll(() => time.evaluate(el => {
+          const app = document.querySelector("home-assistant")!.shadowRoot!.querySelector("home-assistant-main")!;
+          const panel = app.shadowRoot!.querySelector("partial-panel-resolver")!;
+          return Math.round(panel.getBoundingClientRect().right - el.getBoundingClientRect().right);
+        }), { message: `${path} clock inset at ${width}px` }).toBe(inset);
+      }
+    }
+  } finally { ws.close(); }
+});
+
+test("header clock options update the date, separators and hands", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const { read } = await localLab(page, auth, ws);
+    await writeValues(page, { "header.clock": true });
+    await page.goto("/mha-theme-park/header");
+
+    const editor = page.locator("mha-theme-park-editor");
+    const clock = page.locator("button[data-mha-header-clock]");
+    const date = clock.locator(".mha-clock-date");
+    const dateToggle = editor.locator('[data-setting="header.clockDate"] ha-switch');
+    const weekdayToggle = editor.locator('[data-setting="header.clockWeekday"] ha-switch');
+    const blinkToggle = editor.locator('[data-setting="header.clockBlink"] ha-switch');
+    const secondsToggle = editor.locator('[data-setting="header.clockSeconds"] ha-switch');
+    const style = editor.locator('[data-setting="header.clockStyle"] ha-select');
+    await expect(date).toBeHidden();
+    await page.clock.install();
+    await weekdayToggle.click();
+    await expect(date).toBeVisible();
+    const weekday = await date.textContent();
+    await dateToggle.click();
+    await expect(date).not.toHaveText(weekday!);
+    await expect(date).toContainText(/\d/);
+
+    await blinkToggle.click();
+    const separators = clock.locator(".mha-clock-separator");
+    await expect(separators).toHaveCount(1);
+    await expect.poll(() => separators.first().evaluate(el => getComputedStyle(el).visibility)).toBe("hidden");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(separators.first()).toHaveCSS("visibility", "visible");
+    await secondsToggle.click();
+    await expect(separators).toHaveCount(2);
+    const digital = clock.locator(".mha-clock-display");
+    const first = await digital.textContent();
+    await page.clock.fastForward(1_000);
+    await expect(digital).not.toHaveText(first!);
+
+    await expect(style.getByRole("button")).toContainText(/Numérique|Digital clock/);
+    await style.getByRole("button").click();
+    const options = style.locator("ha-dropdown-item");
+    const analogIndex = await options.evaluateAll(items =>
+      items.findIndex(item => (item as HTMLElement & { value?: string }).value === "analog"));
+    expect(analogIndex).toBeGreaterThanOrEqual(0);
+    await expect(options.nth(analogIndex)).toContainText(/Analogique|Analog clock/);
+    await options.nth(analogIndex).click({ timeout: 8_000 });
+    const dial = clock.locator(".mha-clock-dial");
+    await expect(dial).toBeVisible();
+    await expect(dial.locator(".mha-clock-seconds")).toBeVisible();
+    await expect(blinkToggle).toHaveCount(0);
+    await expect(separators).toHaveCount(0);
+    const angle = await dial.evaluate(el => (el as HTMLElement).style.getPropertyValue("--mha-clock-seconds"));
+    await page.clock.fastForward(1_000);
+    await expect.poll(() => dial.evaluate(el => (el as HTMLElement).style.getPropertyValue("--mha-clock-seconds"))).not.toBe(angle);
+    await expect.poll(async () => (await read()).entries["header.clockStyle"]?.value).toBe("analog");
+
+    await page.locator("ha-sidebar #sidebar-panel-lab-main").click();
+    await expect(page).toHaveURL(/\/lab-main/);
+    await page.setViewportSize({ width: 390, height: 840 });
+    await expect(dial).toBeVisible();
+    await expect(date).toBeVisible();
+    await expect.poll(async () => Math.round((await geometry(clock)).right)).toBe(386);
+    await clock.click();
+    await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toBeVisible();
+  } finally { ws.close(); }
 });

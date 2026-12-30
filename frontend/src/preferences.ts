@@ -25,17 +25,17 @@ export function resetEntries(key: DocumentKey): Entries {
     .map(id=>[suspensionKey(id),{value:true,apply:key.dashboard?"dashboards":"frontend"}]));
 }
 
-export function resolveRaw(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
+function preferenceScopes(dashboard: string | undefined): DocumentKey[] {
   const priorities: DocumentKey[] = [{ owner: "shared", dashboard: "" }];
   if (dashboard) priorities.push({ owner: "shared", dashboard });
   priorities.push({ owner: "personal", dashboard: "" });
   if (dashboard) priorities.push({ owner: "personal", dashboard });
   priorities.push({ owner: "device", dashboard: "" });
 
-  return resolveDocumentsRaw(documents,priorities,dashboard,mode);
+  return priorities;
 }
 
-function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentKey[],dashboard:string|undefined,mode:Mode):Values {
+function resolveDocuments(documents:PreferenceDocument[],priorities:DocumentKey[],dashboard:string|undefined,mode:Mode,active=false):Values {
   const result: Values = {};
   const legacyConfigured = new Set<string>();
   for (const key of priorities) {
@@ -67,6 +67,9 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
   // An explicit calendar choice (including false) always takes precedence.
   if (result["native.calendar"] === undefined && result["native.todo"] !== undefined)
     result["native.calendar"] = result["native.todo"];
+  // The floating sidebar supplies a legacy header default. Only an explicit
+  // suspension of Header suppresses that default.
+  const headerSuspended = result[suspensionKey("header")] === true;
   for (const module of moduleIds) {
     const key = suspensionKey(module);
     if (!moduleAvailable(module)) result[key] = true;
@@ -86,18 +89,25 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
     result["screensaver.clock"] ??= true;
     result["screensaver.dim"] ??= saverDim(result);
   }
-  return result;
+  if (!active) return result;
+  const values = activeValues(result);
+  if (headerSuspended && values["sidebar.floating"] === true) values["native.floatingHeader"] = false;
+  return values;
+}
+
+export function resolveRaw(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
+  return resolveDocuments(documents, preferenceScopes(dashboard), dashboard, mode);
 }
 
 export function resolve(documents: PreferenceDocument[], dashboard: string | undefined, mode: Mode): Values {
-  return activeValues(resolveRaw(documents,dashboard,mode));
+  return resolveDocuments(documents, preferenceScopes(dashboard), dashboard, mode, true);
 }
 
 export function resolveDeviceRaw(document:PreferenceDocument|undefined,dashboard:string|undefined,mode:Mode):Values {
-  return resolveDocumentsRaw(document?[document]:[],[deviceScope],dashboard,mode);
+  return resolveDocuments(document?[document]:[],[deviceScope],dashboard,mode);
 }
 export function resolveDevice(document:PreferenceDocument|undefined,dashboard:string|undefined,mode:Mode):Values {
-  return activeValues(resolveDeviceRaw(document,dashboard,mode));
+  return resolveDocuments(document?[document]:[],[deviceScope],dashboard,mode,true);
 }
 function activeValues(raw:Values):Values {
   const suspended = new Set(moduleIds.filter(id => raw[suspensionKey(id)] === true));
