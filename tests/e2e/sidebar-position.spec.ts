@@ -16,6 +16,37 @@ async function preferences(page:Page,values:Record<string,string|number|boolean>
 }
 async function geometry(locator:Locator){return locator.evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,direction:s.direction,radius:s.borderRadius,blur:s.backdropFilter,bg:s.backgroundColor};});}
 
+test("the sidebar divider follows its setting on the native drawer shell", async ({ page }) => {
+  await page.addInitScript(auth => localStorage.setItem("hassTokens", JSON.stringify(auth)), await login());
+  await page.goto("/lab-main/main");
+  const shell = page.locator("home-assistant-main > ha-drawer .sidebar-shell");
+  const sidebar = page.locator("home-assistant-main > ha-drawer > ha-sidebar");
+  await expect(shell).toHaveCSS("border-inline-end-width", "1px");
+
+  for (const side of [undefined, "left", "right"]) {
+    const values = { "sidebar.border": "#225588", ...(side ? { "sidebar.position": side } : {}) };
+    await writeValues(page, { ...values, "sidebar.dividers": false });
+    await expect(shell).toHaveCSS("border-left-width", "0px");
+    await expect(shell).toHaveCSS("border-right-width", "0px");
+
+    const inside = side === "right" ? "left" : "right";
+    const outside = inside === "right" ? "left" : "right";
+    await writeValues(page, { ...values, "sidebar.dividers": true });
+    await expect(shell).toHaveCSS(`border-${inside}-width`, "1px");
+    await expect(shell).toHaveCSS(`border-${inside}-color`, "rgb(34, 85, 136)");
+    await expect(shell).toHaveCSS(`border-${outside}-width`, "0px");
+    await expect(sidebar).toHaveCSS("border-inline-end-width", "0px");
+  }
+
+  await writeValues(page, { "sidebar.position": "right", "sidebar.dividers": false,
+    "sidebar.floating": true, "sidebar.floatingBorderWidth": "2px" });
+  await expect(shell).toHaveCSS("border-left-width", "0px");
+  await expect(shell).toHaveCSS("border-right-width", "0px");
+  await expect(sidebar).toHaveCSS("outline-width", "2px");
+  await writeValues(page, {});
+  await expect(shell).toHaveCSS("border-inline-end-width", "1px");
+});
+
 test("sidebar and notification drawer follow the selected physical side and restore native layout",async({page})=>{
   await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
   await page.setViewportSize({width:1280,height:840});

@@ -5,7 +5,7 @@ import { surfaceShadow, cardPaint, sidebarSurfaceShadow } from "./shadows";
 import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
-import { floatingSidebarRules, sidebarSideRules, notificationRules, notificationSide } from "./sidebar";
+import { floatingSidebarRules, sidebarDividerRules, sidebarSideRules, notificationRules, notificationSide } from "./sidebar";
 import { floatingPanelRules } from "./floating-panels";
 import { headerClockRules } from "./header-clock";
 import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry, panelHeaderRules } from "./header";
@@ -246,12 +246,10 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   if (name === "ha-sidebar" && flags.sidebar) {
     const divider = values["sidebar.dividers"];
     const border = get(values, "sidebar.border");
-    const width = flags.floatingSidebar || divider === false ? "0" : divider === true || border ? "1px" : undefined;
     rules.push(
       [":host", css({
         ...surface(values, "sidebar", "var(--sidebar-background-color)"),
         ...(flags.floatingSidebar ? { "box-shadow": undefined } : {}),
-        "border-inline-end": width === undefined ? undefined : `${width} solid ${border ?? "var(--divider-color)"}`,
       })],
       [".menu, hr, .divider", css({ "border-color": divider === false ? "transparent" : border })],
       ["ha-list-item-button, ha-list-item-button::part(base), ha-list-item-button.selected::before",
@@ -392,7 +390,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     floatingPanels +
     (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader || flags.headerClock) ? panelHeaderRules : "") +
     (flags.headerClock ? headerClockRules(root) : "") +
-    (flags.sidebarSide ? sidebarSideRules(root, values) : "") +
+    (flags.sidebarSide ? sidebarSideRules(root, values) : "") + sidebarDividerRules(root, values) +
     (flags.notificationSide || flags.floatingNotifications ? notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +

@@ -5,6 +5,12 @@ export const sidebarFloatingGap = "8px";
 export const sidebarRadius = "var(--sidebar-border-radius,var(--ha-card-border-radius,var(--ha-border-radius-lg,12px)))";
 export const sidebarBorder = "var(--ha-card-border-color,var(--divider-color,transparent))";
 export const sidebarShadow = "var(--ha-card-box-shadow,var(--ha-box-shadow-l,none))";
+
+function mainSidebarDrawer(host: Element): boolean {
+  return host.localName === "ha-drawer" && !!host.querySelector("ha-sidebar") &&
+    !!acrossShadow(host, "home-assistant-main");
+}
+
 export function floatingSidebarRules(root: ShadowRoot, values: Values, shadow = sidebarShadow): string {
   switch (root.host.localName) {
     case "home-assistant-main":
@@ -24,13 +30,12 @@ export function floatingSidebarRules(root: ShadowRoot, values: Values, shadow = 
           --ha-sidebar-width: calc(var(--ha-sidebar-expanded-width, 256px) + var(--mha-sidebar-edge-inset,var(--safe-area-inset-left,0px)) + 2 * var(--mha-sidebar-gap));
         }`;
     case "ha-drawer":
-      if (!root.host.querySelector("ha-sidebar") || !acrossShadow(root.host, "home-assistant-main")) return "";
+      if (!mainSidebarDrawer(root.host)) return "";
       return `
         .sidebar-shell:has(slot) {
           padding: max(var(--mha-sidebar-gap), calc(var(--safe-area-inset-top, 0px) - var(--mha-frame-top, 0px)))
             var(--mha-sidebar-gap)
             max(var(--mha-sidebar-gap), calc(var(--safe-area-inset-bottom, 0px) - var(--mha-frame-bottom, 0px)));
-          border-inline-end: 0;
           pointer-events: none;
         }
         :host([type="modal"]) wa-drawer {
@@ -120,6 +125,26 @@ export function notificationSide(values: Values): DrawerSide | undefined {
   return drawerSide(values["sidebar.notificationsPosition"]) ?? drawerSide(values["sidebar.position"]);
 }
 
+export function sidebarDividerRules(root: ShadowRoot, values: Values): string {
+  if (!mainSidebarDrawer(root.host)) return "";
+  const side = drawerSide(values["sidebar.position"]);
+  const divider = values["sidebar.dividers"];
+  const color = values["sidebar.border"];
+  const floating = values["sidebar.floating"] === true;
+  if (!side && divider === undefined && color === undefined && !floating) return "";
+
+  // HA draws the divider on the shell around the slotted sidebar.
+  const fallback = side ? "transparent" : "rgba(0,0,0,0.12)";
+  const border = floating || divider === false ? "0" : `1px solid ${color ?? `var(--divider-color,${fallback})`}`;
+  const modal = divider !== undefined || color !== undefined
+    ? `:host([type="modal"]) ::slotted(ha-sidebar) { border-inline-end:${border}!important; }`
+    : "";
+  return modal + (side ? `.sidebar-shell {
+    border-left:${side === "right" ? border : "0"}!important;
+    border-right:${side === "left" ? border : "0"}!important;
+  }` : `.sidebar-shell { border-inline-end:${border}!important; }`);
+}
+
 export function sidebarSideRules(root: ShadowRoot, values: Values): string {
   const side = drawerSide(values["sidebar.position"]);
   if (!side) return "";
@@ -145,14 +170,10 @@ export function sidebarSideRules(root: ShadowRoot, values: Values): string {
       --safe-area-inset-${edge}:var(--mha-sidebar-edge-inset);
       ${values["frame.enabled"] === true && !floating ? `border-radius:${right ? "0 var(--mha-frame-radius) var(--mha-frame-radius) 0" : "var(--mha-frame-radius) 0 0 var(--mha-frame-radius)"};` : ""}
     }`;
-  if (host.localName !== "ha-drawer") return "";
-  const main = !!host.querySelector("ha-sidebar") && !!acrossShadow(host,"home-assistant-main");
-  if (!main) return "";
+  if (!mainSidebarDrawer(host)) return "";
   return `
     .sidebar-shell {
       ${edge}:var(--mha-frame-${edge},0px); ${other}:auto;
-      border-inline-start:0; border-inline-end:0;
-      ${floating ? "" : `border-${other}:1px solid var(--divider-color,transparent);`}
     }
     .app-content {
       padding-inline-start:0!important; padding-inline-end:0!important;
