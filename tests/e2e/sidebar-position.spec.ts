@@ -129,6 +129,86 @@ test("sidebar position and floating notifications can be stored independently",a
   }
 });
 
+test("the compact notification center floats its cards over the page", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  const notificationId = `lab_transparent_${crypto.randomUUID()}`;
+  const fixtureIds = [notificationId, notificationId + "_second"];
+  try {
+    const { read } = await localLab(page, auth, ws);
+    for (const id of fixtureIds) await ws.call({ type: "call_service", domain: "persistent_notification", service: "create",
+      service_data: { notification_id: id, title: id, message: "Theme Park lab notification" } });
+    await writeValues(page, { "module.sidebar.suspended": false });
+    await page.goto("/mha-theme-park/sidebar");
+    const control = page.locator('mha-theme-park-editor [data-setting="sidebar.notificationsTransparent"]');
+    await expect(control.getByRole("switch", { name: /Centre de notifications compact|Compact notification center/ })).toBeVisible();
+    await control.locator("ha-switch").click({ timeout: 8_000 });
+    await expect.poll(async () => (await read()).entries["sidebar.notificationsTransparent"]?.value).toBe(true);
+
+    const open = page.locator("home-assistant-main ha-sidebar ha-list-item-button.notifications");
+    const panel = page.locator("notification-drawer");
+    const dialog = panel.locator("wa-drawer [part=dialog]");
+    const list = panel.locator(".notifications");
+    const header = panel.locator("ha-header-bar .header-bar");
+    const card = panel.locator("notification-item").filter({
+      has: page.getByText(notificationId, { exact: true }),
+    }).locator("ha-card");
+    const actions = panel.locator(".notification-actions ha-button");
+    const clear = "rgba(0, 0, 0, 0)";
+    for (const floating of [false, true]) {
+      const values = { "sidebar.notificationsFloating": floating, "sidebar.color": "#112233",
+        "sidebar.notificationsPosition": floating ? "left" : "right", "sidebar.blur": "8px",
+        "sidebar.floatingBorderWidth": "2px", "dialog.blur": "6px", "shape.cards": "20px" };
+      await writeValues(page, { ...values, "sidebar.notificationsTransparent": false });
+      await open.click();
+      await expect(card).toBeVisible();
+      await expect(dialog).not.toHaveCSS("background-color", clear);
+      const cardPaint = await card.evaluate(el => getComputedStyle(el).backgroundColor);
+      expect(cardPaint).not.toBe(clear);
+      await writeValues(page, { ...values, "sidebar.notificationsTransparent": true });
+      for (const surface of [dialog, list, header]) await expect(surface).toHaveCSS("background-color", clear);
+      await expect(dialog).toHaveCSS("backdrop-filter", "none");
+      await expect(dialog).toHaveCSS("border-top-width", "0px");
+      await expect(dialog).toHaveCSS("box-shadow", "none");
+      await expect.poll(() => dialog.evaluate(el => {
+        const backdrop = getComputedStyle(el, "::backdrop");
+        return { color: backdrop.backgroundColor, filter: backdrop.backdropFilter };
+      })).toEqual({ color: clear, filter: "none" });
+      await expect(dialog).toHaveCSS("opacity", "1");
+      await expect(card).toHaveCSS("background-color", cardPaint);
+      await expect(card).toHaveCSS("border-radius", "20px");
+      await expect(actions).toBeVisible();
+      await expect.poll(async () => {
+        const [frame, listTop, button, title] = await Promise.all([
+          geometry(dialog), geometry(panel.locator(".list-container")), geometry(actions), geometry(header),
+        ]);
+        return {
+          width: Math.round(frame.width),
+          edge: Math.round(floating ? frame.left : 1280 - frame.right),
+          actionsInHeader: button.top >= title.top - 1 && button.bottom <= title.bottom + 1,
+          listBelowActions: listTop.top >= button.bottom,
+        };
+      }).toEqual({ width: 384, edge: 8, actionsInHeader: true, listBelowActions: true });
+
+      if (floating) {
+        await page.setViewportSize({ width: 390, height: 840 });
+        await expect.poll(async () => Math.round((await geometry(dialog)).width)).toBe(374);
+        await expect(actions).toBeVisible();
+        await expect(card).toBeVisible();
+      }
+      await writeValues(page, { ...values, "sidebar.notificationsTransparent": false });
+      await expect(dialog).not.toHaveCSS("background-color", clear);
+      await expect(card).toHaveCSS("background-color", cardPaint);
+      await panel.locator("ha-icon-button-prev").click();
+      await expect(dialog).toHaveCount(0);
+    }
+  } finally {
+    try {
+      for (const id of fixtureIds) await ws.call({ type: "call_service", domain: "persistent_notification", service: "dismiss",
+        service_data: { notification_id: id } });
+    } finally { ws.close(); }
+  }
+});
+
 test("the right-aligned header clock opens native notifications on their own side", async ({ page }) => {
   const auth = await login(), ws = await connect(auth);
   try {

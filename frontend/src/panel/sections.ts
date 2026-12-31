@@ -16,7 +16,7 @@ export const sectionCards:Partial<Record<ModuleId,readonly SettingsCard[]>>={
  sidebar:[card("Sidebar",[
   section("section.general",row("sidebar.title","short.title"),row("sidebar.position","short.position"),row("sidebar.notificationsPosition"),row("sidebar.dividers","short.sidebar_separator")),
   section("section.shape",row("sidebar.notificationsFloating"),row("sidebar.floating"),child("sidebar.radius","short.corners"),child("sidebar.floatingBorderWidth","short.outline"),child("sidebar.floatingShadow","short.shadow"),row("sidebar.shadow")),
-  section("section.appearance",row("sidebar.opacity","short.opacity"),row("sidebar.blur","short.blur")),
+  section("section.appearance",row("sidebar.opacity","short.opacity"),row("sidebar.blur","short.blur"),row("sidebar.notificationsTransparent")),
   section("section.colors",row("sidebar.color","short.background"),row("sidebar.floatingBorder","short.outline"),row("sidebar.border","short.separator"))
  ]),card("Icons",[section("section.icons",row("icons.sidebar"),row("names.sidebar"))],"ui.name_and_icon")],
  header:[card("Header",[

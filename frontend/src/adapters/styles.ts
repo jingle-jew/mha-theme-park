@@ -199,6 +199,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     floatingSidebar: values["sidebar.floating"] === true,
     sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
     floatingNotifications: values["sidebar.notificationsFloating"] === true,
+    transparentNotifications: values["sidebar.notificationsTransparent"] === true,
     notificationSide: notificationSide(values) !== undefined,
     sidebarTitle: typeof values["sidebar.title"] === "string",
     header: hasHeaderAppearance(values),
@@ -391,7 +392,7 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader || flags.headerClock) ? panelHeaderRules : "") +
     (flags.headerClock ? headerClockRules(root) : "") +
     (flags.sidebarSide ? sidebarSideRules(root, values) : "") + sidebarDividerRules(root, values) +
-    (flags.notificationSide || flags.floatingNotifications ? notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
+    (flags.notificationSide || flags.floatingNotifications || flags.transparentNotifications ? notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +

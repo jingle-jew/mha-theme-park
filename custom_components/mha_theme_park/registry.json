@@ -75,6 +75,7 @@
   "sidebar.position": {"label":"Sidebar position","group":"Sidebar","type":"enum","choices":["left","right"],"interfaceWide":true},
   "sidebar.notificationsPosition": {"label":"Notification panel position","group":"Sidebar","type":"enum","choices":["sidebar","left","right"],"interfaceWide":true},
   "sidebar.notificationsFloating": {"label":"Floating notification panel","group":"Sidebar","type":"boolean","interfaceWide":true},
+  "sidebar.notificationsTransparent": {"label":"Compact notification center","group":"Sidebar","type":"boolean","interfaceWide":true,"application":"frontend"},
   "sidebar.floating": {"label":"Floating sidebar","group":"Sidebar","type":"boolean"},
   "sidebar.radius": {"label":"Sidebar corner radius","group":"Sidebar","type":"length","min":0,"max":80},
   "sidebar.floatingBorderWidth": {"label":"Floating border width","group":"Sidebar","type":"length","min":0,"max":8},

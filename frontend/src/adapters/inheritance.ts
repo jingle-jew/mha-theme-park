@@ -125,7 +125,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["header.clockStyle"] = "Digital clock";
       for (const key of ["header.clockDate", "header.clockWeekday", "header.clockBlink", "header.clockSeconds"])
         result[key] = "No";
-      for (const key of ["sidebar.floating","sidebar.notificationsFloating","header.actions","header.clock","frame.enabled",
+      for (const key of ["sidebar.floating","sidebar.notificationsFloating","sidebar.notificationsTransparent","header.actions","header.clock","frame.enabled",
         "native.floatingLists","native.activity","native.history","native.todo","native.calendar","native.mediaFloating","native.settingsCards","native.settingsIcons","native.collapsibleAlerts","gauges.minMax"])
         result[key] = "No";
       for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])

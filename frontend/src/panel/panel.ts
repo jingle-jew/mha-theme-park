@@ -52,6 +52,7 @@ const descriptions: Record<string, string> = {
   "sidebar.position": "Selects the side of the sidebar.",
   "sidebar.notificationsPosition": "Places the notification panel on either side of the screen.",
   "sidebar.notificationsFloating": "Detaches the notification panel and uses the sidebar colors, blur and geometry.",
+  "sidebar.notificationsTransparent": "Shows notification cards in a compact, transparent column over the page.",
   "sidebar.floating": "Detaches the sidebar from the screen edges. On large screens, the header follows the page background by default.",
   "sidebar.title": "Replaces the Home Assistant title in the expanded sidebar. Up to 80 characters on one line.",
   "dialog.blur": "Softens the background when Home Assistant opens a dialog.",

@@ -192,24 +192,60 @@ export function sidebarSideRules(root: ShadowRoot, values: Values): string {
 export function notificationRules(root: ShadowRoot, values: Values, shadow = sidebarShadow): string {
   const host = root.host;
   const floating = values["sidebar.notificationsFloating"] === true;
+  const compact = values["sidebar.notificationsTransparent"] === true;
   const side = notificationSide(values);
+  if (compact && host.localName === "ha-header-bar" && acrossShadow(host,"notification-drawer")) return `
+    #navigation, #actions { padding-inline:0!important; }
+    .title { padding-inline-start:0!important; font-size:var(--ha-font-size-l,18px)!important; font-weight:600!important; }
+  `;
   if (host.localName === "notification-drawer") {
     const right = side === "right";
-    return (side === "left" || right ? `
+    const position = side ? `
       ha-drawer { --ha-sidebar-width:min(100vw,calc(500px + var(--safe-area-inset-${right ? "right" : "left"},0px)))!important; }
       @media(max-width:870px) { ha-drawer { --ha-sidebar-width:100vw!important; } }
       .notifications { padding-left:0; padding-inline-start:0; padding-right:0; padding-${right ? "right" : "left"}:var(--safe-area-inset-${right ? "right" : "left"},0px); }
       ha-header-bar { --header-bar-padding:var(--safe-area-inset-top,0px) var(--safe-area-inset-right,0px) 0 var(--safe-area-inset-left,0px); }
       ${right ? "ha-icon-button-prev:dir(ltr){transform:scaleX(-1)}" : "ha-icon-button-prev:dir(rtl){transform:scaleX(-1)}"}
-    ` : "") + (floating ? `
+    ` : "";
+    if (compact) return position + `
+      ha-header-bar {
+        grid-area:1 / 1;
+        min-width:0;
+        --header-height:44px;
+        --header-bar-padding:0 var(--ha-space-2,8px)!important;
+        --app-header-background-color:transparent!important;
+        --app-header-backdrop-filter:none!important;
+        --app-header-text-color:var(--primary-text-color)!important;
+        border-bottom:0!important;
+      }
+      .notifications { display:contents!important; background:transparent!important; }
+      .list-container, .empty { grid-area:2 / 1 / 3 / -1; }
+      .list-container { padding-block-start:var(--ha-space-2,8px)!important; }
+      .notification {
+        box-sizing:border-box;
+        padding:0 var(--ha-space-2,8px) var(--ha-space-3,12px)!important;
+      }
+      .notification-actions {
+        grid-area:1 / 2;
+        align-self:center;
+        border:0!important;
+        padding:0 var(--ha-space-2,8px)!important;
+        white-space:nowrap;
+      }
+    `;
+    return position + (floating ? `
       ha-header-bar { --header-bar-padding:0!important; --app-header-background-color:transparent!important; --app-header-text-color:var(--primary-text-color)!important; }
       .notifications { background:transparent!important; padding:0!important; height:calc(100% - 1px - var(--header-height))!important; }
     ` : "");
   }
-  if (host.localName !== "ha-drawer" || !acrossShadow(host,"notification-drawer") || !floating) return "";
+  if (host.localName !== "ha-drawer" || !acrossShadow(host,"notification-drawer") || (!floating && !compact)) return "";
   const color = values["sidebar.color"] ?? "var(--sidebar-background-color,var(--primary-background-color))";
   const paint = typeof values["sidebar.opacity"] === "number" ? `color-mix(in srgb,${color} ${values["sidebar.opacity"]}%,transparent)` : color;
-  const edge = side;
+  const availableWidth = "calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))";
+  const width = `min(${compact ? "384px" : "var(--ha-sidebar-width,500px)"},${availableWidth})`;
+  const inset = side
+    ? `${side}:var(--mha-notification-${side}); ${side === "right" ? "left" : "right"}:auto;`
+    : "inset-inline-start:var(--mha-notification-start,var(--mha-notification-left));";
   return `
     :host {
       --mha-notification-gap:8px;
@@ -218,22 +254,42 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
       --mha-notification-left:max(var(--mha-notification-gap),var(--safe-area-inset-left,0px));
       --mha-notification-right:max(var(--mha-notification-gap),var(--safe-area-inset-right,0px));
     }
-    wa-drawer { --size:min(var(--ha-sidebar-width,500px),calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))); }
+    ${compact && !side ? ":host(:dir(rtl)) { --mha-notification-start:var(--mha-notification-right); }" : ""}
+    wa-drawer { --size:${width}; }
     wa-drawer::part(dialog) {
       /* HA can constrain the drawer to a full viewport width on mobile.
          Cap the actual dialog as well as --size so both safe-area gaps
          survive that native sizing rule. */
-      max-width:calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))!important;
+      max-width:${compact ? width : availableWidth}!important;
       inset-block-start:var(--mha-notification-top);
-      ${edge ? `${edge}:var(--mha-notification-${edge}); ${edge === "right" ? "left" : "right"}:auto;` : "inset-inline-start:max(var(--mha-notification-gap),var(--safe-area-inset-left,0px));"}
+      ${inset}
       height:calc(100% - var(--mha-notification-top) - var(--mha-notification-bottom));
       box-sizing:border-box; overflow:hidden;
-      border-radius:${values["sidebar.radius"] ?? sidebarRadius};
-      border:${values["sidebar.floatingBorderWidth"] ?? "1px"} solid ${values["sidebar.floatingBorder"] ?? sidebarBorder};
-      box-shadow:${shadow};
-      background:${paint}!important;
-      ${typeof values["sidebar.blur"] === "string" ? `backdrop-filter:blur(${values["sidebar.blur"]});-webkit-backdrop-filter:blur(${values["sidebar.blur"]});` : ""}
-    }`;
+      ${compact ? `
+        border:0!important; border-radius:0!important; box-shadow:none!important;
+        background:transparent!important;
+        backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+      ` : `
+        border-radius:${values["sidebar.radius"] ?? sidebarRadius};
+        border:${values["sidebar.floatingBorderWidth"] ?? "1px"} solid ${values["sidebar.floatingBorder"] ?? sidebarBorder};
+        box-shadow:${shadow};
+        background:${paint}!important;
+        ${typeof values["sidebar.blur"] === "string" ? `backdrop-filter:blur(${values["sidebar.blur"]});-webkit-backdrop-filter:blur(${values["sidebar.blur"]});` : ""}
+      `}
+    }
+    ${compact ? `
+      wa-drawer::part(body) {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) auto;
+        grid-template-rows:auto minmax(0,1fr);
+        reading-flow:grid-rows;
+        overflow:hidden;
+      }
+      wa-drawer::part(dialog)::backdrop {
+        background:transparent!important;
+        backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+      }
+    ` : ""}`;
 }
 
 type PositionDrawer = HTMLElement & {direction?:"ltr"|"rtl"};
