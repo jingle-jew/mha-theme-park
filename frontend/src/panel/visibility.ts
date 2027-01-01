@@ -17,7 +17,8 @@ export function settingVisible(key:string,{values:v,native:n={},mobile}:Visibili
   const saverKind=backgroundMode(v);
   const bgKind=v["background.kind"]??({"Solid color":"solid","Gradient":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
   const floating=v["sidebar.floating"]===true;
-  const notifications=v["sidebar.notificationsFloating"]===true;
+  const compactNotifications=v["sidebar.notificationsTransparent"]===true;
+  const notifications=!compactNotifications&&v["sidebar.notificationsFloating"]===true;
   const bars=barMode(v);
   if(key.startsWith("screensaver.clock")&&key!=="screensaver.clock"&&!clock)return false;
   switch(key){
@@ -39,12 +40,14 @@ export function settingVisible(key:string,{values:v,native:n={},mobile}:Visibili
     // whether MHA owns the background itself.
     case "background.blur":return bgKind!=="solid";
     case "frame.margin":case "frame.radius":case "frame.border":return v["frame.enabled"]===true;
+    case "sidebar.notificationsFloating":return !compactNotifications;
     case "sidebar.radius":case "sidebar.floatingBorderWidth":case "sidebar.floatingShadow":return floating||notifications;
     case "sidebar.floatingBorder":return (floating||notifications)&&!zero(v["sidebar.floatingBorderWidth"]);
     case "sidebar.shadow":return !floating;
     case "sidebar.border":return v["sidebar.dividers"]!==false;
     case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Yes"&&v["header.color"]===undefined);
     case "header.border":return v["header.divider"]!==false;
+    case "header.clockBlink":return v["header.clockStyle"]!=="analog";
     case "tabs.content":return v["tabs.style"]!=="hidden";
     case "charts.barSpacing":return bars;
     case "charts.points":case "charts.smooth":case "charts.lineWidth":case "charts.fill":return !bars;

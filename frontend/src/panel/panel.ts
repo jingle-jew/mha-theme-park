@@ -49,8 +49,10 @@ const descriptions: Record<string, string> = {
   "charts.barMethod": "Samples are averaged by default. Sum is suitable only for additive quantities per interval, not temperatures, instantaneous power or cumulative counters.",
   "charts.barSpacing": "Space between bar groups. Default: 30%. Recorder data is never modified.",
   "frame.enabled": "Separates the Home Assistant interface from the screen edges.",
-  "sidebar.position": "Selects the side of the sidebar and notification panel.",
+  "sidebar.position": "Selects the side of the sidebar.",
+  "sidebar.notificationsPosition": "Places the notification panel on either side of the screen.",
   "sidebar.notificationsFloating": "Detaches the notification panel and uses the sidebar colors, blur and geometry.",
+  "sidebar.notificationsTransparent": "Shows notification cards in a compact, transparent column over the page.",
   "sidebar.floating": "Detaches the sidebar from the screen edges. On large screens, the header follows the page background by default.",
   "sidebar.title": "Replaces the Home Assistant title in the expanded sidebar. Up to 80 characters on one line.",
   "dialog.blur": "Softens the background when Home Assistant opens a dialog.",
@@ -68,6 +70,7 @@ const descriptions: Record<string, string> = {
   "native.collapsibleAlerts": "Collapses repairs and updates in Settings while retaining direct access to their pages.",
   "title.visible": "Shows the native title when available. Home Assistant replaces it with tabs on multi-view dashboards.",
   "header.actions": "Groups dashboard actions under a three-dot button.",
+  "header.clock": "Shows the time at the end of the header. Select it to open notifications.",
   "tiles.slider": "OneUI rounds the Home Assistant slider. Material applies Material Design 3 styling to single-track sliders.",
 };
 

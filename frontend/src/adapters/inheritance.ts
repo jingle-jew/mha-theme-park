@@ -80,6 +80,7 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["sidebar.floatingBorderWidth"] = "1px";
       result["sidebar.title"] = "Home Assistant";
       result["sidebar.position"] = getComputedStyle(document.documentElement).direction === "rtl" ? "Right" : "Left";
+      result["sidebar.notificationsPosition"] = "Follow sidebar";
       probe.style.borderBottom = "var(--app-header-border-bottom,none)";
       result["header.border"] = getComputedStyle(probe).borderBottomColor;
       result["header.divider"] = getComputedStyle(probe).borderBottomWidth === "0px" ? "No" : "Yes";
@@ -121,7 +122,10 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       result["frame.border"] = css("color", "color-mix(in srgb,var(--divider-color) 72%,transparent)");
       // These are MHA-owned effects, not guesses about arbitrary HA widgets.
       result["native.floatingHeader"] = values["sidebar.floating"] === true ? "Yes" : "No";
-      for (const key of ["sidebar.floating","sidebar.notificationsFloating","header.actions","frame.enabled",
+      result["header.clockStyle"] = "Digital clock";
+      for (const key of ["header.clockDate", "header.clockWeekday", "header.clockBlink", "header.clockSeconds"])
+        result[key] = "No";
+      for (const key of ["sidebar.floating","sidebar.notificationsFloating","sidebar.notificationsTransparent","header.actions","header.clock","frame.enabled",
         "native.floatingLists","native.activity","native.history","native.todo","native.calendar","native.mediaFloating","native.settingsCards","native.settingsIcons","native.collapsibleAlerts","gauges.minMax"])
         result[key] = "No";
       for (const key of ["tiles.slider","tabs.style","buttons.chip","buttons.button","buttons.badge","fields.style","charts.style","gauges.style"])

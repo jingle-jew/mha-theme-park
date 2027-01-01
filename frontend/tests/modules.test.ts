@@ -3,7 +3,7 @@ import { definitions } from "../src/registry";
 import { availableModuleIds, moduleIds, moduleKeys, moduleOf, suspensionKey } from "../src/modules/registry";
 import { gaugesAvailable } from "../src/modules/availability";
 import { Draft } from "../src/draft";
-import { resolve, resolveRaw, resetEntries, type PreferenceDocument } from "../src/preferences";
+import { resolve, resolveDevice, resolveRaw, resetEntries, type PreferenceDocument } from "../src/preferences";
 import type { Entry } from "../src/registry";
 
 describe("module ownership", () => {
@@ -24,6 +24,18 @@ describe("module ownership", () => {
 });
 
 describe("scoped module suspension", () => {
+  it("suppresses the floating sidebar's header default only for explicit Header suspension", () => {
+    const doc: PreferenceDocument = { owner: "device", dashboard: "", revision: 1, entries: {
+      "sidebar.floating": { value: true, apply: "frontend" },
+    } };
+    expect(resolveDevice(doc, undefined, "light")).toEqual({ "sidebar.floating": true });
+
+    doc.entries["module.header.suspended"] = { value: true, apply: "frontend" };
+    expect(resolveDevice(doc, undefined, "light")).toEqual({ "sidebar.floating": true, "native.floatingHeader": false });
+
+    doc.entries["sidebar.floating"] = { value: false, apply: "frontend" };
+    expect(resolveDevice(doc, undefined, "light")).toEqual({ "sidebar.floating": false });
+  });
   it("keeps experimental overrides stored without activating them in public builds",()=>{
     const doc:PreferenceDocument={owner:"device",dashboard:"",revision:1,entries:{
       "module.gauges.suspended":{value:false,apply:"frontend"},

@@ -5,8 +5,10 @@ import { surfaceShadow, cardPaint, sidebarSurfaceShadow } from "./shadows";
 import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
-import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
+import { floatingSidebarRules, sidebarDividerRules, sidebarSideRules, notificationRules, notificationSide } from "./sidebar";
+import { floatingPanelRules } from "./floating-panels";
+import { headerClockRules } from "./header-clock";
+import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry, panelHeaderRules } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { calendarSurfaceRules } from "./calendar-surface";
@@ -189,15 +191,19 @@ export function styleFlags(values: Values): Record<string, boolean> {
     animations: values["animations.sidebarItems"]===true || values["animations.settingsItems"]===true || values["animations.newActivity"]===true,
     cards: has("cards.", "shape.tiles"),
     map: has("cards.", "palette.card", "shape.cards", "shape.buttons", "dialog.", "sidebar.floating"),
-    heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.")),
+    heading: sidebarSurface || keys.some((key) => key !== "tiles.slider" && !key.startsWith("sidebar.") &&
+      !(key === "native.floatingHeader" && values[key] === false)),
     tileSliders: values["tiles.slider"] === "oneui" || values["tiles.slider"] === "material",
     sidebar: sidebarSurface || has("shape.buttons"),
     detachedHeader: detachedHeader(values),
     floatingSidebar: values["sidebar.floating"] === true,
     sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
-    floatingNotifications: values["sidebar.notificationsFloating"] === true,
+    floatingNotifications: values["sidebar.notificationsTransparent"] !== true && values["sidebar.notificationsFloating"] === true,
+    transparentNotifications: values["sidebar.notificationsTransparent"] === true,
+    notificationSide: notificationSide(values) !== undefined,
     sidebarTitle: typeof values["sidebar.title"] === "string",
     header: hasHeaderAppearance(values),
+    headerClock: values["header.clock"] === true,
     pageBackground: has("background."),
     dashboard: has("header.", "tabs.", "title.", "background."),
     frame: values["frame.enabled"] === true,
@@ -241,12 +247,10 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
   if (name === "ha-sidebar" && flags.sidebar) {
     const divider = values["sidebar.dividers"];
     const border = get(values, "sidebar.border");
-    const width = flags.floatingSidebar || divider === false ? "0" : divider === true || border ? "1px" : undefined;
     rules.push(
       [":host", css({
         ...surface(values, "sidebar", "var(--sidebar-background-color)"),
         ...(flags.floatingSidebar ? { "box-shadow": undefined } : {}),
-        "border-inline-end": width === undefined ? undefined : `${width} solid ${border ?? "var(--divider-color)"}`,
       })],
       [".menu, hr, .divider", css({ "border-color": divider === false ? "transparent" : border })],
       ["ha-list-item-button, ha-list-item-button::part(base), ha-list-item-button.selected::before",
@@ -371,6 +375,12 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
         ? `[data-mha-theme-mode-buttons] ha-button[aria-pressed="true"]::part(base) { outline:2px solid currentColor!important; outline-offset:-3px!important; }` : "") : "";
   const activitySurface = values["native.activity"] === true && (name === "ha-logbook-renderer" || name === "ha-logbook-entry")
     ? css({...cardSurfaceProperties(values), "border-color":get(values,"cards.border"), "border-width":get(values,"cards.borderWidth")}) : "";
+  const cardSurface = cardSurfaceProperties(values);
+  const floatingPanels = flags.floatingSidebar && name === "home-assistant-main" ? floatingPanelRules(css({
+    ...cardSurface, "background-color": undefined,
+    "--mha-floating-panel-paint": cardSurface["background-color"] ?? cardPaint,
+    "-webkit-backdrop-filter": cardSurface["backdrop-filter"],
+  })) : "";
   return targeted + (flags.pageBackground ? pageBackgroundRules(root,values) : "") + profileModes + (flags.buttonSpacing ? buttonSpacingRules(root) + headerButtonSpacing(root) : "") + (flags.map ? mapRules(root, values) : "") + (flags.animations ? animationRules(root,values) : "") + header + (name === "home-assistant-main" && (flags.header || flags.detachedHeader) ? headerContextRules : "") +
     (flags.native || (name === "ha-config-dashboard" && values["native.collapsibleAlerts"] === true) ? nativePageRules(root, values, activitySurface) : "") +
     (flags.native || flags.controls || flags.cards ? nativeFabRules(root, values) : "") +
@@ -378,10 +388,14 @@ export function rulesFor(root: ShadowRoot, values: Values, flags: Record<string,
     (name === "ha-panel-media-browser" ? floatingMediaPlayerRules(values) : "") +
     (flags.floatingSidebar && !flags.detachedHeader && name === "home-assistant-main" ? nativeHeaderBandRules : "") +
     (flags.floatingSidebar ? floatingSidebarRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
-    (flags.sidebarSide || flags.floatingNotifications ? sidebarSideRules(root, values) + notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
+    floatingPanels +
+    (name === "home-assistant-main" && (flags.floatingSidebar || flags.detachedHeader || flags.headerClock) ? panelHeaderRules : "") +
+    (flags.headerClock ? headerClockRules(root) : "") +
+    (flags.sidebarSide ? sidebarSideRules(root, values) : "") + sidebarDividerRules(root, values) +
+    (flags.notificationSide || flags.floatingNotifications || flags.transparentNotifications ? notificationRules(root, values, sidebarSurfaceShadow(values,true)) : "") +
     ((flags.detachedHeader || flags.floatingSidebar) && !mobilePhone() ? (name === "home-assistant-main" ? floatingPageHeaderContextRules :
       name === "hui-root" && !mainDashboard ? "" : pageHeaderGeometry(root, mainDashboard)) : "") +
     (flags.header ? nativeHeaderScrollRules(root, values) : "") +
-    nativeListRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]})) +
-    calendarSurfaceRules(root, values, css({...cardSurfaceProperties(values), "-webkit-backdrop-filter":cardSurfaceProperties(values)["backdrop-filter"]}));
+    nativeListRules(root, values, css({...cardSurface, "-webkit-backdrop-filter":cardSurface["backdrop-filter"]})) +
+    calendarSurfaceRules(root, values, css({...cardSurface, "-webkit-backdrop-filter":cardSurface["backdrop-filter"]}));
 }

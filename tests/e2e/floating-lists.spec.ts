@@ -489,6 +489,208 @@ test("native map keeps its controls inside a floating container and restores nat
   } finally { ws.close(); }
 });
 
+test("self-contained panels keep the frame and native layouts keep their own surface", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  const customPath = "lab-custom-panel", appPath = "lab-integrated-app";
+  const plainPath = "lab-plain-panel";
+  const embeddedPath = "lab-embedded-panel", websitePath = "lab-website-panel";
+  const customConfig = { name: "lab-custom-panel", module_url: "/local/lab-custom-panel.js" };
+  const plainConfig = { ...customConfig, name: "lab-plain-panel" };
+  const embeddedUrl = "/api/hassio_ingress/lab-fixture/";
+  let loadPlainAsEntry = false;
+  const panels = Object.fromEntries([
+    [customPath, "custom", "Custom panel", { _panel_custom: customConfig }],
+    [plainPath, "custom", "Self-contained panel", { _panel_custom: plainConfig }],
+    [embeddedPath, "custom", "Embedded panel", { _panel_custom: { ...plainConfig, embed_iframe: true } }],
+    [websitePath, "iframe", "Website panel", { url: embeddedUrl }],
+    [appPath, "app", "Integrated app", { addon: appPath }],
+  ].map(([path, component, title, config]) => [path, {
+    component_name: component, url_path: path, title, config, icon: "mdi:test-tube", show_in_sidebar: true,
+  }]));
+  await page.route(customConfig.module_url, route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      // Simulate panels such as Browser Mod that load HA dependencies before
+      // defining the element HA has already mounted.
+      window.addEventListener("lab-define-native-panel", () => {
+        customElements.define("lab-custom-panel", class extends HTMLElement {
+          connectedCallback() {
+            const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+            root.innerHTML = '<ha-top-app-bar-fixed><span slot="title">Custom panel</span>' +
+              '<div style="height:1100px"></div><button>Bottom action</button></ha-top-app-bar-fixed>';
+          }
+        });
+      }, { once: true });
+      customElements.define("lab-plain-panel", class extends HTMLElement {
+        connectedCallback() {
+          const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+          root.innerHTML = '<header>Self-contained panel</header><ha-card><div style="height:1100px"></div></ha-card>' +
+            '<ha-dialog><ha-top-app-bar-fixed></ha-top-app-bar-fixed></ha-dialog><button>Bottom action</button>';
+        }
+      });`,
+  }));
+  await page.route(embeddedUrl, route => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><body style="background:white"><label><input type="checkbox"> App setting</label></body>',
+  }));
+  // Let the native router and app component run on the Core lab. Substitute
+  // panel registration, the Supervisor replies and the app document only.
+  await page.routeWebSocket("**/api/websocket", socket => {
+    const server = socket.connectToServer();
+    const panelRequests = new Set<number>();
+    socket.onMessage(message => {
+      const request = JSON.parse(message.toString());
+      if (request.type === "get_panels") panelRequests.add(request.id);
+      if (request.type === "supervisor/ingress/info" && request.slug === appPath) {
+        socket.send(JSON.stringify({ id: request.id, type: "result", success: true, result: {
+          name: "Integrated app", slug: appPath, version: "1.0", state: "started", ingress_url: embeddedUrl,
+        } }));
+      } else if (request.type === "supervisor/ingress/session" && request.slug === appPath) {
+        socket.send(JSON.stringify({ id: request.id, type: "result", success: true, result: { session: "lab-fixture" } }));
+      } else server.send(message);
+    });
+    server.onMessage(message => {
+      const data = JSON.parse(message.toString());
+      for (const reply of Array.isArray(data) ? data : [data]) {
+        if (reply.success && panelRequests.delete(reply.id)) {
+          Object.assign(reply.result, panels);
+          if (loadPlainAsEntry) {
+            // Core already serves the shell here on a full page load.
+            reply.result["mha-theme-park"] = { ...reply.result[plainPath], url_path: "mha-theme-park" };
+          }
+        }
+        socket.send(JSON.stringify(reply));
+      }
+    });
+  });
+  try {
+    await localLab(page, auth, ws);
+    const values: Values = {
+      "sidebar.floating": true, "frame.enabled": true, "frame.margin": "14px",
+      "shape.cards": "24px", "cards.color": "#f8f4ef", "cards.borderWidth": "3px", "cards.blur": "8px",
+      "background.kind": "solid", "background.color": "#2468a0",
+    };
+    await writeValues(page, values);
+    const resolver = page.locator("home-assistant-main partial-panel-resolver");
+    const sidebar = page.locator("home-assistant-main ha-sidebar");
+    const header = page.locator("ha-drawer > ha-top-app-bar-fixed[data-mha-panel-header]");
+    const back = header.getByRole("button", { name: /^(Back|Retour)$/ });
+    const expectBackHeader = async () => {
+      await expect(back).toBeVisible();
+      await expect(header.getByRole("button")).toHaveCount(1);
+      await expect(header.locator("ha-icon-button-arrow-prev")).toHaveCount(1);
+    };
+    const expectSurface = async (panel: ReturnType<Page["locator"]>) => {
+      await expect(panel).toHaveCSS("border-radius", "24px");
+      await expect(panel).toHaveCSS("border-top-width", "3px");
+      await expect(panel).toHaveCSS("backdrop-filter", "blur(8px)");
+      await expect(panel).toHaveCSS("background-color", "rgb(248, 244, 239)");
+      await expect.poll(() => panel.evaluate(el => {
+        const outer = el.parentElement!.getBoundingClientRect(), inner = el.getBoundingClientRect();
+        return [inner.left - outer.left, inner.top - outer.top, outer.right - inner.right, outer.bottom - inner.bottom];
+      })).toEqual([8, 8, 8, 8]);
+    };
+    const custom = resolver.locator("> ha-panel-custom");
+    const editorBody = custom.locator("mha-theme-park-editor .top-app-bar-fixed-adjust");
+    await expect(editorBody).toBeVisible();
+    await expect(editorBody).toHaveCSS("border-radius", "0px");
+    await expect(editorBody).toHaveCSS("backdrop-filter", "none");
+    await expect(resolver).toHaveCSS("padding-top", "0px");
+    await expect(header).toHaveCount(0);
+
+    await sidebar.getByRole("link", { name: "Custom panel", exact: true }).click();
+    await expect(custom.locator("lab-custom-panel")).toBeAttached();
+    await expectSurface(custom);
+    await page.evaluate(() => window.dispatchEvent(new Event("lab-define-native-panel")));
+    const appBar = custom.locator("lab-custom-panel ha-top-app-bar-fixed");
+    await expect(appBar.locator('[slot="title"]')).toHaveText("Custom panel");
+    await expect(resolver).toHaveCSS("padding-top", "0px");
+    await expect(custom).toHaveCSS("border-radius", "0px");
+    await expect(custom).toHaveCSS("backdrop-filter", "none");
+    await expect.poll(async () => (await appBar.boundingBox())?.height).toBe(812);
+    await expect(header).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("native-custom-panel.png") });
+    await custom.getByRole("button", { name: "Bottom action" }).focus();
+    await expect.poll(() => appBar.locator(".top-app-bar-fixed-adjust").evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => custom.evaluate(el => el.scrollTop)).toBe(0);
+
+    await sidebar.getByRole("link", { name: "Self-contained panel", exact: true }).click();
+    await expect(custom.locator("lab-plain-panel > header")).toHaveText("Self-contained panel");
+    await expectSurface(custom);
+    await expectBackHeader();
+    const headerBounds = await header.boundingBox();
+    await expect.poll(async () => (await resolver.boundingBox())?.y).toBe(headerBounds!.y + headerBounds!.height);
+    await custom.getByRole("button", { name: "Bottom action" }).focus();
+    await expect.poll(() => custom.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => header.boundingBox()).toEqual(headerBounds);
+    await writeValues(page, { ...values, "native.floatingHeader": false });
+    await expect(page.locator("[data-mha-native-header-band]")).toBeVisible();
+    await expectBackHeader();
+    await writeValues(page, values);
+    await expect(page.locator("[data-mha-native-header-band]")).toHaveCount(0);
+
+    await sidebar.getByRole("link", { name: "Embedded panel", exact: true }).click();
+    await expectSurface(custom);
+    const customFrame = custom.locator("iframe");
+    await expect(customFrame).toHaveClass(/loaded/);
+    await expectBackHeader();
+    await expect.poll(() => customFrame.evaluate(el => el.clientHeight - el.parentElement!.clientHeight)).toBe(0);
+
+    await sidebar.getByRole("link", { name: "Website panel", exact: true }).click();
+    const website = resolver.locator("> ha-panel-iframe");
+    await expectSurface(website);
+    await expect(website.locator("iframe").contentFrame().getByRole("checkbox")).toBeVisible();
+    await expect(header).toHaveCount(0);
+
+    await sidebar.getByRole("link", { name: "Integrated app", exact: true }).click();
+    const app = resolver.locator("> ha-panel-app");
+    await expectSurface(app);
+    const iframe = app.locator("iframe");
+    await expect(iframe).toHaveClass(/loaded/);
+    const setting = iframe.contentFrame().getByRole("checkbox", { name: "App setting" });
+    await setting.check();
+    await expectBackHeader();
+    await expect.poll(async () => (await iframe.boundingBox())?.height).toBe((await app.boundingBox())!.height - 6);
+    await page.screenshot({ path: test.info().outputPath("integrated-app.png") });
+
+    await writeValues(page, { ...values, "header.clock": true });
+    const clock = header.locator("button[data-mha-header-clock]");
+    await expect(clock).toBeVisible();
+    await expect.poll(() => clock.locator("time").evaluate(el => {
+      const row = el.parentElement!.parentElement!;
+      return Math.round(row.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    })).toBe(18);
+    await clock.click();
+    await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toBeVisible();
+    await page.locator("notification-drawer ha-icon-button-prev").click();
+    await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toHaveCount(0);
+
+    await writeValues(page, { ...values, "sidebar.floating": false });
+    await expect(app).not.toHaveCSS("border-radius", "24px");
+    await expect(resolver).toHaveCSS("padding-top", "0px");
+    await expect(header).toHaveCount(0);
+    await expect(setting).toBeChecked();
+    await writeValues(page, values);
+    await expectSurface(app);
+    await page.setViewportSize({ width: 390, height: 840 });
+    await expect(resolver).toHaveCSS("padding-top", "0px");
+    await expect(app.locator(".header ha-icon-button")).toBeVisible();
+    await expect(header).toHaveCount(0);
+    await expect(setting).toBeChecked();
+
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await expectBackHeader();
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/${websitePath}$`));
+    await expect(header).toHaveCount(0);
+
+    loadPlainAsEntry = true;
+    await page.goto("/mha-theme-park");
+    await expect(custom.locator("lab-plain-panel > header")).toHaveText("Self-contained panel");
+    await expectBackHeader();
+  } finally { ws.close(); }
+});
+
 test("Detached header can change independently of the floating sidebar", async ({page}) => {
   test.setTimeout(120_000);
   // This test checks the final layout after navigation, independently of HA's entrance animations.
@@ -558,5 +760,43 @@ test("Header and tabs stores an explicit attached header without changing the si
     expect((await read()).entries["sidebar.floating"]?.value).toBe(true);
     await page.reload();
     await expect.poll(() => toggle.evaluate((e:any) => e.checked)).toBe(false);
+  } finally { ws.close(); }
+});
+
+test("suspending Header restores the attached bar with a floating sidebar", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const { read } = await localLab(page, auth, ws);
+    const values = { ...appearance, "native.floatingHeader": false, "header.color": "#112233", "header.clock": true };
+    await writeValues(page, values);
+    await page.goto("/mha-theme-park/header");
+
+    const editor = page.locator("mha-theme-park-editor");
+    const moduleToggle = editor.locator("#module-suspension");
+    const detachToggle = editor.locator('[data-setting="native.floatingHeader"] ha-switch');
+    const header = editor.locator("ha-top-app-bar-fixed .top-app-bar");
+    const band = page.locator("[data-mha-native-header-band]");
+    const sidebar = page.locator("home-assistant-main ha-sidebar");
+    const clock = editor.locator("[data-mha-header-clock]");
+    const detachedSurface = () => header.evaluate(el => getComputedStyle(el, "::before").content !== "none");
+
+    for (const detached of [false, true]) {
+      await expect(clock).toBeVisible();
+      if (detached) await detachToggle.click();
+      await expect.poll(detachedSurface).toBe(detached);
+      await moduleToggle.click();
+      await expect(clock).toHaveCount(0);
+      await expect(band).toBeVisible();
+      expect(await detachedSurface()).toBe(false);
+      await expect(header).not.toHaveCSS("background-color", "rgb(17, 34, 51)");
+      await expect(sidebar).toHaveCSS("border-radius", "24px");
+      const entries = (await read()).entries;
+      expect(entries["native.floatingHeader"]?.value).toBe(detached);
+      expect(entries["sidebar.floating"]?.value).toBe(true);
+
+      await moduleToggle.click();
+      await expect(clock).toBeVisible();
+      await expect.poll(detachedSurface).toBe(detached);
+    }
   } finally { ws.close(); }
 });

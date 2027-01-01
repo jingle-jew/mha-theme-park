@@ -61,6 +61,8 @@ export function pageBackgroundRules(root: ShadowRoot, values: Values): string {
   }
   if (name==="ha-full-calendar" && acrossShadow(host,"ha-panel-calendar"))
     return "#calendar { background-color:transparent!important; --fc-classic-background:transparent; }";
+  if (name==="ha-panel-app" || name==="ha-panel-iframe")
+    return ":host { background-color:var(--mha-floating-panel-paint,transparent)!important; background-image:none!important; }";
   // These are native page hosts and layout shells, never their card surfaces.
   if (/^ha-(panel|config)-/.test(name) || ["hass-loading-screen","hass-subpage","hass-tabs-subpage","ha-top-app-bar-fixed","ha-two-pane-top-app-bar-fixed"].includes(name))
     return ":host { background-color:transparent!important; background-image:none!important; }";
