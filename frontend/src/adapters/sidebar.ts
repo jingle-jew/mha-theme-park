@@ -1,5 +1,6 @@
 import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
+import { cardPaint } from "./shadows";
 
 export const sidebarFloatingGap = "8px";
 export const sidebarRadius = "var(--sidebar-border-radius,var(--ha-card-border-radius,var(--ha-border-radius-lg,12px)))";
@@ -191,12 +192,74 @@ export function sidebarSideRules(root: ShadowRoot, values: Values): string {
 
 export function notificationRules(root: ShadowRoot, values: Values, shadow = sidebarShadow): string {
   const host = root.host;
-  const floating = values["sidebar.notificationsFloating"] === true;
   const compact = values["sidebar.notificationsTransparent"] === true;
+  const floating = !compact && values["sidebar.notificationsFloating"] === true;
   const side = notificationSide(values);
   if (compact && host.localName === "ha-header-bar" && acrossShadow(host,"notification-drawer")) return `
     #navigation, #actions { padding-inline:0!important; }
     .title { padding-inline-start:0!important; font-size:var(--ha-font-size-l,18px)!important; font-weight:600!important; }
+  `;
+  if (compact && host.localName === "persistent-notification-item" && acrossShadow(host,"notification-drawer")) {
+    const color = values["cards.color"];
+    const surface = typeof color === "string" && color !== "transparent" ? color : cardPaint;
+    return `
+    notification-item-template:not(:has(> [slot="header"])) { --mha-notification-content-right:44px; }
+    notification-item-template > ha-button[slot="actions"]::part(base) {
+      --mha-notification-dismiss-tint:14%;
+      box-sizing:border-box;
+      width:32px;
+      height:32px;
+      min-width:0;
+      min-height:0;
+      padding:0!important;
+      border:0!important;
+      border-radius:50%!important;
+      background:transparent!important;
+      color:var(--primary-text-color)!important;
+    }
+    notification-item-template > ha-button[slot="actions"]::part(base):hover {
+      --mha-notification-dismiss-tint:22%;
+    }
+    notification-item-template > ha-button[slot="actions"]::part(base):active {
+      --mha-notification-dismiss-tint:30%;
+    }
+    notification-item-template > ha-button[slot="actions"]::part(label) {
+      position:absolute;
+      clip-path:inset(50%);
+    }
+    notification-item-template > ha-button[slot="actions"]::part(base)::before {
+      content:"";
+      width:22px;
+      height:22px;
+      border-radius:50%;
+      background:linear-gradient(currentColor,currentColor) center / 12px 1.5px no-repeat,
+        linear-gradient(currentColor,currentColor) center / 1.5px 12px no-repeat,
+        color-mix(in srgb,currentColor var(--mha-notification-dismiss-tint),${surface});
+      transform:rotate(45deg);
+      forced-color-adjust:none;
+    }
+    @media (forced-colors:active) {
+      notification-item-template > ha-button[slot="actions"]::part(base)::before {
+        color:ButtonText;
+        outline:1px solid ButtonText;
+        outline-offset:-1px;
+      }
+    }
+  `;
+  }
+  if (compact && host.localName === "notification-item-template" &&
+      acrossShadow(host,"persistent-notification-item") && acrossShadow(host,"notification-drawer")) return `
+    ha-card { position:relative; overflow:visible; }
+    ha-card > div.header { padding-right:44px; overflow-wrap:anywhere; }
+    ha-card > .contents { padding-right:var(--mha-notification-content-right,16px); }
+    ha-card > .actions {
+      position:absolute;
+      top:-12px;
+      right:-12px;
+      z-index:1;
+      padding:0;
+      border:0;
+    }
   `;
   if (host.localName === "notification-drawer") {
     const right = side === "right";
@@ -209,7 +272,6 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
     ` : "";
     if (compact) return position + `
       ha-header-bar {
-        grid-area:1 / 1;
         min-width:0;
         --header-height:44px;
         --header-bar-padding:0 var(--ha-space-2,8px)!important;
@@ -219,17 +281,19 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
         border-bottom:0!important;
       }
       .notifications { display:contents!important; background:transparent!important; }
-      .list-container, .empty { grid-area:2 / 1 / 3 / -1; }
-      .list-container { padding-block-start:var(--ha-space-2,8px)!important; }
+      .list-container, .empty { grid-row:2; }
+      /* Keep the overhanging corner button inside the native scroller. */
+      .list-container { padding-block-start:14px!important; }
       .notification {
         box-sizing:border-box;
-        padding:0 var(--ha-space-2,8px) var(--ha-space-3,12px)!important;
+        padding:0 14px var(--ha-space-3,12px) var(--ha-space-2,8px)!important;
       }
       .notification-actions {
-        grid-area:1 / 2;
-        align-self:center;
+        grid-row:3;
+        display:flex;
+        justify-content:right!important;
         border:0!important;
-        padding:0 var(--ha-space-2,8px)!important;
+        padding:var(--ha-space-2,8px) 14px var(--ha-space-2,8px) var(--ha-space-2,8px)!important;
         white-space:nowrap;
       }
     `;
@@ -242,10 +306,13 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
   const color = values["sidebar.color"] ?? "var(--sidebar-background-color,var(--primary-background-color))";
   const paint = typeof values["sidebar.opacity"] === "number" ? `color-mix(in srgb,${color} ${values["sidebar.opacity"]}%,transparent)` : color;
   const availableWidth = "calc(100vw - var(--mha-notification-left) - var(--mha-notification-right))";
-  const width = `min(${compact ? "384px" : "var(--ha-sidebar-width,500px)"},${availableWidth})`;
+  const width = compact
+    ? "min(calc(384px + var(--mha-notification-outer)),calc(100vw - var(--mha-notification-inner)))"
+    : `min(var(--ha-sidebar-width,500px),${availableWidth})`;
+  const offset = compact ? "0" : `var(--mha-notification-${side})`;
   const inset = side
-    ? `${side}:var(--mha-notification-${side}); ${side === "right" ? "left" : "right"}:auto;`
-    : "inset-inline-start:var(--mha-notification-start,var(--mha-notification-left));";
+    ? `${side}:${offset}; ${side === "right" ? "left" : "right"}:auto;`
+    : `inset-inline-start:${compact ? "0" : "var(--mha-notification-left)"};`;
   return `
     :host {
       --mha-notification-gap:8px;
@@ -253,17 +320,26 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
       --mha-notification-bottom:max(var(--mha-notification-gap),var(--safe-area-inset-bottom,0px));
       --mha-notification-left:max(var(--mha-notification-gap),var(--safe-area-inset-left,0px));
       --mha-notification-right:max(var(--mha-notification-gap),var(--safe-area-inset-right,0px));
+      ${compact ? `
+        --mha-notification-veil-edge:${side ?? "left"};
+        --mha-notification-outer:var(--mha-notification-${side ?? "left"});
+        --mha-notification-inner:var(--mha-notification-${side === "right" ? "left" : "right"});
+      ` : ""}
     }
-    ${compact && !side ? ":host(:dir(rtl)) { --mha-notification-start:var(--mha-notification-right); }" : ""}
+    ${compact && !side ? `
+      :host(:dir(rtl)) {
+        --mha-notification-veil-edge:right;
+        --mha-notification-outer:var(--mha-notification-right);
+        --mha-notification-inner:var(--mha-notification-left);
+      }
+    ` : ""}
     wa-drawer { --size:${width}; }
     wa-drawer::part(dialog) {
-      /* HA can constrain the drawer to a full viewport width on mobile.
-         Cap the actual dialog as well as --size so both safe-area gaps
-         survive that native sizing rule. */
+      /* Keep the opposite safe-area gap when HA uses full-width drawers. */
       max-width:${compact ? width : availableWidth}!important;
-      inset-block-start:var(--mha-notification-top);
+      inset-block-start:${compact ? "0" : "var(--mha-notification-top)"};
       ${inset}
-      height:calc(100% - var(--mha-notification-top) - var(--mha-notification-bottom));
+      height:${compact ? "100%" : "calc(100% - var(--mha-notification-top) - var(--mha-notification-bottom))"};
       box-sizing:border-box; overflow:hidden;
       ${compact ? `
         border:0!important; border-radius:0!important; box-shadow:none!important;
@@ -280,10 +356,29 @@ export function notificationRules(root: ShadowRoot, values: Values, shadow = sid
     ${compact ? `
       wa-drawer::part(body) {
         display:grid;
-        grid-template-columns:minmax(0,1fr) auto;
-        grid-template-rows:auto minmax(0,1fr);
-        reading-flow:grid-rows;
+        grid-template-columns:minmax(0,1fr);
+        grid-template-rows:auto minmax(0,max-content) auto;
+        align-content:start;
+        box-sizing:border-box;
+        padding-block:var(--mha-notification-top) var(--mha-notification-bottom)!important;
+        padding-${side ?? "inline-start"}:var(--mha-notification-outer)!important;
         overflow:hidden;
+        position:relative;
+        isolation:isolate;
+      }
+      wa-drawer::part(body)::before {
+        content:"";
+        position:absolute;
+        inset:0;
+        z-index:-1;
+        pointer-events:none;
+        background:linear-gradient(to var(--mha-notification-veil-edge),
+          transparent, color-mix(in srgb,var(--primary-background-color,Canvas) 45%,transparent));
+        backdrop-filter:blur(10px);
+        -webkit-backdrop-filter:blur(10px);
+        mask-image:linear-gradient(to var(--mha-notification-veil-edge),transparent,black 40%),
+          linear-gradient(to bottom,black 45%,transparent);
+        mask-composite:intersect;
       }
       wa-drawer::part(dialog)::backdrop {
         background:transparent!important;

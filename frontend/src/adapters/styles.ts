@@ -198,7 +198,7 @@ export function styleFlags(values: Values): Record<string, boolean> {
     detachedHeader: detachedHeader(values),
     floatingSidebar: values["sidebar.floating"] === true,
     sidebarSide: ["left","right"].includes(String(values["sidebar.position"])),
-    floatingNotifications: values["sidebar.notificationsFloating"] === true,
+    floatingNotifications: values["sidebar.notificationsTransparent"] !== true && values["sidebar.notificationsFloating"] === true,
     transparentNotifications: values["sidebar.notificationsTransparent"] === true,
     notificationSide: notificationSide(values) !== undefined,
     sidebarTitle: typeof values["sidebar.title"] === "string",

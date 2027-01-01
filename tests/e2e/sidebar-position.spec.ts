@@ -137,21 +137,36 @@ test("the compact notification center floats its cards over the page", async ({ 
     const { read } = await localLab(page, auth, ws);
     for (const id of fixtureIds) await ws.call({ type: "call_service", domain: "persistent_notification", service: "create",
       service_data: { notification_id: id, title: id, message: "Theme Park lab notification" } });
-    await writeValues(page, { "module.sidebar.suspended": false });
+    await writeValues(page, { "module.sidebar.suspended": false, "sidebar.notificationsFloating": true });
     await page.goto("/mha-theme-park/sidebar");
     const control = page.locator('mha-theme-park-editor [data-setting="sidebar.notificationsTransparent"]');
+    const floatingControl = page.locator('mha-theme-park-editor [data-setting="sidebar.notificationsFloating"] ha-switch');
     await expect(control.getByRole("switch", { name: /Centre de notifications compact|Compact notification center/ })).toBeVisible();
+    await expect(floatingControl).toHaveJSProperty("checked", true);
     await control.locator("ha-switch").click({ timeout: 8_000 });
     await expect.poll(async () => (await read()).entries["sidebar.notificationsTransparent"]?.value).toBe(true);
+    await expect(floatingControl).toHaveCount(0);
+    expect((await read()).entries["sidebar.notificationsFloating"]?.value).toBe(true);
+    await page.reload();
+    await expect(control.locator("ha-switch")).toHaveJSProperty("checked", true);
+    await expect(floatingControl).toHaveCount(0);
+    await control.locator("ha-switch").click();
+    await expect(floatingControl).toHaveJSProperty("checked", true);
 
     const open = page.locator("home-assistant-main ha-sidebar ha-list-item-button.notifications");
     const panel = page.locator("notification-drawer");
     const dialog = panel.locator("wa-drawer [part=dialog]");
     const list = panel.locator(".notifications");
     const header = panel.locator("ha-header-bar .header-bar");
-    const card = panel.locator("notification-item").filter({
-      has: page.getByText(notificationId, { exact: true }),
-    }).locator("ha-card");
+    const itemById = (id: string) => panel.locator("notification-item").filter({
+      has: page.getByText(id, { exact: true }),
+    });
+    const item = itemById(notificationId);
+    const otherItem = itemById(notificationId + "_second");
+    const card = item.locator("ha-card");
+    const otherCard = otherItem.locator("ha-card");
+    const dismissButton = (item: Locator) => item.getByRole("button", { name: /^(Dismiss|Ignorer)$/ });
+    const dismiss = dismissButton(item);
     const actions = panel.locator(".notification-actions ha-button");
     const clear = "rgba(0, 0, 0, 0)";
     for (const floating of [false, true]) {
@@ -162,6 +177,8 @@ test("the compact notification center floats its cards over the page", async ({ 
       await open.click();
       await expect(card).toBeVisible();
       await expect(dialog).not.toHaveCSS("background-color", clear);
+      const normalBounds = await geometry(dialog);
+      const normalCardHeight = (await geometry(card)).height;
       const cardPaint = await card.evaluate(el => getComputedStyle(el).backgroundColor);
       expect(cardPaint).not.toBe(clear);
       await writeValues(page, { ...values, "sidebar.notificationsTransparent": true });
@@ -169,6 +186,17 @@ test("the compact notification center floats its cards over the page", async ({ 
       await expect(dialog).toHaveCSS("backdrop-filter", "none");
       await expect(dialog).toHaveCSS("border-top-width", "0px");
       await expect(dialog).toHaveCSS("box-shadow", "none");
+      const body = panel.locator('wa-drawer [part="body"]');
+      await expect.poll(() => body.evaluate(el => {
+        const veil = getComputedStyle(el, "::before");
+        return {
+          edge: getComputedStyle(el).getPropertyValue("--mha-notification-veil-edge").trim(),
+          blur: veil.backdropFilter,
+          gradient: veil.backgroundImage !== "none" && veil.maskImage !== "none",
+          pointerEvents: veil.pointerEvents,
+          inset: veil.inset,
+        };
+      })).toEqual({ edge: floating ? "left" : "right", blur: "blur(10px)", gradient: true, pointerEvents: "none", inset: "0px" });
       await expect.poll(() => dialog.evaluate(el => {
         const backdrop = getComputedStyle(el, "::backdrop");
         return { color: backdrop.backgroundColor, filter: backdrop.backdropFilter };
@@ -176,31 +204,75 @@ test("the compact notification center floats its cards over the page", async ({ 
       await expect(dialog).toHaveCSS("opacity", "1");
       await expect(card).toHaveCSS("background-color", cardPaint);
       await expect(card).toHaveCSS("border-radius", "20px");
+      await expect(dismiss.locator('[part="label"]')).toHaveCSS("clip-path", "inset(50%)");
+      await expect.poll(() => dismiss.evaluate(el => {
+        const disc = getComputedStyle(el, "::before");
+        return {
+          width: disc.width,
+          height: disc.height,
+          radius: disc.borderRadius,
+          filled: disc.backgroundColor !== "rgba(0, 0, 0, 0)" && disc.backgroundColor !== "transparent",
+          glyph: disc.backgroundImage !== "none",
+        };
+      })).toEqual({ width: "22px", height: "22px", radius: "50%", filled: true, glyph: true });
+      await expect(card.locator(".header")).toHaveCSS("padding-right", "44px");
+      await expect(card.locator(".actions")).toHaveCSS("border-top-width", "0px");
+      await expect.poll(async () => {
+        const [button, bounds, scroller] = await Promise.all([
+          geometry(dismiss), geometry(card), geometry(panel.locator(".list-container")),
+        ]);
+        // The 22px disc sits 5px inside the edge of the 32px native button.
+        return {
+          width: Math.round(button.width),
+          overlapsTop: button.top + 5 < bounds.top && button.top + 27 > bounds.top,
+          overlapsRight: button.right - 5 > bounds.right && button.right - 27 < bounds.right,
+          clearOfClipping: button.top >= scroller.top && button.right <= scroller.right,
+          shorter: bounds.height < normalCardHeight,
+        };
+      }).toEqual({ width: 32, overlapsTop: true, overlapsRight: true, clearOfClipping: true, shorter: true });
       await expect(actions).toBeVisible();
       await expect.poll(async () => {
-        const [frame, listTop, button, title] = await Promise.all([
-          geometry(dialog), geometry(panel.locator(".list-container")), geometry(actions), geometry(header),
+        const [frame, veilBody, button, cardBounds, otherCardBounds] = await Promise.all([
+          geometry(dialog), geometry(body), geometry(actions), geometry(card), geometry(otherCard),
         ]);
+        const viewport = page.viewportSize()!;
+        const lastCardBottom = Math.max(cardBounds.bottom, otherCardBounds.bottom);
         return {
           width: Math.round(frame.width),
-          edge: Math.round(floating ? frame.left : 1280 - frame.right),
-          actionsInHeader: button.top >= title.top - 1 && button.bottom <= title.bottom + 1,
-          listBelowActions: listTop.top >= button.bottom,
+          edge: Math.round(floating ? veilBody.left : viewport.width - veilBody.right),
+          top: Math.round(veilBody.top),
+          bottomGap: Math.round(viewport.height - veilBody.bottom),
+          buttonBelowCards: button.top >= lastCardBottom && button.top - lastCardBottom <= 24,
+          buttonAlignedRight: Math.abs(button.right - cardBounds.right) <= 1,
+          cardInset: Math.round(floating ? cardBounds.left : viewport.width - cardBounds.right),
         };
-      }).toEqual({ width: 384, edge: 8, actionsInHeader: true, listBelowActions: true });
+      }).toEqual({ width: 392, edge: 0, top: 0, bottomGap: 0, buttonBelowCards: true,
+        buttonAlignedRight: true, cardInset: floating ? 16 : 22 });
 
       if (floating) {
         await page.setViewportSize({ width: 390, height: 840 });
-        await expect.poll(async () => Math.round((await geometry(dialog)).width)).toBe(374);
+        await expect.poll(async () => Math.round((await geometry(dialog)).width)).toBe(382);
         await expect(actions).toBeVisible();
         await expect(card).toBeVisible();
+        await expect(dismiss).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 1280, height: 840 });
       }
       await writeValues(page, { ...values, "sidebar.notificationsTransparent": false });
       await expect(dialog).not.toHaveCSS("background-color", clear);
+      await expect.poll(async () => Math.round((await geometry(dialog)).width)).toBe(Math.round(normalBounds.width));
       await expect(card).toHaveCSS("background-color", cardPaint);
+      await expect(dismiss.locator('[part="label"]')).toHaveCSS("clip-path", "none");
       await panel.locator("ha-icon-button-prev").click();
       await expect(dialog).toHaveCount(0);
     }
+    await writeValues(page, { "sidebar.notificationsTransparent": true });
+    await open.click();
+    await dismiss.press("Enter");
+    await expect(card).toHaveCount(0);
+    await expect(otherCard).toBeVisible();
+    // Hit the visible part of the disc that extends past the right edge.
+    await dismissButton(otherItem).click({ position: { x: 24, y: 16 } });
+    await expect(otherCard).toHaveCount(0);
   } finally {
     try {
       for (const id of fixtureIds) await ws.call({ type: "call_service", domain: "persistent_notification", service: "dismiss",

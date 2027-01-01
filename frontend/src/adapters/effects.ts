@@ -27,6 +27,7 @@ import { SettingsAlerts } from "./settings-alerts";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer", "ha-header-bar",
+  "notification-item", "persistent-notification-item", "notification-item-template",
   "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", ...customPanelLayoutTags, "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
