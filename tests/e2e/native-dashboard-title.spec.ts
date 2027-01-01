@@ -27,11 +27,12 @@ test("native dashboard title visibility preserves action alignment",async({page}
       await page.setViewportSize({width,height:850});
       await page.goto("/lab-main/main");
       for(const grouped of [false,true]){
-        const action=grouped?menu:nativeActions;
+        const action=grouped&&width>600?menu:nativeActions;
         await put({"title.visible":e(true),"header.actions":e(grouped)});
         await expect(title).toHaveCSS("visibility","visible");
         await expect(title).toContainText("Overview lab");
         await expect(action).toBeVisible();
+        if(width<=600)await expect(menu).toHaveCount(0);
         await expect.poll(()=>rightGap(action)).toBeLessThan(40);
         const x=(await action.boundingBox())!.x;
         const titleWidth=await title.evaluate(el=>el.getBoundingClientRect().width);

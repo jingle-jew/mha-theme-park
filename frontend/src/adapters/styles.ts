@@ -6,7 +6,7 @@ import { animationRules } from "./animations";
 import { nativeFabRules, nativeFabSelector, nativePageRules } from "./native-pages";
 import { acrossShadow } from "./shadow";
 import { floatingSidebarRules, sidebarSideRules, notificationRules } from "./sidebar";
-import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
+import { detachedHeader, nativeHeaderBandRules, floatingPageHeaderContextRules, headerAppearance, headerTextOn, headerButtonSpacing, headerContextRules, headerRules, hasHeaderAppearance, mobileLayout, mobilePhone, nativeHeaderRules, nativeHeaderScrollRules, pageHeaderGeometry } from "./header";
 import { tileSliderRules } from "./tile-slider";
 import { mapRules } from "./map";
 import { calendarSurfaceRules } from "./calendar-surface";
@@ -111,7 +111,7 @@ function dashboardRules(values: Values, detached: boolean): Rule[] {
     [".toolbar:where(:not(.edit-mode *)):not(:has(ha-icon-button-arrow-prev)) > .main-title",
       values["title.visible"] === false ? "visibility:hidden!important" : ""],
     [".toolbar:where(:not(.edit-mode *)) > :is(.action-items,[data-mha-action-menu])",
-      values["title.visible"] !== undefined || (values["header.actions"] === true && !mobilePhone()) || tabs === "hidden" ? "margin-inline-start:auto;flex:none" : ""],
+      values["title.visible"] !== undefined || (values["header.actions"] === true && !mobileLayout()) || tabs === "hidden" ? "margin-inline-start:auto;flex:none" : ""],
     ["[data-mha-hide]", "display:none!important"],
     ["[data-mha-menu]", "position:relative;color:inherit;flex:none"],
     ["[data-mha-menu] summary", "cursor:pointer;padding:8px;white-space:nowrap"],

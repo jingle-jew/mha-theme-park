@@ -29,7 +29,7 @@ More-info fix: the specialized adapter only activates under `ha-more-info-dialog
 
 Bar aggregation: 31 TypeScript tests pass, including 288 points over 24 hours reduced to 24 hourly bars for 480 usable pixels. On Core 2026.12.0 lab port 18136, the Chromium scenario for all eight variants passes. An ECharts probe on a native component temporarily supplied with 288 demonstration values verifies 12 automatic bars at 350 px, 96 manual 15-minute bars using maximum, 24 horizontal 60-minute bars, and retention of 288 points in Filled mode. The test does not modify Recorder. This improvement has not yet been retested in Firefox/WebKit.
 
-The registry offers exactly four chart styles (Native, Filled, Vertical bars, Horizontal bars) and four gauge styles (Native, Graduated, Vertical slider, Horizontal slider). Thumbnails are demonstrations, not entity data.
+The registry offers exactly four chart styles (Native, Filled, Vertical bars, Horizontal bars) and family-specific gauge styles. Automatic modes use a thermometer, a battery or the selected graduated scale. Thumbnails are demonstrations, not entity data.
 
 Adapters operate on native `ha-chart-base` and `ha-gauge` components per instance, without replacing Lovelace cards or modifying entities. Charts retain numeric series; gauges retain values, units and bounds. Suspension and override removal restore native methods and styles. Categorical state timelines remain native. Horizontal transposition of simple series temporarily disables HA horizontal zoom; range selection, complex formats and unrecognized formatters retain native rendering.
 

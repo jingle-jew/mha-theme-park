@@ -1,3 +1,4 @@
+import { families, type Family } from "./adapters/gauges/classification";
 import source from "../../custom_components/mha_theme_park/registry.json";
 import { cssNameForKey, validCssValue } from "./advanced/validation";
 
@@ -83,7 +84,7 @@ export function validValue(def: Definition, value: unknown): value is Value {
       return !!value && typeof value === "object" && !Array.isArray(value) &&
         Object.entries(value).length <= 50 && Object.entries(value).every(([key, family]) =>
           /^[a-z0-9_]+\.[a-z0-9_]+(?:\.[a-z0-9_]+)?$/.test(key) && key.length<=150 &&
-          typeof family==="string" && ["temperature","liquid","battery","humidity","generic"].includes(family));
+          typeof family==="string" && families.includes(family as Family));
     case "names":
     case "icons":
     case "colors":
@@ -93,6 +94,13 @@ export function validValue(def: Definition, value: unknown): value is Value {
           (def.type === "names" ? typeof item === "string" && !!item.trim() && Array.from(item).length <= 100 && !/[\x00-\x1f\x7f]/.test(item) :
            def.type === "icons" ? typeof item === "string" && iconPattern.test(item) && !item.includes("\n") : validValue({ ...def, type: "color" }, item)));
   }
+}
+
+// Preserve explicit exceptions when loading older browser data or presets.
+export function migrateGaugeExceptions(key: string, value: unknown): unknown {
+  if (key !== "gauges.exceptions" || !value || typeof value !== "object" || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([id, family]) =>
+    [id, family === "liquid" || family === "humidity" ? "generic" : family]));
 }
 
 export function sanitizeEntries(input: unknown, device: boolean, dashboard: boolean): Entries {
@@ -105,7 +113,8 @@ export function sanitizeEntries(input: unknown, device: boolean, dashboard: bool
     const apply = entry.apply;
     if (apply !== "dashboards" && apply !== "frontend") continue;
     if ((def.application && apply !== def.application) || (dashboard && apply !== "dashboards")) continue;
-    if (validValue(def, entry.value) && (def.type !== "css" || ++cssCount <= 200)) entries[key] = { value: entry.value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
+    const value = migrateGaugeExceptions(key, entry.value);
+    if (validValue(def, value) && (def.type !== "css" || ++cssCount <= 200)) entries[key] = { value, apply: def.interfaceWide && !dashboard ? "frontend" : apply };
   }
   return entries;
 }

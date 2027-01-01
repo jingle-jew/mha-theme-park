@@ -18,12 +18,14 @@ export const panelStyles = css`
     background: var(--primary-background-color);
     min-height: calc(100dvh - var(--mha-frame-y, 0px));
   }
-  .shell:has(> ha-top-app-bar-fixed) {
+  .shell:has(> ha-top-app-bar-fixed), .shell:has(> .native-fallback-header) {
     height: calc(100dvh - var(--mha-frame-y, 0px));
     min-height: 0;
     overflow: hidden;
   }
   ha-top-app-bar-fixed { height: 100%; }
+  .shell:has(> .native-fallback-header) { display:grid; grid-template-rows:auto minmax(0,1fr); }
+  .shell > main { overflow:auto; }
   h1, h2, h3, p { margin: 0; }
   h1[slot="title"] { font: inherit; }
   h2 {
@@ -129,6 +131,49 @@ export const panelStyles = css`
   .auto-save .native-statusbar { padding:4px 8px; }
   .auto-save[data-pending] .native-statusbar { padding:8px; }
   .module-footer[data-pending] { position:sticky; bottom:8px; z-index:5; background:var(--card-background-color,var(--primary-background-color)); border-radius:var(--ha-card-border-radius,20px); }
+  /* HA's scrolling viewport starts below its fixed app bar. Keep previews
+     outside the individual cards so they stay pinned through the last setting. */
+  .sticky-preview {
+    position:sticky;
+    inset-block-start:0;
+    z-index:3;
+    align-self:start;
+    min-width:0;
+    max-height:36dvh;
+    overflow:auto;
+    scrollbar-width:thin;
+    padding-block:8px;
+    background:linear-gradient(var(--primary-background-color),var(--primary-background-color)),Canvas;
+  }
+  .sticky-preview ~ .settings-column :is([id],button,input,select,textarea,ha-button,ha-switch,ha-select,ha-slider) {
+    scroll-margin-block-start:calc(36dvh + 8px);
+  }
+  .sticky-preview .contextual-demo { padding:12px; }
+  .sticky-preview .visual-live { gap:4px; text-align:center; }
+  .sticky-preview .visual-sample { height:min(19dvh,180px); }
+  .sticky-preview [data-preview="charts"] .visual-sample { height:clamp(80px,36dvh - 144px,180px); }
+  .sticky-preview #demo-gauge { width:min(100%,320px); justify-self:center; }
+  .sticky-preview .visual-live small { overflow-wrap:anywhere; }
+  .sticky-preview .active-palette-demo {
+    padding:12px 16px;
+    background:var(--card-background-color);
+    border-radius:var(--ha-card-border-radius,12px);
+  }
+  .sticky-preview .background-demo { min-height:0; max-height:24dvh; }
+  .sticky-preview .background-demo::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    border-radius:inherit; box-shadow:inset 0 0 0 1px var(--divider-color);
+  }
+  .sticky-preview .wallpaper-editor { max-height:none; }
+  .saver-demo { display:grid; justify-items:center; gap:4px; }
+  .saver-scene {
+    position:relative; display:grid; place-items:center;
+    width:100%; height:min(22dvh,200px);
+    overflow:hidden; isolation:isolate;
+    border-radius:var(--ha-card-border-radius,12px);
+  }
+  .saver-time { position:relative; aspect-ratio:26/19; max-width:100%; }
+  .saver-time > svg { height:100%!important; }
   .visual-live { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ha-space-2,8px); }
   .contextual-demo { min-width:0; padding:16px; border-radius:var(--ha-card-border-radius,12px); background:var(--secondary-background-color); }
   .card-demo { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:16px; }
@@ -142,7 +187,6 @@ export const panelStyles = css`
   .demo-tile-feature {padding:4px 10px 10px;min-width:0;}
   .demo-tile-feature mha-demo-tile-slider {display:block;height:40px;}
   .demo-tile ha-tile-icon {--tile-icon-color:var(--primary-color);}
-  .controls-demo {display:grid;gap:12px;}
   .demo-controls-row {display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
   .demo-badge {padding:6px 10px;border:1px solid var(--divider-color);border-radius:var(--ha-badge-border-radius,18px);}
   /* A definite width keeps the aspect ratio's 120px minimum height from
@@ -242,15 +286,77 @@ export const panelStyles = css`
   .palette-sample i:last-child { background: var(--tile-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile-ink) 20%, transparent); }
   .icon-rows { display:grid; gap:12px; min-width:0; }
   .icon-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:12px; align-items:start; }
-  @media (max-width: 480px) {
-    .icon-row { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:8px; }
-  }
-  .icon-row > :is(ha-selector,ha-input,input) { display:block; width:100%; min-width:0; }
   .shape-sample .demo-example { grid-template-rows:auto 1fr; align-content:stretch; }
   .shape-sample .demo-card { display:grid; align-content:center; min-height:112px; }
   .shape-controls { display:grid; gap:12px; padding:16px; min-width:0; }
   .shape-controls .demo-controls-row { gap:8px; }
   .shape-controls :is(ha-input,input) { min-width:0; width:100%; }
+  @media(max-width:600px) {
+    .sticky-preview .card-demo { gap:8px; padding:8px; }
+    .sticky-preview .demo-example { gap:2px; }
+    .sticky-preview .demo-metric, .sticky-preview .demo-tile-row { min-height:48px; padding:8px 12px; }
+    .sticky-preview .demo-metric div { display:flex; align-items:center; gap:10px; }
+    .shape-sample .demo-example { grid-template-rows:1fr; }
+    .shape-sample .demo-example > small { display:none; }
+    .shape-controls { padding:6px 8px; gap:6px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; }
+    .shape-controls .demo-controls-row { grid-column:1/-1; gap:6px; }
+    .shape-controls ha-slider { min-width:0; width:100%; }
+  }
+  @media(max-width:360px) {
+    .shape-controls { grid-template-columns:auto minmax(0,1fr) minmax(0,1.25fr); }
+    .shape-controls .demo-controls-row { display:contents; }
+  }
+  @media (max-width: 480px) {
+    .icon-row { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:8px; }
+  }
+  .icon-row > :is(ha-selector,ha-input,input) { display:block; width:100%; min-width:0; }
+  /* The marker follows the top of the unpinned preview inside HA's scroller. */
+  .layout:has(> .preview-marker) { position:relative; overflow-anchor:none; }
+  .preview-marker { position:absolute; inset:0 auto auto 0; width:1px; height:1px; pointer-events:none; }
+  /* Short pages must not scroll back across the marker as the preview shrinks. */
+  .layout:has(> .preview-marker[data-pinned]) {
+    min-height:100dvh;
+    grid-template-rows:auto 1fr;
+    & > .settings-column { align-content:start; }
+    & > .sticky-preview {
+      --preview-height:clamp(56px,12dvh,100px);
+      padding-block:4px;
+      max-height:clamp(116px,20dvh,164px);
+      box-shadow:0 4px 8px -8px var(--primary-text-color);
+    }
+    & .contextual-demo { padding:6px 8px; }
+    & .active-palette-demo { padding:6px 12px; }
+    & .palette-demo-swatches { justify-content:center; }
+    & .active-palette-demo small, & .demo-example > small, & .wallpaper-help { display:none; }
+    & .background-demo:not(.wallpaper-editor) { height:min(8dvh,64px); }
+    & .visual-live {
+      grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+      grid-template-rows:auto auto;
+      align-items:center;
+      align-content:center;
+      gap:2px 8px;
+    }
+    & .visual-live .visual-sample {
+      grid-column:1;
+      grid-row:1 / -1;
+      height:var(--preview-height);
+      min-width:0;
+    }
+    & .visual-live > small { align-self:end; }
+    & .visual-live > strong, & #demo-gauge { align-self:start; }
+    & #demo-gauge { margin-block-start:8px; }
+    & .visual-live > span, & .visual-live > label, & .visual-live > small:last-child { display:none; }
+    & .saver-demo { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+    & .saver-scene { height:var(--preview-height); }
+    & .card-demo { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:6px; }
+    & .demo-example { align-content:stretch; }
+    & .demo-card { display:grid; align-content:center; }
+    & .demo-metric { flex-direction:column; gap:4px; text-align:center; padding:4px; }
+    & .demo-metric div { display:grid; gap:2px; }
+    & .shape-sample .card-demo { grid-template-columns:minmax(0,1fr); }
+    & .shape-sample .demo-example:has(.demo-tile) { display:none; }
+    & .shape-controls { padding-block:4px; }
+  }
   .shape-selector { margin-block-start:24px; display:grid; gap:4px; min-width:0; }
   .shape-selector :is(ha-slider,input[type="range"]) { width:100%; min-width:0; }
   .shape-marks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); font-size:var(--ha-font-size-s,.86em); color:var(--secondary-text-color); }

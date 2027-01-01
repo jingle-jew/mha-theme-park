@@ -3,6 +3,8 @@ import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyl
 import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { mobileLayout } from "../adapters/header";
+import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { Draft } from "../draft";
@@ -326,16 +328,35 @@ class ThemeParkEditor extends LitElement {
 
   constructor() { super(); this.narrow = false; }
 
-  #resizeWallpaper=()=>{if(this.#tab==="background"||this.#tab==="global")this.requestUpdate();};
+  #mobile = mobileLayout();
+  #resizePanel = () => {
+    const mobile = mobileLayout();
+    if (mobile !== this.#mobile || this.#tab === "background" || this.#tab === "global") this.requestUpdate();
+    this.#mobile = mobile;
+  };
+
+  // Observe a fixed point in the document flow. The preview's own bounds
+  // change when it shrinks, so observing it would feed back into its size.
+  #previewObserver?: IntersectionObserver;
+  #watchPreview = (marker?: Element) => {
+    this.#previewObserver?.disconnect();
+    if (!marker) return;
+    this.#previewObserver = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1]!;
+      marker.toggleAttribute("data-pinned", !entry.isIntersecting);
+    });
+    this.#previewObserver.observe(marker);
+  };
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.#resizePanel();
     this.#unsubscribeLanguage=onLanguageChange(()=>{this.#dialog=undefined;this.#notice="";this.#transferNotice="";this.#transferError="";this.requestUpdate();});
     this.#clockPreviewTimer=window.setInterval(()=>{if(this.#tab==="screensaver"&&!this.#sliderPointer)this.requestUpdate();},15000);
     runtime.addEventListener("change", this.#runtimeChanged);
     runtime.addEventListener("effects", this.#runtimeChanged);
     window.addEventListener("location-changed", this.#routeChanged);
-    window.addEventListener("resize",this.#resizeWallpaper);
+    window.addEventListener("resize",this.#resizePanel);
     window.addEventListener("popstate", this.#routeChanged);
     window.addEventListener("storage",this.#paletteStorageChanged);
     this.addEventListener("pointerdown",this.#beginSlider,true);
@@ -351,7 +372,7 @@ class ThemeParkEditor extends LitElement {
     runtime.removeEventListener("change", this.#runtimeChanged);
     runtime.removeEventListener("effects", this.#runtimeChanged);
     window.removeEventListener("location-changed", this.#routeChanged);
-    window.removeEventListener("resize",this.#resizeWallpaper);
+    window.removeEventListener("resize",this.#resizePanel);
     window.removeEventListener("popstate", this.#routeChanged);
     window.removeEventListener("storage",this.#paletteStorageChanged);
     this.#saver?.close();
@@ -676,7 +697,6 @@ class ThemeParkEditor extends LitElement {
           <div><h2 id="palette-title">${t("ui.palette")}</h2><p class="description">${t("ui.coordinated_shades_from_backgrounds_to_accents")}</p></div>
           <div class="native-mode-select">${nativeSelect(this.#ui,{id:"palette-mode",label:t("ui.color_mode"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div>
         </div>
-        ${palettePreview(values)}
         <h3>${t("section.presets")}</h3>
         <div class="preset-grid">
           ${[...palettes,...this.#savedPalettes].map((preset:Omit<SavedPalette,"id">|SavedPalette) => {
@@ -712,11 +732,11 @@ class ThemeParkEditor extends LitElement {
       `,this.#resetGroups(draft,["Palette"],t("ui.reset_palette")))} </section>`;
   }
 
-  #controlsPreview(compact = false) {
+  #controlsPreview() {
     return controlsPreview(this.#ui, this.#demoControls, patch => {
       this.#demoControls = {...this.#demoControls, ...patch};
       this.requestUpdate();
-    }, compact);
+    });
   }
 
   #cardsPreview(values: Values, content?: TemplateResult) {
@@ -739,7 +759,6 @@ class ThemeParkEditor extends LitElement {
     };
     return html`<section class="module-section" aria-labelledby="shapes-title">${this.#moduleCard(html`
       <div class="section-title"><div><h2 id="shapes-title">${t("ui.shapes")}</h2><p class="description">${t("ui.corner_rounding_for_cards_and_controls")}</p></div></div>
-      <div class="shape-sample">${this.#cardsPreview(values, this.#controlsPreview(true))}</div>
       <div class="shape-selector">
         ${nativeSlider(this.#ui,{id:"shape-preset",label:(t("ui.shapes_formes")+" ")+(selected<0?t("ui.custom"):text(shapes[level]!.name)),min:0,max:2,step:1,value:level,tooltip:false,changed:apply})}
         <div class="shape-marks" aria-hidden="true">${shapes.map((shape,index)=>html`<span ?data-selected=${selected===index}>${text(shape.name)}</span>`)}</div>
@@ -824,12 +843,9 @@ class ThemeParkEditor extends LitElement {
 
   #gaugeStyleName(id:GaugeStyle):string {
     switch(id){
-      case "thermometer":return t("ui.gauge_thermometer");case "capsule":return t("ui.gauge_capsule");
-      case "digital":return t("ui.gauge_digital");case "immersion":return t("ui.gauge_immersion");
-      case "tank":return t("ui.gauge_tank");case "droplet":return t("ui.gauge_droplet");
-      case "battery":return t("ui.gauge_battery");case "ring":return t("ui.gauge_ring");
-      case "native":return text("Native");case "graduated":return text("Graduated");
-      case "vertical-slider":return text("Vertical slider");case "horizontal-slider":return text("Horizontal slider");
+      case "thermometer":return t("ui.gauge_thermometer");
+      case "battery":return t("ui.gauge_battery");
+      case "native":return text("Native");case "graduated":return t("ui.gauge_circular");case "linear":return t("ui.gauge_linear");
     }
   }
   #settingsIcons?: { scope:string; rows?:IconTarget[] };
@@ -906,7 +922,7 @@ class ThemeParkEditor extends LitElement {
     }
     if(tab==="gauges"&&!moduleSuspended){
       native["gauges.ticks"]="Yes";native["gauges.minMax"]="No";native["gauges.thresholdColors"]="Yes";
-      native["gauges.thickness"]=styleFor(this.#gaugeFamily,values)==="native"?"12":"20";native["gauges.animateLiquid"]="Yes";
+      native["gauges.thickness"]=styleFor(this.#gaugeFamily,values)==="native"?"12":"20";
       native["gauges.color"]=defaults["gauges.color"]??"";
     }
     // Observations are presentation only. Never feed them into the preference
@@ -920,7 +936,7 @@ class ThemeParkEditor extends LitElement {
       if(value!==undefined&&(def.type==="color"&&displayColor(raw)||validValue(def,value)))visualDefaults[key]=value;
     }
     const visualPreviewValues={...visualDefaults,...effectiveValues};
-    const visibility={values:saverValues,native,mobile:matchMedia("(max-width:600px)").matches};
+    const visibility={values:saverValues,native,mobile:tab==="header"||tab==="tabs"?this.#mobile:matchMedia("(max-width:600px)").matches};
     const activePage=pageModules(tab).some(id=>storedValues[suspensionKey(id)]!==true);
 
     const field = (key: string, def: Definition, label?:string) => {
@@ -955,18 +971,23 @@ class ThemeParkEditor extends LitElement {
       return def.type==="image"?keyed(imageScope,control):control;
     };
 
+    const clockBackdrop=(sample:Values)=>{
+        const bg=saverBackground(sample);
+        const blur=bg.blur/4,backdrop=bg.backdropBlur/4;
+        return html`
+          ${bg.translucent?html`<span class="clockface-context" style=${styleMap({filter:"blur("+backdrop+"px)",inset:-Math.ceil(backdrop*3)+"px"})}></span>`:nothing}
+          <span class="clockface-backdrop" style=${styleMap({background:bg.background,opacity:String(bg.opacity),filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
+          <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+bg.dim+"%)"})}></span>
+        `;
+    };
     const gallery=()=>html`<div class="clock-gallery" aria-label=${t("ui.clock_face_gallery")}>
       <p class="description">${t("ui.fifteen_designs_live_time_preview_the_palette_and_artistic_background_can_be_customized")}</p>
       <div class="visual-catalog clock-catalog">${clockfaces.map(([id,name])=>{
         const label=text(name);
         const sample:Values={...saverValues,"screensaver.clockStyle":id};
         if(!profile.entries["screensaver.dim"])delete sample["screensaver.dim"];
-        const bg=saverBackground(sample);
-        const blur=bg.blur/4,backdrop=bg.backdropBlur/4;
         return presetButton(this.#ui,label,html`<div class="clockface-sample">
-          ${bg.translucent?html`<span class="clockface-context" style=${styleMap({filter:"blur("+backdrop+"px)",inset:-Math.ceil(backdrop*3)+"px"})}></span>`:nothing}
-          <span class="clockface-backdrop" style=${styleMap({background:bg.background,opacity:String(bg.opacity),filter:"blur("+blur+"px)",inset:-Math.ceil(blur*3)+"px"})}></span>
-          <span class="clockface-veil" style=${styleMap({backgroundColor:"rgb(0 0 0 / "+bg.dim+"%)"})}></span>
+          ${clockBackdrop(sample)}
           ${renderClockface(sample,new Date(),hass)}
         </div><span class="preset-name">${label}</span>`,faceOf(saverValues)===id,()=>this.#set("screensaver.clockStyle",definitions["screensaver.clockStyle"]!,id));
       })}</div>
@@ -1002,16 +1023,6 @@ class ThemeParkEditor extends LitElement {
         ${sectionFields(spec)}
       `)}</section>`)}
     `;
-    const livePreview = (group:string) => {
-      if(tab==="cards"&&group==="Cards")return this.#cardsPreview(effectiveValues);
-      if(tab==="background"&&group==="Background")return backgroundPreview(this,effectiveValues,(key,value)=>this.#set(key+(this.#mode?"@"+this.#mode:""),definitions[key]!,value));
-      if(tab==="shapes"&&group==="Controls")return this.#controlsPreview();
-      if(tab==="shapes"&&group==="Dialogs")return html`<div class="mha-module-actions">${nativeButton(this.#ui,t("ui.test_dialog"),()=>{this.#dialog={kind:"demo"};this.requestUpdate();})}</div>`;
-      if(tab==="charts"&&group==="Charts")return html`<div class="visual-live contextual-demo" data-preview="charts"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`;
-      if(tab==="gauges"&&group==="Gauges")return html`<div class="visual-live contextual-demo" data-preview="gauges"><small>${familyLabel(this.#gaugeFamily)} · ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,effectiveValues))}</small>${gaugePreview(styleFor(this.#gaugeFamily,effectiveValues),visualPreviewValues,this.#demoGauge,this.#gaugeFamily,true)}
-        <span>${t("ui.gauge_demo")}</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.gauge_demo"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`;
-      return nothing;
-    };
     const groupSection = (spec:SettingsCard) => {
       const iconKey = tab==="sidebar" ? "icons.sidebar" : "icons.settings";
       const iconRows = spec.group==="Icons" && hass ? this.#iconRows(iconKey,hass,values) : nothing;
@@ -1022,7 +1033,7 @@ class ThemeParkEditor extends LitElement {
         ${spec.group==="Palette"&&!this.#mode?html`<p class="description">${t("ui.a_color_selected_here_applies_to_both_modes")}</p>`:nothing}
         ${tab==="background"&&spec.group==="Background"?html`<div class="native-mode-select">${nativeSelect(this.#ui,{id:"background-mode",label:t("ui.color_mode"),value:this.#mode||"both",choices:[{value:"both",label:t("ui.both")},{value:"light",label:t("ui.light")},{value:"dark",label:t("ui.dark")}],changed:value=>{this.#mode=value==="both"?"":value as Mode;this.requestUpdate();}})}</div><p class="description">${t("ui.background_mode_description")}</p>`:nothing}
         ${spec.group==="Charts"?html`<p class="description">${t("ui.aggregation_groups_compatible_numeric_samples_into_time_intervals_regardless_of_style_times_indicate_the_center_of_each_interval_native_statistical_bar_charts_and_complex_series_retain_their_original_values")}</p>`:nothing}
-        ${spec.preview?livePreview(spec.group):nothing}
+        ${tab==="shapes"&&spec.group==="Dialogs"?html`<div class="mha-module-actions">${nativeButton(this.#ui,t("ui.test_dialog"),()=>{this.#dialog={kind:"demo"};this.requestUpdate();})}</div>`:nothing}
         ${iconRows===nothing ? sectionFields(spec) : iconRows}
       `,this.#resetGroups(draft,[spec.group],t("ui.reset_this_group"),undefined,cardKeys(spec)))}</section>`;
     };
@@ -1047,13 +1058,50 @@ class ThemeParkEditor extends LitElement {
       const next={...exceptionMap};if(f)next[id]=f;else delete next[id];
       this.#set("gauges.exceptions",definitions["gauges.exceptions"]!,Object.keys(next).length?next:undefined);
     };
+    const baseStyle=String(values["gauges.style"]??"native");
+    const automatic=baseStyle==="auto-circular"||baseStyle==="auto-horizontal";
+    const selectedFamilyKey=familyKey(this.#gaugeFamily);
+    const livePreview=()=>{
+      if(moduleSuspended)return nothing;
+      switch(tab){
+        case "palette":return palettePreview(values);
+        case "cards":return this.#cardsPreview(effectiveValues);
+        case "shapes":return html`<div class="shape-sample" data-preview="shapes">${this.#cardsPreview(values,this.#controlsPreview())}</div>`;
+        case "background":return backgroundPreview(this,effectiveValues,(key,value)=>this.#set(key+(this.#mode?"@"+this.#mode:""),definitions[key]!,value));
+        case "charts":return html`<div class="visual-live contextual-demo" data-preview="charts"><small>${t("ui.living_room_temperature_demo")}</small><strong>28 °C</strong>${chartPreview(String(effectiveValues["charts.style"]??"native"),visualPreviewValues,true)}</div>`;
+        case "gauges":return html`<div class="visual-live contextual-demo" data-preview="gauges"><small>${familyLabel(this.#gaugeFamily)} · ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,effectiveValues))}</small>${gaugePreview(styleFor(this.#gaugeFamily,effectiveValues),visualPreviewValues,this.#demoGauge,this.#gaugeFamily)}
+        <span>${t("ui.gauge_demo")}</span>${nativeSlider(this.#ui,{id:"demo-gauge",label:t("ui.gauge_demo"),min:0,max:100,value:this.#demoGauge,changed:value=>{this.#demoGauge=value;this.requestUpdate();}})}</div>`;
+        case "screensaver":{
+          const size=Number(saverValues["screensaver.clockSize"]??80);
+          const position=saverValues["screensaver.clockPosition"];
+          return html`<div class="saver-demo" data-preview="screensaver">
+            <div class="saver-scene">
+              ${clockBackdrop(saverValues)}
+              ${saverValues["screensaver.clock"]===false?nothing:html`<div class="saver-time" style=${styleMap({
+                height:size+"%",alignSelf:position==="top"?"start":position==="bottom"?"end":"center",
+              })}>${renderClockface(saverValues,new Date(),hass,"editor")}</div>`}
+            </div>
+            ${cardAction(this.#ui,t("ui.screensaver_preview_apercu_de_la_veille"),()=>void this.#saverPreview(draft))}
+          </div>`;
+        }
+        default:return nothing;
+      }
+    };
+    const preview=livePreview();
     const gaugeGallery=()=>html`<section class="module-section" aria-label=${t("ui.visualization_style")}>${this.#moduleCard(html`
       <h2>${t("ui.visualization_style")}</h2><p class="description">${t("ui.gauge_family_description")}</p>
+      ${nativeSelect(this.#ui,{id:"gauge-default",label:t("setting.gauges.style"),value:baseStyle,choices:[
+        {value:"native",label:text("Native")},
+        {value:"auto-circular",label:t("ui.gauge_auto_circular")},
+        {value:"auto-horizontal",label:t("ui.gauge_auto_horizontal")},
+        ...(!automatic&&baseStyle!=="native"?[{value:baseStyle,label:this.#gaugeStyleName(baseStyle as GaugeStyle)}]:[])
+      ],changed:value=>this.#set("gauges.style",definitions["gauges.style"]!,value==="native"?undefined:value)})}
       ${nativeSelect(this.#ui,{id:"gauge-family",label:t("ui.gauge_family"),value:this.#gaugeFamily,choices:families.map(value=>({value,label:familyLabel(value)})),changed:value=>{this.#gaugeFamily=value as Family;this.requestUpdate();}})}
       <div class="visual-catalog gauge-catalog">${(catalog[this.#gaugeFamily] as readonly GaugeStyle[]).map(id=>presetButton(this.#ui,this.#gaugeStyleName(id),html`${gaugePreview(id,visualPreviewValues,65,this.#gaugeFamily)}<span class="preset-name">${this.#gaugeStyleName(id)}</span>`,styleFor(this.#gaugeFamily,values)===id,()=>this.#set(familyKey(this.#gaugeFamily),definitions[familyKey(this.#gaugeFamily)]!,id)))}</div>
-      ${!(catalog[this.#gaugeFamily] as readonly string[]).includes(styleFor(this.#gaugeFamily,values))?html`<small>${t("ui.gauge_legacy")} : ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,values))}</small>`:nothing}
-    `)}</section>
-    <section class="module-section" aria-label=${t("setting.gauges.exceptions")}>${this.#moduleCard(html`
+      ${automatic&&values[selectedFamilyKey]!==undefined?nativeButton(this.#ui,t("ui.gauge_use_default"),()=>this.#set(selectedFamilyKey,definitions[selectedFamilyKey]!,undefined)):nothing}
+      ${!automatic&&!(catalog[this.#gaugeFamily] as readonly string[]).includes(styleFor(this.#gaugeFamily,values))?html`<small>${t("ui.gauge_legacy")} : ${this.#gaugeStyleName(styleFor(this.#gaugeFamily,values))}</small>`:nothing}
+    `)}</section>`;
+    const gaugeExceptions=()=>html`<section class="module-section" aria-label=${t("setting.gauges.exceptions")}>${this.#moduleCard(html`
       <h2>${t("setting.gauges.exceptions")}</h2><p class="description">${t("ui.gauge_exceptions_description")}</p>
       <div class="gauge-exceptions">
       ${Object.entries(exceptionMap).map(([id,f])=>html`<div class="gauge-exception-row"><span>${id}</span>${nativeSelect(this.#ui,{id:"gauge-exception-"+id,label:t("ui.gauge_family"),value:f,choices:families.map(value=>({value,label:familyLabel(value)})),changed:value=>setException(id,value as Family)})}${nativeButton(this.#ui,t("ui.gauge_remove_exception"),()=>setException(id))}</div>`)}
@@ -1063,6 +1111,8 @@ class ThemeParkEditor extends LitElement {
       </div>
     `)}</section>`;
     return html`<div class="layout" ?data-module-inactive=${!activePage}>
+      ${preview===nothing?nothing:html`<section class="sticky-preview" aria-label=${t("ui.preview")}>${preview}</section>
+        ${this.#mobile?html`<span class="preview-marker" aria-hidden="true" ${ref(this.#watchPreview)}></span>`:nothing}`}
       <div class="settings-column">
         ${combined?nothing:html`<section class="module-section" aria-label=${t("ui.module_status")}>${this.#moduleCard(html`<div class="module-state">
           <h2>${moduleTitle}</h2>
@@ -1077,7 +1127,7 @@ class ThemeParkEditor extends LitElement {
           <div class="visual-catalog">${chartStyles.map(([id,label])=>presetButton(this.#ui,text(label),html`${chartPreview(id)}<span class="preset-name">${text(label)}</span>`,(values["charts.style"]??"native")===id,()=>this.#set("charts.style",definitions["charts.style"]!,id)))}</div>
         `)}</section>`:!moduleSuspended&&tab==="gauges"?gaugeGallery():nothing}
         ${combined?["header","tabs"].map(id=>combinedSection(id as "header"|"tabs")):moduleSuspended?nothing:tab==="screensaver"?saverSettings():tab==="advanced"?this.#advanced(draft,values,inherited):(sectionCards[tab]??[]).map(groupSection)}
-        ${!moduleSuspended&&tab==="screensaver"?html`<div class="mha-module-actions">${cardAction(this.#ui,t("ui.screensaver_preview_apercu_de_la_veille"),()=>void this.#saverPreview(draft))}</div>`:nothing}
+        ${!moduleSuspended&&tab==="gauges"?gaugeExceptions():nothing}
         ${combined||moduleSuspended?nothing:(()=>{const reset=this.#resetGroups(draft,[...modules[tab].groups,"Module status"],t("ui.reset_this_module"));return reset===nothing?nothing:html`<div class="mha-module-actions">${reset}</div>`;})()}
       </div>
       ${this.#footer(draft, tabName(tab))}

@@ -1,7 +1,7 @@
 import { getLanguage, t } from "../i18n";
 import { navigate, type Hass } from "../ha";
 import type { Values } from "../registry";
-import { mobilePhone } from "./header";
+import { mobileLayout } from "./header";
 
 interface View { title?: string; path?: string; icon?: string; subview?: boolean }
 interface Dashboard extends HTMLElement {
@@ -142,7 +142,7 @@ export class DashboardControls {
     const group = toolbar.querySelector("ha-tab-group");
     const tabs = [...(group?.querySelectorAll<HTMLElement>("ha-tab-group-tab:not(.hide-tab)") ?? [])];
     const actions = toolbar.querySelector<HTMLElement>(".action-items");
-    const groupActions = values["header.actions"] === true && !mobilePhone();
+    const groupActions = values["header.actions"] === true && !mobileLayout();
     const targets = [toolbar, ...tabs, ...(actions ? [actions, ...actions.querySelectorAll("ha-icon-button,ha-dropdown-item")] : [])];
     const key = JSON.stringify([getLanguage(), values["tabs.style"], values["tabs.content"],
       groupActions, root.lovelace?.config?.views?.map(({ title, path, subview, icon }) => [title, path, subview, icon]),
