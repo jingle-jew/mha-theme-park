@@ -30,13 +30,14 @@ export interface Hass {
   entities?:Record<string,{hidden?:boolean|string|null}>;
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   panels?: Record<string, HassPanel>;
-  userData?: { default_panel?: string | null };
+  userData?: { default_panel?: string | null; apps_info_dismissed?: boolean };
   systemData?: { default_panel?: string | null };
   states: Record<string, HassState>;
   themes?: { darkMode?: boolean; theme?: string };
   config?: { version?: string; safe_mode?: boolean; recovery_mode?: boolean; time_zone?: string; components?: string[] };
   localize?: (key: string) => string;
   language?: string;
+  locale?: { time_zone?: string };
 }
 
 export interface HassElement extends HTMLElement { hass?: Hass; updateComplete?: Promise<boolean> }
@@ -58,7 +59,7 @@ export function route(hass: Hass | undefined, pathname = location.pathname): Rou
   const path = pathname.split("/")[1] || "";
   return {
     path,
-    dashboard: hass?.panels && Object.hasOwn(hass.panels, path) && isDashboard(hass.panels[path]) ? path : undefined,
+    dashboard: hass?.panels && Object.hasOwn(hass.panels, path) && (isDashboard(hass.panels[path]) || hass.panels[path]?.component_name === "energy") ? path : undefined,
     settings: path === "config",
     panel: path === "mha-theme-park",
   };

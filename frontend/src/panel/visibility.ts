@@ -5,21 +5,23 @@ import { barMode } from "../adapters/bar-aggregation";
 
 export type VisibilityContext = {
   values: Values;
+  mobile?: boolean;
   native?: Readonly<Record<string,string>>;
 };
 const zero=(value:unknown)=>value===0||typeof value==="string"&&/^0(?:\.0+)?(?:px)?$/.test(value);
 
 /** Pure presentation rules. Never normalize or delete stored preferences here.
  * Uncertain native states must not hide controls that can still take effect. */
-export function settingVisible(key:string,{values:v,native:n={}}:VisibilityContext):boolean {
+export function settingVisible(key:string,{values:v,native:n={},mobile}:VisibilityContext):boolean {
   const clock=v["screensaver.clock"]!==false;
   const saverKind=backgroundMode(v);
-  const bgKind=v["background.kind"]??({"Couleur unie":"solid","Dégradé":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
+  const bgKind=v["background.kind"]??({"Solid color":"solid","Gradient":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
   const floating=v["sidebar.floating"]===true;
   const notifications=v["sidebar.notificationsFloating"]===true;
   const bars=barMode(v);
   if(key.startsWith("screensaver.clock")&&key!=="screensaver.clock"&&!clock)return false;
   switch(key){
+    case "native.settingsCards":return mobile !== false;
     case "screensaver.clockWeatherEntity":return v["screensaver.clockWeather"]===true;
     case "screensaver.clockFormat":return !["dial","dot"].includes(faceOf(v));
     case "screensaver.kind":case "screensaver.clockArt":return false;
@@ -31,6 +33,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     case "screensaver.backgroundTransparency":case "screensaver.blur":case "screensaver.dim":return true;
     case "background.color":return v["background.kind"]==="solid"||v["background.kind"]==="gradient";
     case "background.end":case "background.angle":return v["background.kind"]==="gradient";
+    case "background.fit":case "background.zoom":case "background.positionX":case "background.positionY":
     case "background.image":return v["background.kind"]==="image";
     // Dashboard filters can also style a native wallpaper, independent of
     // whether MHA owns the background itself.
@@ -40,7 +43,7 @@ export function settingVisible(key:string,{values:v,native:n={}}:VisibilityConte
     case "sidebar.floatingBorder":return (floating||notifications)&&!zero(v["sidebar.floatingBorderWidth"]);
     case "sidebar.shadow":return !floating;
     case "sidebar.border":return v["sidebar.dividers"]!==false;
-    case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Oui"&&v["header.color"]===undefined);
+    case "header.color":return v["header.sameAsPage"]!==true&&!(v["header.sameAsPage"]===undefined&&n["header.sameAsPage"]==="Yes"&&v["header.color"]===undefined);
     case "header.border":return v["header.divider"]!==false;
     case "tabs.content":return v["tabs.style"]!=="hidden";
     case "charts.barSpacing":return bars;

@@ -4,13 +4,17 @@ import type { PreferenceMap } from "../registry";
 import type { ScreenSaverController } from "../screensaver/controller";
 import { DashboardControls } from "./dashboard";
 import { DialogScrims } from "./dialog-scrim";
+import { NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { NativeBackgroundHeader } from "./native-background";
+import { MenuLabels } from "./icon-targets";
 import { Icons } from "./icons";
-import { hasHeaderAppearance, NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { acrossShadow, ShadowStyles, ShadowWatch } from "./shadow";
 import { ProfileModeButtons } from "./profile-mode";
 import { SidebarTitle, DrawerPosition } from "./sidebar";
 import { rulesFor, styleFlags } from "./styles";
+import { CalendarHeader } from "./calendar-header";
+import { CalendarMonth } from "./calendar-month";
+import { CalendarEvents } from "./calendar-events";
 import { NativeCharts, chartRequested } from "./charts";
 import { NativeGauges, gaugeRequested } from "./gauges";
 import { gaugesAvailable } from "../modules/availability";
@@ -21,12 +25,10 @@ import { SettingsAlerts } from "./settings-alerts";
 const controls = ["ha-button", "ha-assist-chip", "ha-filter-chip", "ha-input-chip", "ha-chip", "ha-badge"];
 const fields = ["ha-input", "ha-textarea", "ha-select", "ha-picker-combo-box", "ha-picker-field", "ha-dropdown", "ha-generic-picker"];
 const tags = new Set(["ha-sidebar", "ha-config-navigation-list", "ha-config-info", "ha-config-dashboard", "hui-root", "home-assistant-main", "ha-drawer", "notification-drawer",
-  "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
+  "hass-loading-screen", "hass-tabs-subpage-data-table", "ha-data-table", "hass-subpage", "hass-tabs-subpage", "ha-top-app-bar-fixed", "ha-two-pane-top-app-bar-fixed", "ha-panel-app",
   "ha-dialog", "wa-dialog", "ha-panel-logbook", "ha-logbook-renderer", "ha-panel-history", "ha-panel-todo", "ha-generic-picker", "ha-theme-settings",
   "hui-heading-card", "ha-card", "ha-chart-base", ...(gaugesAvailable?["ha-gauge"]:[]), "hui-map-card", "hui-map-overview", "ha-map", "ha-panel-calendar", "ha-full-calendar", "ha-panel-media-browser", "ha-media-browser-thumbnail", "ha-media-player-browse", ...controls, ...fields]);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const headerHosts = new Set(["home-assistant-main", "hui-root", "ha-top-app-bar-fixed",
-  "ha-two-pane-top-app-bar-fixed", "hass-subpage", "hass-tabs-subpage", "ha-panel-app"]);
 
 export function needsAdapters(env: Environment | undefined): boolean {
   return !!env && Object.keys(env.values).length > 0;
@@ -36,9 +38,11 @@ export class Effects {
   #watch?: ShadowWatch;
   #styles = new ShadowStyles();
   #dashboards = new DashboardControls();
+  #energyControls = new DashboardControls();
   #dialogScrims = new DialogScrims();
-  #nativeBackground = new NativeBackgroundHeader();
   #nativeHeaderBand = new NativeHeaderBand();
+  #nativeBackground = new NativeBackgroundHeader();
+  #labels = new MenuLabels();
   #icons = new Icons();
   #sidebarTitle = new SidebarTitle();
   #drawerPosition = new DrawerPosition();
@@ -46,6 +50,9 @@ export class Effects {
   #settingsAlerts = new SettingsAlerts();
   #recordsPeriod = new RecordsPeriod();
   #activityFade = new ActivityFade();
+  #calendarHeader = new CalendarHeader();
+  #calendarMonth = new CalendarMonth();
+  #calendarEvents = new CalendarEvents();
   #charts = new NativeCharts(() => this.#defer());
   #gauges = new NativeGauges();
   #saverLibrary?: typeof import("../screensaver/controller");
@@ -81,11 +88,11 @@ export class Effects {
     if (!this.#watch && app) {
       this.#watch = new ShadowWatch(tags, this.#defer, (root) => {
         const values = this.#environment?.values;
-        if (!values || (!hasHeaderAppearance(values) && values["sidebar.floating"] !== true) || !headerHosts.has(root.host.localName)) return;
-        // Shadow roots are discovered before paint, so the header can use its
-        // resolved colors on the first frame without waiting for the batched sync.
+        if (!values) return;
+        // Paint every discovered/updated surface before the next frame.
+        // Keep geometry measurements and DOM controllers in the batched sync.
         try { this.#styles.apply(root, rulesFor(root, values, styleFlags(values))); }
-        catch { this.runtime.report("Styles", "erreur"); }
+        catch { this.runtime.report("Styles", "error"); }
       });
       this.#watch.start(app);
       reduced.addEventListener("change", this.#defer);
@@ -98,7 +105,7 @@ export class Effects {
     this.#pending.add(key);
     void download.then(ready).catch(() => {
       this.#unavailable.add(key);
-      this.runtime.report(key, "erreur");
+      this.runtime.report(key, "error");
     }).finally(() => {
       this.#pending.delete(key);
       this.#defer();
@@ -114,14 +121,22 @@ export class Effects {
     else this.#profileModes.clear();
     try {
       const alerts=this.#settingsAlerts.apply(env.route.settings?watch.of("ha-config-dashboard"):new Set(),env.values,env.hass?.user?.id??"local",env.hass?.language??"en",this.runtime.hass??env.hass);
-      this.#presence("Alertes des paramètres",env.values["native.collapsibleAlerts"]===true,alerts>0);
-    } catch {this.#settingsAlerts.clear();this.runtime.report("Alertes des paramètres","erreur");}
+      this.#presence("Settings alerts",env.values["native.collapsibleAlerts"]===true,alerts>0);
+    } catch {this.#settingsAlerts.clear();this.runtime.report("Settings alerts","error");}
     this.#drawerPosition.apply(watch.of("ha-drawer"), env.values["sidebar.position"]);
+    try {
+      if (env.values["native.calendar"] === true) this.#calendarHeader.apply(watch.of("ha-panel-calendar"), this.runtime.hass ?? env.hass);
+      else this.#calendarHeader.clear();
+    } catch { this.#calendarHeader.clear(); this.runtime.report("Calendar", "native fallback"); }
+    try { this.#calendarMonth.apply(watch.of("ha-full-calendar"),env.values); }
+    catch { this.#calendarMonth.clear(); this.runtime.report("Calendar","native fallback"); }
+    try { this.#calendarEvents.apply(watch.of("ha-full-calendar"),env.values); }
+    catch { this.runtime.report("Calendar","native fallback"); }
     const charts = this.#charts.apply(watch.of("ha-chart-base"), env.values);
-    this.runtime.report("Graphiques", !chartRequested(env.values) ? "inactif" : charts.count ? "actif" : charts.fallback ? "repli natif" : "cible absente");
+    this.runtime.report("Charts", !chartRequested(env.values) ? "inactive" : charts.count ? "active" : charts.fallback ? "native fallback" : "target absent");
     if (gaugesAvailable) {
       const gauges = this.#gauges.apply(watch.of("ha-gauge"), env.values, this.runtime.hass??env.hass);
-      this.runtime.report("Jauges", !gaugeRequested(env.values) ? "inactif" : gauges.count ? "actif" : gauges.fallback ? "repli natif" : "cible absente");
+      this.runtime.report("Gauges", !gaugeRequested(env.values) ? "inactive" : gauges.count ? "active" : gauges.fallback ? "native fallback" : "target absent");
     }
     const enabled = Object.values(flags).some(Boolean);
     if (!enabled && this.#cssEnabled) this.#styles.prune();
@@ -129,7 +144,7 @@ export class Effects {
       const roots = this.#themeVersion !== this.#styleVersion ? watch.roots.keys() : watch.dirty;
       for (const root of roots) {
         try { this.#styles.apply(root, rulesFor(root, env.values, flags)); }
-        catch { this.runtime.report("Styles", "erreur"); }
+        catch { this.runtime.report("Styles", "error"); }
       }
       this.#styleVersion = this.#themeVersion;
       this.#styles.prune(watch.roots);
@@ -158,11 +173,16 @@ export class Effects {
     const roots = watch.of("hui-root");
     const dashboard = [...roots].find((element) => !!acrossShadow(element, "ha-panel-lovelace,ha-panel-home") && !element.hasAttribute("embedded"));
     this.#nativeBackground.apply(dashboard, env.values);
+    const energy=[...roots].find(e=>!!acrossShadow(e,"ha-panel-energy")&&!e.hasAttribute("embedded"));
+    if (energy && flags.dashboard) this.#energyControls.apply(energy,env.values,env.hass,"energy");
+    this.#energyControls.prune(energy && flags.dashboard ? new Set([energy]) : undefined);
+
     const main = [...watch.of("home-assistant-main")][0];
     try {
-      this.#nativeHeaderBand.apply(main, nativeHeaderHosts.flatMap(tag => [...watch.of(tag)]),
-        !!flags.floatingSidebar && !env.route.dashboard);
-    } catch { this.#nativeHeaderBand.clear(); this.runtime.report("Styles", "erreur"); }
+      const attached = !!flags.floatingSidebar && !flags.detachedHeader;
+      const hosts = attached ? [...nativeHeaderHosts, "hui-root"].flatMap(tag => [...watch.of(tag)]) : [];
+      this.#nativeHeaderBand.apply(main, hosts, attached);
+    } catch { this.#nativeHeaderBand.clear(); this.runtime.report("Styles", "error"); }
     const wrapper = dashboard?.shadowRoot?.querySelector<HTMLElement>(".toolbar")?.parentElement?.parentElement ?? undefined;
     if (wrapper !== this.#wrapper) {
       this.#editObserver?.disconnect();
@@ -176,34 +196,34 @@ export class Effects {
       const active = flags.dashboard && dashboard && env.route.dashboard;
       const mounted = active ? this.#dashboards.apply(dashboard!, env.values, env.hass, env.route.dashboard!) : false;
       this.#dashboards.prune(active ? new Set([dashboard!]) : undefined);
-      this.runtime.report("Dashboard", !flags.dashboard ? "inactif" : mounted ? "actif" : "cible absente");
+      this.runtime.report("Dashboard", !flags.dashboard ? "inactive" : mounted ? "active" : "target absent");
     } catch {
       if (dashboard) this.#dashboards.remove(dashboard);
-      this.runtime.report("Dashboard", "erreur");
+      this.runtime.report("Dashboard", "error");
     }
-    this.#presence("Cartes", !!flags.cards, !!watch.of("ha-card").size);
+    this.#presence("Cards", !!flags.cards, !!watch.of("ha-card").size);
     const sidebars = watch.of("ha-sidebar");
     const title = env.values["sidebar.title"];
     const titled = this.#sidebarTitle.apply(sidebars, typeof title === "string" ? title : undefined);
-    this.#presence("Barre latérale", !!flags.sidebar || !!flags.floatingSidebar || !!flags.sidebarSide || typeof title === "string",
+    this.#presence("Sidebar", !!flags.sidebar || !!flags.floatingSidebar || !!flags.sidebarSide || typeof title === "string",
       (flags.sidebar || flags.floatingSidebar || flags.sidebarSide) && !!sidebars.size || titled);
-    this.#presence("Contrôles", !!flags.controls, controls.some((tag) => watch.of(tag).size));
-    this.#presence("Champs", !!flags.fields, fields.some((tag) => watch.of(tag).size));
-    this.#presence("Onglets", Object.keys(env.values).some((key) => key.startsWith("tabs.")), !!dashboard?.shadowRoot?.querySelector(".toolbar ha-tab-group"));
-    this.#presence("Arrière-plan", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background") || !!main?.shadowRoot?.querySelector("partial-panel-resolver"));
-    this.#presence("Cadre flottant", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
-    this.#presence("Flou des dialogues", !!flags.dialog, !!watch.of("ha-dialog").size);
+    this.#presence("Controls", !!flags.controls, controls.some((tag) => watch.of(tag).size));
+    this.#presence("Fields", !!flags.fields, fields.some((tag) => watch.of(tag).size));
+    this.#presence("Tabs", Object.keys(env.values).some((key) => key.startsWith("tabs.")), !!dashboard?.shadowRoot?.querySelector(".toolbar ha-tab-group"));
+    this.#presence("Background", Object.keys(env.values).some((key) => key.startsWith("background.")), !!dashboard?.shadowRoot?.querySelector("hui-view-background") || !!main?.shadowRoot?.querySelector("partial-panel-resolver"));
+    this.#presence("Floating frame", !!flags.frame, !!dashboard?.shadowRoot?.querySelector("hui-view-container"));
+    this.#presence("Dialog blur", !!flags.dialog, !!watch.of("ha-dialog").size);
     this.#dialogScrims.apply(watch.of("wa-dialog"), !!flags.dialog, typeof env.values["dialog.surfaceBlur"] === "string");
-    this.#presence("Activité native", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
-    this.#presence("Historique natif", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
-    this.#presence("Listes de tâches", env.values["native.todo"] === true, !!watch.of("ha-panel-todo").size);
-    this.#presence("Calendrier", env.values["native.calendar"] === true, !!watch.of("ha-panel-calendar").size);
-    try { this.#runIcons(env, watch); } catch { this.runtime.report("Icônes", "erreur"); }
-    try { this.#runSaver(env, dashboard); } catch { this.runtime.report("Écran de veille", "erreur"); }
+    this.#presence("Native activity", env.values["native.activity"] === true, !!watch.of("ha-panel-logbook").size);
+    this.#presence("Native history", env.values["native.history"] === true, !!watch.of("ha-panel-history").size);
+    this.#presence("To-do lists", env.values["native.todo"] === true, !!watch.of("ha-panel-todo").size);
+    this.#presence("Calendar", env.values["native.calendar"] === true, !!watch.of("ha-panel-calendar").size);
+    try { this.#runIcons(env, watch); } catch { this.runtime.report("Icons", "error"); }
+    try { this.#runSaver(env, dashboard); } catch { this.runtime.report("Screensaver", "error"); }
   }
 
   #presence(feature: string, requested: boolean, present: boolean): void {
-    this.runtime.report(feature, !requested ? "inactif" : present ? "actif" : "cible absente");
+    this.runtime.report(feature, !requested ? "inactive" : present ? "active" : "target absent");
   }
 
   #runIcons(env: Environment, watch: ShadowWatch): void {
@@ -213,29 +233,35 @@ export class Effects {
     const sidebar = values["icons.sidebar"] as PreferenceMap | undefined;
     const settings = values["icons.settings"] as PreferenceMap | undefined;
     for (const [tag, entries] of [["ha-sidebar", sidebar], ["ha-config-navigation-list", route.settings ? settings : undefined]] as const) {
-      if (!entries) continue;
+      const names = values[tag==="ha-sidebar"?"names.sidebar":"names.settings"] as PreferenceMap | undefined;
+      if ((!entries && !names) || (tag==="ha-config-navigation-list" && !route.settings)) continue;
       for (const target of watch.of(tag)) {
         if (!target.shadowRoot) continue;
         active.add(target.shadowRoot);
-        matches += this.#icons.apply(target.shadowRoot, entries);
+        matches += this.#icons.apply(target.shadowRoot, entries ?? {});
+        matches += this.#labels.apply(target.shadowRoot, names ?? {});
       }
     }
     this.#icons.prune(active);
-    this.runtime.report("Icônes", !settings && !sidebar ? "inactif" : matches ? "actif" : "cible absente");
+    this.#labels.prune(active);
+    this.runtime.report("Icons", !settings && !sidebar && !values["names.sidebar"] && !values["names.settings"] ? "inactive" : matches ? "active" : "target absent");
   }
 
   #runSaver(env: Environment, dashboard?: HTMLElement): void {
-    const label = "Écran de veille";
+    const label = "Screensaver";
     const requested = typeof env.values["screensaver.delay"]==="number";
     if (requested && !this.#saverLibrary && !this.#pending.has(label) && !this.#unavailable.has(label)) {
       this.#load(label, import("../screensaver/controller"), lib=>{this.#saverLibrary=lib;});
     }
     if(requested&&this.#saverLibrary&&!this.#saver)this.#saver=new this.#saverLibrary.ScreenSaverController(this.#defer);
     this.#saver?.apply(env,dashboard);
-    this.runtime.report(label,this.#unavailable.has(label)&&requested?"erreur":this.#saver?.status??(requested?"cible absente":"inactif"));
+    this.runtime.report(label,this.#unavailable.has(label)&&requested?"error":this.#saver?.status??(requested?"target absent":"inactive"));
   }
 
   #clear(): void {
+    this.#calendarHeader.clear();
+    this.#calendarMonth.clear();
+    this.#calendarEvents.apply(new Set(),{});
     this.#charts.clear();
     this.#gauges.clear();
     this.#recordsPeriod.clear();
@@ -257,13 +283,15 @@ export class Effects {
     this.#styleVersion = -1;
     this.#cssEnabled = false;
     this.#dashboards.prune();
+    this.#energyControls.prune();
     this.#icons.prune(new Set());
+    this.#labels.prune(new Set());
     this.#sidebarTitle.apply(new Set(), undefined);
     this.#drawerPosition.apply(new Set(), undefined);
     this.#profileModes.clear();
     this.#settingsAlerts.clear();
     this.#saver?.dispose();
     this.#saver = undefined;
-    for (const feature of this.runtime.diagnostics.keys()) this.runtime.report(feature, "inactif");
+    for (const feature of this.runtime.diagnostics.keys()) this.runtime.report(feature, "inactive");
   }
 }

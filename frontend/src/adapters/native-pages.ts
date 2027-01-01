@@ -1,4 +1,7 @@
+import { calendarColors } from "../calendar-colors";
+import type { HassElement } from "../ha";
 import type { Values } from "../registry";
+import { headerTextOn } from "./header";
 import { acrossShadow } from "./shadow";
 
 const panel = `
@@ -108,7 +111,7 @@ const activity = `
   ha-logbook { flex: 1 1 0; height: 0; min-height: 0; margin-block-start: 14px; --logbook-horizontal-padding: clamp(4px, 1.75vw, 18px); }
 `;
 
-const activityFeed = `
+const activityFeed = (surface: string) => `
   :host([virtualize]) lit-virtualizer { overscroll-behavior-y: contain; }
   .date {
     margin-block: 14px 6px;
@@ -117,12 +120,16 @@ const activityFeed = `
     font-weight: 650;
   }
   .floating-date {
-    background-color: var(--primary-background-color) !important;
-    border-radius: 0 0 var(--mha-records-radius) var(--mha-records-radius);
+    box-sizing: border-box;
+    background-color: var(--mha-records-surface);
+    border: 1px solid var(--mha-records-line);
+    border-radius: var(--mha-records-radius);
+    box-shadow: var(--mha-records-shadow);
+    ${surface}
   }
 `;
 
-const activityEntry = `
+const activityEntry = (surface: string) => `
   .entry.layout-timeline {
     grid-template-columns: clamp(54px, 8vw, 78px) 32px minmax(0, 1fr);
     column-gap: clamp(7px, 1vw, 14px);
@@ -136,9 +143,10 @@ const activityEntry = `
     border-radius: var(--mha-records-radius);
     background: var(--mha-records-surface);
     box-shadow: var(--mha-records-shadow);
+    ${surface}
   }
   .entry.layout-timeline.clickable:hover .body {
-    background: color-mix(in srgb, var(--mha-records-surface) 94%, var(--mha-records-accent));
+    background-image: linear-gradient(color-mix(in srgb, var(--mha-records-accent) 6%, transparent) 0 100%);
   }
   .time { font-variant-numeric: tabular-nums; }
   .primary { font-weight: 600; }
@@ -148,11 +156,13 @@ const activityEntry = `
 `;
 
 const accent = "var(--accent-color,var(--primary-color))";
+const calendarRow = ':is([slot="pane"] > ha-list-item-option, ha-dropdown:is([slot="title"],[data-mha-drawer]) > ha-dropdown-item[type="checkbox"])';
 const paneItems = (values: Values) => {
   const pill = typeof values["shape.buttons"] === "string" ? values["shape.buttons"] : "var(--ha-border-radius-pill,9999px)";
   return `
   :is(ha-list,ha-list-base,ha-list-selectable)[slot="pane"] { padding:8px; box-sizing:border-box; }
-  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option) {
+  [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option),
+  :host(ha-panel-calendar) ${calendarRow} {
     border-radius:${pill}; margin-block:3px; min-height:40px;
     color:var(--primary-text-color);
   }
@@ -164,20 +174,27 @@ const paneItems = (values: Values) => {
     background:color-mix(in srgb,var(--primary-color) 10%,transparent);
   }
   [slot="pane"] :is(ha-dropdown-item,ha-list-item-button,ha-list-item-option)::part(base) { border-radius:${pill}; }
-  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item) {
+  :host(ha-panel-calendar) ${calendarRow} {
     color:var(--secondary-text-color);
     background:transparent;
   }
-  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item):hover:not([disabled]) {
-    background:color-mix(in srgb,var(--mha-calendar-color,var(--primary-color)) 10%,transparent);
+  :host(ha-panel-calendar) ${calendarRow}:hover:not([disabled]) {
+    background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);
   }
-  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item):is([selected],[checked],[aria-selected=true],[aria-checked=true]) {
+  :host(ha-panel-calendar) ${calendarRow}:is([aria-selected=false],[aria-checked=false]) {
+    color:color-mix(in srgb,var(--primary-text-color) 65%,transparent);
+    font-weight:var(--ha-font-weight-normal,400);
+  }
+  :host(ha-panel-calendar) ${calendarRow}:is([aria-selected=false],[aria-checked=false]) ha-state-icon {
+    filter:grayscale(1); opacity:.45;
+  }
+  :host(ha-panel-calendar) ${calendarRow}:is([selected],[checked],[aria-selected=true],[aria-checked=true]) {
     background:color-mix(in srgb,var(--mha-calendar-color,var(--primary-color)) 15%,transparent);
     color:var(--mha-calendar-color,var(--primary-color));
     font-weight:var(--ha-font-weight-medium,500);
   }
-  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item)::part(checkbox),
-  :host(ha-panel-calendar) [slot="pane"] :is(ha-list-item-option,ha-dropdown-item)::part(checkmark) {
+  :host(ha-panel-calendar) ${calendarRow}::part(checkbox),
+  :host(ha-panel-calendar) ${calendarRow}::part(checkmark) {
     display:none!important;
   }
 
@@ -205,12 +222,25 @@ const navigationIcons = `
   ha-list-item-button > [slot="start"] :is(ha-svg-icon,ha-icon),
   ha-list-item-button > :is(ha-svg-icon,ha-icon)[slot="start"] { color:${accent}!important; }
 `;
-function calendarColors(root: ShadowRoot): string {
-  return [...root.querySelectorAll<HTMLElement>('[slot="pane"] :is(ha-list-item-option,ha-dropdown-item)')].map((row,index) => {
-    const color = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
-    // Native calendar colors are CSS colors. Reject arbitrary declaration syntax.
-    if (!color || /[;{}]/.test(color) || !CSS.supports("color",color)) return "";
-    return `[slot="pane"] > :is(ha-list-item-option,ha-dropdown-item):nth-of-type(${index+1}) { --mha-calendar-color:${color}; }`;
+function calendarRules(panel: ShadowRoot, values: Values, events = false): string {
+  const colors = new Map(calendarColors((panel.host as HassElement).hass,values)
+    .map(({id,override,inherited})=>[id,override ?? inherited]));
+  if (events) return [...colors].map(([id,color])=>color ? `
+    #calendar .mha-${id.replace(".","-")} {
+      --fc-event-color:${color}!important;
+      --fc-event-contrast-color:${headerTextOn(color) ?? "var(--primary-text-color)"}!important;
+    }` : "").join("\n");
+  return [...panel.querySelectorAll<HTMLElement & {value?:string}>(calendarRow)].map((row,index)=>{
+    const color = colors.get(row.value ?? "");
+    const native = row.querySelector<HTMLElement>("ha-state-icon")?.style.getPropertyValue("--icon-primary-color").trim();
+    const paint = color ?? native;
+    if (!paint || /[;{}]/.test(paint) || !CSS.supports("color",paint)) return "";
+    // View shortcuts and actions share the dropdown item tag with filters.
+    const selector = calendarRow + (row.localName === "ha-dropdown-item"
+      ? `:nth-child(${index + 1} of ha-dropdown-item[type="checkbox"])`
+      : `:nth-of-type(${index + 1})`);
+    return (values["native.calendar"]===true ? `${selector} { --mha-calendar-color:${paint}; }` : "") +
+      (color ? `${selector} ha-state-icon { --icon-primary-color:${color}!important; }` : "");
   }).join("\n");
 }
 
@@ -287,15 +317,21 @@ function mediaGlyphRules(root: ShadowRoot): string {
   `;
 }
 
-export function nativePageRules(root: ShadowRoot, values: Values): string {
+export function nativePageRules(root: ShadowRoot, values: Values, activitySurface = ""): string {
   const { host } = root;
   const icons = values["native.settingsIcons"] === true;
   const palette = typeof values["palette.accent"] === "string" || typeof values["palette.primary"] === "string";
   switch (host.localName) {
     case "ha-config-dashboard":
-      // HA flattens these existing cards at 600px. Restore their card
-      // geometry only; retain native contents, navigation and alert actions.
-      return values["native.settingsCards"] === true ? `
+      // HA offsets the whole section, even when navigation is the first card.
+      // With only collapsible alerts enabled, leave alert-free pages native.
+      return ((values["native.settingsCards"] === true || values["native.collapsibleAlerts"] === true) ? `
+        @media (max-width:600px) {
+          :host ha-config-section${values["native.settingsCards"] === true ? "" : ":has(> .dashboard-alerts > ha-card.dashboard-alert-card)"} {
+            padding-block-start:var(--ha-space-4,16px);
+          }
+        }
+      ` : "") + (values["native.settingsCards"] === true ? `
         @media (max-width:600px) {
           :host ha-config-section { padding-inline:var(--ha-space-3,12px); }
           :host ha-card {
@@ -305,7 +341,7 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
             box-shadow:var(--ha-card-box-shadow,none);
           }
         }
-      ` : "";
+      ` : "");
     case "ha-config-navigation-list":
     case "ha-config-info":
       return icons ? navigationIcons : "";
@@ -328,29 +364,137 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
     case "ha-panel-todo":
       return values["native.todo"] === true ? paneItems(values) : "";
     case "ha-panel-calendar":
-      return values["native.calendar"] === true ? paneItems(values) + calendarColors(root) + `
+      return calendarRules(root, values) + (values["native.calendar"] === true ? paneItems(values) + `
+        ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) { padding-inline:12px; }
+        /* Share the panel's mobile state across both native shadow roots. */
+        :host([mobile]) ha-two-pane-top-app-bar-fixed[data-mha-calendar-mobile] {
+          container:mha-calendar-mobile / inline-size;
+        }
+        @container mha-calendar-mobile (width > 0px) {
+          ha-icon-button[slot="actionItems"]:not([data-mha-owned]) { display:none; }
+          [data-mha-owned="calendar-refresh"]:not(wa-divider + *) { border-top:1px solid var(--divider-color); }
+          [data-mha-owned="calendar-title"][aria-live] {
+            display:block; max-width:calc(100cqw - 136px); line-height:1.15;
+            font-size:clamp(16px,5cqw,20px); white-space:normal; text-wrap:balance;
+          }
+          [data-mha-owned="calendar-today"] > span {
+            position:relative; display:grid; place-items:end center; box-sizing:border-box;
+            width:24px; height:23px; border:2px solid; border-radius:4px; margin-top:2px;
+            font-size:13px; line-height:14px; font-weight:700;
+            background:linear-gradient(currentColor,currentColor) 0 4px/100% 2px no-repeat;
+          }
+          [data-mha-owned="calendar-today"] > span::before,
+          [data-mha-owned="calendar-today"] > span::after {
+            content:""; position:absolute; top:-5px; left:3px; width:2px; height:6px;
+            background:currentColor; border-radius:2px;
+          }
+          [data-mha-owned="calendar-today"] > span::after { left:auto; right:3px; }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"] {
+            position:absolute; inset-inline-start:8px; top:calc(100% + var(--mha-calendar-row,44px));
+            height:40px; max-width:calc(100% - 208px); display:flex; align-items:center;
+          }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) {
+            font-size:14px; padding-inline:8px; height:34px; min-height:34px; max-width:100%;
+          }
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(label) {
+            white-space:normal; line-height:1.1; overflow-wrap:anywhere;
+          }
+        }
+        @container mha-calendar-mobile (width < 355px) {
+          ha-dropdown[slot="title"] > ha-button[slot="trigger"]::part(base) { font-size:13px; padding-inline:4px; }
+        }
+        ha-dropdown:is([slot="title"],[data-mha-drawer])::part(menu) { padding:8px; box-sizing:border-box; text-align:start; }
+        ha-dropdown:is([slot="title"],[data-mha-drawer]) > ha-dropdown-item[type="checkbox"]::part(label) {
+          white-space:normal; overflow-wrap:anywhere; min-width:0; line-height:1.35;
+        }
+        ha-dropdown[data-mha-drawer] > ha-button[slot="trigger"] {
+          display:flex; z-index:2; position:fixed; top:auto; left:calc(16px + env(safe-area-inset-left)); right:auto;
+          bottom:calc(16px + env(safe-area-inset-bottom)); width:48px; max-width:none; height:48px;
+        }
+        ha-dropdown[data-mha-drawer] > ha-button[slot="trigger"]::part(base) {
+          height:48px; width:48px; padding:0; border-radius:50%; box-shadow:var(--ha-card-box-shadow,0 2px 8px #0003);
+        }
+        ha-dropdown[data-mha-drawer] > ha-button::part(label) { position:absolute; clip-path:inset(50%); }
+        ha-dropdown[data-mha-drawer] > ha-button::part(end) { display:none; }
+        ha-dropdown[data-mha-drawer] > ha-button::part(base)::before {
+          content:""; background:currentColor; width:19px; height:2px; box-shadow:0 6px,0 -6px;
+        }
+        ha-dropdown[data-mha-drawer]::part(menu) {
+          width:min(340px,83vw); height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+          overflow-y:auto; overscroll-behavior:contain; padding:18px 12px;
+          border-radius:24px; background:var(--ha-card-background,var(--card-background-color));
+          backdrop-filter:var(--ha-card-backdrop-filter,none);
+        }
+        [data-mha-owned="calendar-view"] { min-height:48px; border-radius:12px; }
+        ha-dropdown[data-mha-drawer] > ha-dropdown-item {
+          ${typeof values["shape.buttons"] === "string" ? `border-radius:${values["shape.buttons"]};` : ""}
+        }
+        [data-mha-owned="calendar-view"][aria-current="true"] {
+          background:color-mix(in srgb,var(--primary-color) 18%,transparent); font-weight:600;
+        }
+        ha-dropdown[data-mha-drawer] > * { flex:none; }
+        ha-dropdown[data-mha-drawer] > ha-dropdown-item[type="checkbox"] {
+          height:auto; padding-block:9px; box-sizing:border-box;
+        }
+        [data-mha-owned="calendar-filters"] { padding:12px 16px; font-size:14px; color:var(--secondary-text-color); }
         ha-full-calendar { --calendar-border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg)); --calendar-border-width:1px; }
-      ` : "";
-    case "ha-full-calendar":
-      return values["native.calendar"] === true && acrossShadow(host, "ha-panel-calendar") ? `
+      ` : "");
+    case "ha-full-calendar": {
+      const panelRoot = acrossShadow(host, "ha-panel-calendar")?.shadowRoot;
+      if (!panelRoot) return "";
+      return calendarRules(panelRoot, values, true) + (values["native.calendar"] === true ? `
         .navigation { gap: 4px; }
         .navigation > .prev { order: 0; }
         .navigation > .today { order: 1; margin: 0; }
         .navigation > .next { order: 2; }
-        /* The narrow layout has two native rows. Flatten only their visual
-           wrappers, retaining all original button handlers and elements. */
+        /* Keep both native control groups and their handlers. Only the
+           narrow header splits navigation and view selection this way. */
         .header:has(> .controls.buttons) {
-          display:grid; grid-template-columns: minmax(0,1fr) auto auto auto minmax(0,1fr);
-          align-items:center; gap:6px 4px;
+          display:grid; grid-template-columns:44px minmax(0,1fr) 44px;
+          align-items:center; row-gap:6px; padding-block:6px 10px;
         }
-        .header > .controls { display:contents; }
-        .header > .controls:not(.buttons) > div { display:contents; }
-        .header > .controls > h1 { grid-column:1/-1; grid-row:1; margin:0; }
-        .header > .controls:not(.buttons) .prev { grid-column:2; grid-row:2; }
-        .header > .controls.buttons > .today { grid-column:3; grid-row:2; justify-self:center; margin:0; }
-        .header > .controls:not(.buttons) .next { grid-column:4; grid-row:2; }
-        .header > .controls.buttons > div { grid-column:1/-1; grid-row:3; justify-self:end; }
-      ` : "";
+        .header > .controls:not(.buttons), .header > .controls:not(.buttons) > div { display:contents; }
+        .header > .controls > h1 {
+          grid-area:1/2; margin:0; align-self:center; text-align:center; white-space:normal;
+          font-size:clamp(18px,5.6vw,24px); line-height:1.2;
+        }
+        .header > .controls:not(.buttons) .prev { grid-area:1/1; justify-self:center; }
+        .header > .controls:not(.buttons) .next { grid-area:1/3; justify-self:center; }
+        .header > .controls.buttons {
+          grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+          flex-wrap:wrap; gap:4px; margin:0;
+        }
+        .header > .controls.buttons > .today { margin:0; }
+        .header > .controls.buttons > div { margin-inline-start:auto; }
+        @container mha-calendar-mobile (width > 0px) {
+          :host([narrow]) .header[data-mha-period][data-mha-drawer] { display:none; }
+          :host([narrow]) .header[data-mha-period] > .controls:not(.buttons) { display:none; }
+          :host([narrow]) .header > .controls.buttons { min-height:40px; }
+          :host([narrow]) .header > .controls.buttons > .today { display:none; }
+        }
+        :host([narrow]) #calendar:has(.ha-fc-listWeek) {
+          background:transparent; border:0; --fc-classic-background:transparent;
+        }
+        :host([narrow]) #calendar .ha-fc-list-day {
+          margin:0 12px 12px; width:auto; overflow:clip;
+          border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));
+          background-color:var(--ha-card-background,var(--card-background-color));
+          border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color));
+          box-shadow:var(--ha-card-box-shadow,none);
+        }
+        :host([narrow]) #calendar .ha-fc-list-day-header {
+          border-top:0; border-bottom:1px solid var(--divider-color);
+          flex-wrap:wrap; gap:4px 8px;
+        }
+        :host([narrow]) #calendar .ha-fc-list-day-text:last-child { margin-inline-start:auto; }
+        :host([narrow]) #calendar .ha-fc-list-day [role="listitem"] + [role="listitem"] {
+          border-top:1px solid var(--divider-color);
+        }
+        :host([narrow]) #calendar .ha-fc-list-event:is(:hover,:focus-visible) {
+          background-color:color-mix(in srgb,var(--primary-color) 10%,var(--ha-card-background,var(--card-background-color)));
+        }
+      ` : "");
+    }
     case "ha-top-app-bar-fixed":
       return ((values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook")) ||
         (values["native.history"] === true && acrossShadow(host, "ha-panel-history"))) ? `
@@ -367,6 +511,12 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
         (values["native.calendar"] === true && acrossShadow(host, "ha-panel-calendar"))) ? `
         #title, .pane { border-inline-end:0!important; border-right:0!important; }
         .pane .footer { border:0!important; }
+        ${acrossShadow(host, "ha-panel-calendar") ? `
+          :host([narrow]) #navigation { padding-inline-end:0; }
+          :host([narrow]) #actions { padding-inline-start:0; }
+          :host([narrow]) #navigation .title { flex:1; padding-inline:0; text-align:center; }
+          :host([data-mha-calendar-mobile]) #navigation .title { text-align:start; padding-inline-start:8px; }
+        ` : ""}
       ` : "";
     case "hui-todo-list-card":
       return values["native.todo"] === true && acrossShadow(host, "ha-panel-todo") ? `
@@ -379,9 +529,9 @@ export function nativePageRules(root: ShadowRoot, values: Values): string {
     case "ha-panel-logbook":
       return values["native.activity"] === true ? panel + recordsPopoverBlur(values) + activity : "";
     case "ha-logbook-renderer":
-      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityFeed : "";
+      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityFeed(activitySurface) : "";
     case "ha-logbook-entry":
-      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityEntry : "";
+      return values["native.activity"] === true && acrossShadow(host, "ha-panel-logbook") ? activityEntry(activitySurface) : "";
     default:
       return "";
   }

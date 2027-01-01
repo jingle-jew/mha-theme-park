@@ -15,3 +15,6 @@ test-results*/
 .codex-attachments/
 MHA screenshots/
 HANDOFF*.md
+
+# Local Home Assistant deployment helper
+/scripts/deploy-local.py

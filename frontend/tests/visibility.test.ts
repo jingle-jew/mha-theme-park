@@ -52,15 +52,15 @@ describe("contextual settings",()=>{
     expect(visible("sidebar.shadow",{"sidebar.floating":true})).toBe(false);
     expect(visible("sidebar.border",{"sidebar.dividers":false})).toBe(false);
     expect(visible("header.color",{"header.sameAsPage":true})).toBe(false);
-    expect(visible("header.color",{},{"header.sameAsPage":"Oui"})).toBe(false);
-    expect(visible("header.color",{"header.sameAsPage":false},{"header.sameAsPage":"Oui"})).toBe(true);
+    expect(visible("header.color",{},{"header.sameAsPage":"Yes"})).toBe(false);
+    expect(visible("header.color",{"header.sameAsPage":false},{"header.sameAsPage":"Yes"})).toBe(true);
     expect(visible("header.border",{"header.divider":false})).toBe(false);
-    expect(visible("header.border",{},{"header.divider":"Non"})).toBe(true);
+    expect(visible("header.border",{},{"header.divider":"No"})).toBe(true);
     expect(visible("tabs.content",{"tabs.style":"hidden"})).toBe(false);
     expect(visible("title.visible",{"tabs.style":"hidden"})).toBe(true);
     expect(visible("cards.border",{"cards.borderWidth":"0px"})).toBe(false);
     expect(visible("cards.border",{},{"cards.borderWidth":"0px"})).toBe(false);
-    expect(visible("cards.border",{},{"cards.borderWidth":"Variable"})).toBe(true);
+    expect(visible("cards.border",{},{"cards.borderWidth":"Mixed"})).toBe(true);
   });
   it("keeps native overrides that are meaningful and hides inapplicable style controls",()=>{
     expect(visible("charts.barMethod")).toBe(true);

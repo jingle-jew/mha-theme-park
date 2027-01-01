@@ -25,6 +25,7 @@ export class MaintenancePanel {
   #status=owned("div");
   #open=false;
   #installing=false;
+  #cancelConfirmation?:()=>void;
   #installStatus="";
   #footer?:HTMLElement;
   #install?:HTMLButtonElement;
@@ -83,6 +84,7 @@ export class MaintenancePanel {
     },1000);
   }
   #stop(){
+    this.#cancelConfirmation?.();
     this.#epoch++;this.#request++;this.#loading=false;
     if(this.#timer!==undefined)clearInterval(this.#timer);
     this.#timer=undefined;stopSubscription(this.#unsubscribe);this.#unsubscribe=undefined;
@@ -117,12 +119,48 @@ export class MaintenancePanel {
     return dashboardUpdates(hass).filter(state=>!state.attributes.in_progress &&
       !(state.attributes.latest_version && state.attributes.latest_version===state.attributes.skipped_version));
   }
+  #confirmUpdates(states:HassState[]):Promise<boolean>{
+    const dialog=owned("ha-dialog") as HTMLElement & {open:boolean;headerTitle:string};
+    const locale=this.#locale();
+    dialog.headerTitle=t("ui.update_all",{},locale);
+    const message=owned("div");
+    message.style.whiteSpace="pre-line";
+    message.textContent=t("ui.confirm_update_all",{items:states.map(s=>"• "+title(s)).join("\n")},locale);
+    const footer=owned("div");
+    footer.slot="footer";
+    footer.style.cssText="display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap";
+    dialog.append(message,footer);
+    return new Promise(resolve=>{
+      const finish=(accepted:boolean)=>{
+        if(this.#cancelConfirmation!==cancel)return;
+        this.#cancelConfirmation=undefined;
+        dialog.remove();
+        if(this.#open)this.#install?.focus();
+        resolve(accepted);
+      };
+      const cancel=()=>finish(false);
+      this.#cancelConfirmation=cancel;
+      dialog.addEventListener("closed",cancel);
+      for(const accept of [false,true]){
+        const button=owned("ha-button");
+        button.setAttribute("variant",accept?"brand":"neutral");
+        button.setAttribute("appearance",accept?"accent":"outlined");
+        button.textContent=t(accept?"ui.update_all":"ui.cancel",{},locale);
+        button.addEventListener("click",()=>finish(accept));
+        footer.append(button);
+      }
+      this.dashboard.shadowRoot!.append(dialog);
+      dialog.open=true;
+    });
+  }
   async #installAll(){
     const hass=this.#hass();
     if(this.#installing||!this.#open||!hass.user?.is_admin||!hass.callService)return;
     const states=this.#eligible(hass);
     if(!states.length)return;
-    if(!window.confirm(t("ui.confirm_update_all",{items:states.map(s=>"• "+title(s)).join("\n")},this.#locale())))return;
+    if(this.#cancelConfirmation||!this.dashboard.shadowRoot)return;
+    const epoch=this.#epoch;
+    if(!await this.#confirmUpdates(states)||epoch!==this.#epoch||!this.#open||!this.dashboard.isConnected)return;
     // Re-check immediately after confirmation; HA remains authoritative.
     const current=this.#hass(),ids=new Set(states.map(s=>s.entity_id));
     const entities=this.#eligible(current).filter(s=>ids.has(s.entity_id)).map(s=>s.entity_id);
@@ -147,7 +185,7 @@ export class MaintenancePanel {
       list.updateEntities=states;
     if(this.#install){
       this.#text(this.#install,t("ui.update_all",{},this.#locale()));
-      this.#install.disabled=this.#installing||!hass.user?.is_admin||!hass.callService||!this.#eligible(hass).length;
+      this.#install.disabled=!customElements.get("ha-dialog")||!customElements.get("ha-button")||this.#installing||!hass.user?.is_admin||!hass.callService||!this.#eligible(hass).length;
     }
     this.#text(this.#status,this.#installStatus||(states.length?"":t("ui.no_updates_available",{},this.#locale())));
   }

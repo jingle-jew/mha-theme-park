@@ -17,7 +17,7 @@ function sessionRecovery(): boolean {
   catch { return queryRecovery; }
 }
 
-export type Diagnostic = "inactif" | "actif" | "cible absente" | "repli natif" | "erreur";
+export type Diagnostic = "inactive" | "active" | "target absent" | "native fallback" | "error";
 export interface Environment {
   hass: Hass;
   route: Route;

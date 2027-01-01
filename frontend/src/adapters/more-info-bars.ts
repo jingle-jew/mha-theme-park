@@ -5,8 +5,8 @@ import { barPlan, type BarContext } from "./bar-aggregation";
 type Series = Record<string, unknown>;
 type Point = [number, number | null];
 const methods: Record<string,string> = {
-  "mean-values":"Moyenne", minimum:"Minimum", maximum:"Maximum",
-  "last-value":"Dernière moyenne", "sum-values":"Somme des moyennes",
+  "mean-values":"Mean", minimum:"Minimum", maximum:"Maximum",
+  "last-value":"Last mean", "sum-values":"Sum of means",
 };
 
 /** Strictly recognize the statistics band used by HA's more-info sensor history.

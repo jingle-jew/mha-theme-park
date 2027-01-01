@@ -11,6 +11,24 @@ ROOT = Path(__file__).resolve().parents[1]
 DOMAIN = "mha_theme_park"
 INTEGRATION = ROOT / "custom_components" / DOMAIN
 DIST = ROOT / "dist"
+REQUIRED_FILES = {
+    "__init__.py", "config_flow.py", "manifest.json", "registry.json",
+    "translations/en.json", "translations/fr.json", "brand/icon.png", "brand/icon@2x.png",
+    "frontend/mha-theme-park.js",
+}
+DEVELOPMENT_DIRECTORIES = {"__pycache__", "node_modules", "tests"}
+
+
+def distribution_files(root):
+    """Skip hidden files and development directories in both build inputs."""
+    for path in root.rglob("*"):
+        parts = path.relative_to(root).parts
+        if any(part.startswith(".") or part in DEVELOPMENT_DIRECTORIES for part in parts):
+            continue
+        if path.is_symlink():
+            raise RuntimeError(f"Unexpected symlink in distribution input: {path}")
+        if path.is_file():
+            yield path
 
 
 def third_party_notices():
@@ -34,6 +52,8 @@ def third_party_notices():
 
 def write_zip(path, files):
     """Give a stable order and metadata to every archive entry."""
+    if len(files) > 50_000 or sum(map(len, files.values())) > 100 * 1024 * 1024:
+        raise RuntimeError(f"{path.name} exceeds the Marketplace extraction limits")
     with ZipFile(path, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for name, contents in sorted(files.items()):
             info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
@@ -54,7 +74,7 @@ def main():
     lock = json.loads((ROOT / "package-lock.json").read_text())
     hacs = json.loads((ROOT / "hacs.json").read_text())
     version = manifest["version"]
-    if version != package["version"] or version != lock["version"]:
+    if {package["version"], lock["version"], lock["packages"][""]["version"]} != {version}:
         raise RuntimeError("Version mismatch")
     if os.environ.get("RELEASE_TAG", f"v{version}") != f"v{version}":
         raise RuntimeError(f"Expected RELEASE_TAG v{version}")
@@ -62,18 +82,17 @@ def main():
         raise RuntimeError("Distribution configuration mismatch")
     files = {
         path.relative_to(INTEGRATION).as_posix(): path.read_bytes()
-        for path in INTEGRATION.rglob("*")
-        if path.is_file() and not path.name.startswith("._") and path.suffix in {".py", ".json", ".png"}
-        and not any(part in {"__pycache__", "frontend"} for part in path.relative_to(INTEGRATION).parts)
+        for path in distribution_files(INTEGRATION)
+        if path.suffix in {".py", ".json", ".png"}
+        and path.relative_to(INTEGRATION).parts[0] != "frontend"
     }
-    files.update({
-        f"frontend/{path.relative_to(DIST / 'frontend').as_posix()}": path.read_bytes()
-        for path in (DIST / "frontend").rglob("*")
-        if path.is_file() and path.suffix in {".js", ".css"}
-    })
-    entrypoint = "frontend/mha-theme-park.js"
-    if entrypoint not in files:
-        raise RuntimeError("Run npm run build first")
+    frontend = DIST / "frontend"
+    for path in distribution_files(frontend):
+        if path.suffix not in {".js", ".css"}:
+            raise RuntimeError(f"Unexpected frontend build output: {path.relative_to(frontend)}")
+        files[f"frontend/{path.relative_to(frontend).as_posix()}"] = path.read_bytes()
+    if missing := REQUIRED_FILES - files.keys():
+        raise RuntimeError(f"Missing distribution files: {', '.join(sorted(missing))}")
     for name, contents in files.items():
         if not name.endswith(".js"):
             continue

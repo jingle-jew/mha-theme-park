@@ -180,14 +180,12 @@ test("only leading settings icons translate while text and trailing controls sta
   const button=page.locator("[data-mha-update-all]");
   await expect(button).toHaveText("Tout mettre à jour");
   const confirm = async (accept: boolean) => {
-    // EventEmitter does not await async listeners. Finish handling each prompt
-    // and its click before registering the next response, including on WebKit.
-    const handled = page.waitForEvent("dialog").then(async dialog => {
-      expect(dialog.type()).toBe("confirm");
-      if (accept) await dialog.accept();
-      else await dialog.dismiss();
-    });
-    await Promise.all([handled, button.click()]);
+    await button.click();
+    const dialog=page.locator("ha-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("•");
+    await dialog.locator("ha-button").filter({hasText:accept?"Tout mettre à jour":"Annuler"}).click();
+    await expect(dialog).toHaveCount(0);
   };
   await confirm(false);
   expect(await page.evaluate(()=>window.alertLab.calls)).toEqual([]);

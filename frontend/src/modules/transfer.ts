@@ -29,23 +29,23 @@ export function makePreset(name: string, entries: Entries, selected: readonly Mo
 }
 
 export function parsePreset(text: string): Preset {
-  if (text.length > 500_000) throw Error("Preset trop volumineux");
+  if (text.length > 500_000) throw Error("Preset too large");
   const data: unknown = JSON.parse(text);
   if (!object(data) || data.format !== "mha-theme-park-preset" || data.schemaVersion !== 1 ||
-      typeof data.name !== "string" || data.name.length > 120 || !object(data.modules)) throw Error("Format ou version de preset non pris en charge");
+      typeof data.name !== "string" || data.name.length > 120 || !object(data.modules)) throw Error("Unsupported preset format or version");
   const modules: Preset["modules"] = {};
   let count = 0, custom = 0;
   let migratedCardRadius = false;
   for (const [id, section] of Object.entries(data.modules)) {
     if(id==="wall"){
-      if(!object(section)||!object(section.preferences))throw Error("Module invalide : wall");
+      if(!object(section)||!object(section.preferences))throw Error("Invalid module: wall");
       if(!Object.hasOwn(data.modules,"screensaver")){
         const preferences=Object.fromEntries(Object.entries(migrateScreensaverEntries(section.preferences)).filter(([key])=>moduleOf(key)==="screensaver"));
         if(Object.keys(preferences).length)modules.screensaver={preferences};
       }
       continue;
     }
-    if (!moduleIds.includes(id as ModuleId) || !object(section) || !object(section.preferences)) throw Error("Module inconnu : " + id);
+    if (!moduleIds.includes(id as ModuleId) || !object(section) || !object(section.preferences)) throw Error("Unknown module: " + id);
     const module = id as ModuleId;
     modules[module] ??= { preferences: {} };
     for (const [key, raw] of Object.entries(section.preferences)) {
@@ -57,11 +57,11 @@ export function parsePreset(text: string): Preset {
           Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "value") ||
           (raw.apply !== "frontend" && raw.apply !== "dashboards") ||
           (def.application && raw.apply !== def.application) || !validValue(def, raw.value) ||
-          (def.type === "css" && ++custom > 200)) throw Error("Préférence invalide : " + key);
+          (def.type === "css" && ++custom > 200)) throw Error("Invalid preference: " + key);
       const destination = legacyRadius ? "shapes" : module;
       migratedCardRadius ||= legacyRadius;
       const preferences = (modules[destination] ??= { preferences: {} }).preferences;
-      if (Object.hasOwn(preferences, key)) throw Error("Préférence dupliquée : " + key);
+      if (Object.hasOwn(preferences, key)) throw Error("Duplicate preference: " + key);
       preferences[key] = { value: raw.value, apply: raw.apply };
     }
   }
@@ -80,7 +80,7 @@ export function planImport(preset: Preset, selected: readonly ModuleId[], curren
     for (const [key, entry] of Object.entries(preferences)) {
       const def = setting(key)!;
       if ((def.device && target.owner !== "device") || (target.dashboard && def.application === "frontend")) {
-        throw Error("Préférence incompatible avec la destination : " + key);
+        throw Error("Preference incompatible with destination: " + key);
       }
       incoming[key] = { ...entry, apply: target.owner === "device" ? def.application ?? "frontend" : target.dashboard ? "dashboards" : def.interfaceWide ? "frontend" : entry.apply };
     }
@@ -96,7 +96,7 @@ export function planImport(preset: Preset, selected: readonly ModuleId[], curren
     if (change.after) result[change.key] = change.after;
     else delete result[change.key];
   }
-  if (Object.keys(result).filter(key => setting(key)?.type === "css").length > 200) throw Error("Limite de 200 variables avancées dépassée");
+  if (Object.keys(result).filter(key => setting(key)?.type === "css").length > 200) throw Error("Limit of 200 advanced variables exceeded");
   return changes.filter(change => !sameValue(change.before, change.after));
 }
 
@@ -130,7 +130,7 @@ export function exportYaml(name: string, entries: Entries): YamlReport {
     if (entry.apply === "dashboards" || pref === "palette.primary" || pref === "palette.secondaryBackground" || pref === "palette.onPrimary") report.approximate.push(key);
     else report.faithful.push(key);
   }
-  const lines = ["# myHA Theme Park — variables exportables uniquement; ne contient pas le thème source.", JSON.stringify(name || "MHA export") + ":"];
+  const lines = ["# myHA Theme Park — Exportable variables only. The source theme is not included.", JSON.stringify(name || "MHA export") + ":"];
   const write = (values: Record<string, string>, indent: string) =>
     Object.entries(values).sort(([a], [b]) => a.localeCompare(b)).forEach(([key, value]) => lines.push(indent + JSON.stringify(key) + ": " + JSON.stringify(value)));
   write(base, "  ");

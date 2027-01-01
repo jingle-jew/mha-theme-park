@@ -5,6 +5,8 @@ import {LitElement,html,css,nothing} from "lit";
 import {SettingsAlerts} from "../../frontend/src/adapters/settings-alerts.ts";
 import {ShadowWatch} from "../../frontend/src/adapters/shadow.ts";
 import {animationRules} from "../../frontend/src/adapters/animations.ts";
+customElements.define("ha-dialog",class extends HTMLElement{});
+customElements.define("ha-button",class extends HTMLElement{});
 class Card extends HTMLElement{}
 customElements.define("ha-card",Card);
 customElements.define("ha-list-item-button",class extends HTMLElement{

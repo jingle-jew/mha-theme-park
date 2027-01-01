@@ -8,7 +8,7 @@ const insets=async(page:Page,top:number,bottom:number)=>page.evaluate(({top,bott
   document.documentElement.style.setProperty("--app-safe-area-inset-top",top+"px");
   document.documentElement.style.setProperty("--app-safe-area-inset-bottom",bottom+"px");
 },{top,bottom});
-async function prefs(page:Page,values:Record<string,string|boolean>){
+async function prefs(page:Page,values:Record<string,string|number|boolean>){
   await writeValues(page,values);
 }
 test.use({viewport:{width:390,height:840},isMobile:({browserName},use)=>use(browserName!=="firefox"),hasTouch:true,userAgent:"Mozilla/5.0 (Linux; Android 17; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"});
@@ -64,4 +64,32 @@ test("mobile MHA reserves safe areas exactly once and only scrolls content",asyn
   await insets(page,34,24);
   await expect(native).toHaveCSS("padding-top","34px");
   await expect(page.locator("mha-theme-park-panel")).toHaveCount(0);
+});
+
+test("translucent native tabbed pages keep their content directly below the mobile toolbar",async({page})=>{
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+  for(const path of ["/config/integrations","/config/automation/dashboard","/config/areas","/config/lovelace/dashboards","/marketplace/installed"]){
+    await page.goto(path);
+    const subpage=page.locator("hass-tabs-subpage:visible").first();
+    const toolbar=subpage.locator(".toolbar").first();
+    await expect(toolbar).toBeVisible();
+    await insets(page,34,24);
+    await prefs(page,{});
+    const probeId=await toolbar.evaluate(bar=>{
+      const root=bar.getRootNode() as ShadowRoot;
+      const content=root.querySelector(".container > .content")!;
+      const probe=document.createElement("div");
+      probe.id="test-native-content-start";
+      content.prepend(probe);
+      return probe.id;
+    });
+    const gap=()=>toolbar.evaluate((bar,id)=>{
+      const root=bar.getRootNode() as ShadowRoot;
+      return Math.round(root.getElementById(id)!.getBoundingClientRect().top-bar.getBoundingClientRect().bottom);
+    },probeId);
+    await expect.poll(gap,{message:path}).toBe(0);
+    await prefs(page,{"header.opacity":60,"header.blur":"16px"});
+    await expect(toolbar).toHaveCSS("backdrop-filter","blur(16px)");
+    await expect.poll(gap,{message:path}).toBe(0);
+  }
 });

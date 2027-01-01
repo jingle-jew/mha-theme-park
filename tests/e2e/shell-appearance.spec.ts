@@ -70,7 +70,7 @@ test("native header transparency and blur expose the same wallpaper as the sideb
    await writeValues(page,{...values,"header.opacity":100});
    await expect.poll(async()=>(await sample()).green).toBeGreaterThan(245);
    await writeValues(page,{...values,"header.blur":"16px"});
-   await expect(bar).toHaveCSS("backdrop-filter","blur(16px)");
+   await expect.poll(()=>bar.evaluate(e=>getComputedStyle(e,"::before").backdropFilter)).toBe("blur(16px)");
    // Linux software renderers do not reliably render backdrop filters.
    // Keep opacity pixel checks and computed filter checks on every engine;
    // verify the rendered blur on Chromium, without claiming Safari coverage.
@@ -119,7 +119,7 @@ test("translucent native headers reveal scrolling content without shifting its i
     };
     await expect.poll(contrast,{message:`scrolling content under ${path}, width=${width}`}).toBeGreaterThan(90);
     await writeValues(page,{...values,"header.blur":"16px"});
-    await expect(bar).toHaveCSS("backdrop-filter","blur(16px)");
+    await expect.poll(()=>bar.evaluate(e=>getComputedStyle(e,innerWidth>870?"::before":null).backdropFilter)).toBe("blur(16px)");
     if(browserName==="chromium")await expect.poll(contrast,{message:`blurred scrolling content ${path}, width=${width}`}).toBeLessThan(20);
     await writeValues(page,{});
     await expect.poll(()=>bar.evaluate(e=>{

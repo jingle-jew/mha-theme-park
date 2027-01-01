@@ -31,9 +31,13 @@ export function t(key: TranslationKey, parameters: Parameters = {}, locale: Lang
 // Registry metadata and existing internal labels are kept stable. Resolve
 // them only at presentation boundaries, never in preference comparisons.
 const bySource = new Map<string, TranslationKey>();
-for (const key of Object.keys(fr) as TranslationKey[]) {
-  if (!bySource.has(fr[key]) || key.startsWith("ui.")) bySource.set(fr[key], key);
+for (const key of Object.keys(en) as TranslationKey[]) {
+  if (!bySource.has(en[key]) || key.startsWith("ui.")) bySource.set(en[key], key);
 }
+bySource.set("Shapes", "ui.shapes_mise_en_forme");
+bySource.set("None", "ui.none");
+bySource.set("Custom", "ui.custom");
+bySource.set("Filled", "ui.filled");
 export function text(source: string, locale: Language = language): string {
   const key = bySource.get(source);
   return key ? t(key, {}, locale) : source;

@@ -56,7 +56,7 @@ function resolveDocumentsRaw(documents:PreferenceDocument[],priorities:DocumentK
       const entry = applicable(specific) ? specific : applicable(general) ? general : undefined;
       if (!entry) continue;
       const previous = result[id];
-      if ((definition.type === "icons" || definition.type === "colors" || definition.type === "gauge-families") && typeof previous === "object" && typeof entry.value === "object") {
+      if ((definition.type === "names" || definition.type === "icons" || definition.type === "colors" || definition.type === "gauge-families") && typeof previous === "object" && typeof entry.value === "object") {
         result[id] = { ...previous, ...entry.value };
       } else {
         result[id] = entry.value;
@@ -151,7 +151,7 @@ export function migrateLegacy(documents: PreferenceDocument[], dashboard?: strin
       if(!def||def.device&&scope.owner!=="device")continue;
       if(!key.includes("@")&&def.modes){delete result[key+"@light"];delete result[key+"@dark"];}
       const old=result[key];
-      const value=(def.type==="icons"||def.type==="colors")&&old&&typeof old.value==="object"&&typeof entry.value==="object"?{...old.value,...entry.value}:entry.value;
+      const value=(def.type==="names"||def.type==="icons"||def.type==="colors")&&old&&typeof old.value==="object"&&typeof entry.value==="object"?{...old.value,...entry.value}:entry.value;
       result[key]={value,apply:def.application??"frontend"};
     }
     // Within the same scope explicit mode-specific entries always win.

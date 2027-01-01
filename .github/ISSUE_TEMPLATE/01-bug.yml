@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a problem with how Theme Park looks or works.
+title: '[Bug] '
+body:
+- type: markdown
+  attributes:
+    value: Search existing issues first. You can write in English or French. Remove tokens, private URLs,
+      entity IDs and personal details from text and screenshots. Report vulnerabilities privately following
+      [SECURITY.md](https://github.com/jingle-jew/mha-theme-park/blob/main/SECURITY.md).
+- type: input
+  id: versions
+  attributes:
+    label: Versions
+    description: List the Theme Park, Home Assistant Core and frontend versions. Include the branch if
+      installed from source.
+  validations:
+    required: true
+- type: input
+  id: client
+  attributes:
+    label: Browser or Companion app
+    description: Include the browser or app version, device and operating system.
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: Start with the affected Home Assistant screen. List the module, settings and actions
+      in order.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected behavior
+    description: What did you expect to happen?
+  validations:
+    required: true
+- type: textarea
+  id: actual
+  attributes:
+    label: Actual behavior
+    description: What happened instead? Include any visible error message.
+  validations:
+    required: true
+- type: textarea
+  id: context
+  attributes:
+    label: Additional evidence
+    description: If available, add redacted screenshots or logs. Does suspending the affected module change
+      the result?
+  validations:
+    required: false

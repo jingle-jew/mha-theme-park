@@ -42,7 +42,7 @@ export function discoverVariables(tokens: ThemeTokens): VariableInfo[] {
         found.set(name, { name, origin, inherited, declared, mapped: mappedVariables.get(name) ?? [] });
       }
     };
-    for (const name of mappedVariables.keys()) add(name, "Registre MHA");
+    for (const name of mappedVariables.keys()) add(name, "MHA registry");
     const sample = (element: Element) => {
       const computed = getComputedStyle(element);
       for (let i = 0; i < computed.length; i++) {

@@ -2,17 +2,17 @@
 
 [English](usage.md) · [Présentation](../README.fr.md)
 
-## Installer la bêta
+## Installation manuelle
 
-Sur une instance de test, ouvrez le ZIP manuel `mha-theme-park-0.1.0-beta.15-manual.zip` et extrayez son dossier `custom_components/mha_theme_park` sous le répertoire de configuration Home Assistant. Pour mettre à jour la bêta, remplacez le dossier de l’ancienne version puis redémarrez Home Assistant. L’entrée et les réglages enregistrés sont réutilisés.
+Dans les [versions GitHub](https://github.com/jingle-jew/mha-theme-park/releases), choisissez l’archive dont le nom se termine par `-manual.zip`. Extrayez le dossier `custom_components/mha_theme_park` dans le répertoire de configuration de Home Assistant. Pour une mise à jour, remplacez ce dossier et redémarrez Home Assistant. Vos réglages sont conservés.
+
+L’archive `mha_theme_park.zip` est réservée à Marketplace.
 
 1. Redémarrez cette instance.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et choisissez **Theme Park**.
 3. Ouvrez **Theme Park** dans la barre latérale. Actualisez l’onglet si la barre latérale était déjà chargée.
 4. Sur la page d’accueil **Theme Park**, ouvrez le module souhaité. **Palette** et **Mise en forme** regroupent notamment les couleurs et les rayons. **Les deux** applique les couleurs aux modes clair et sombre. Sélectionnez **Clair** ou **Sombre** pour modifier un mode à la fois.
 5. Les choix sont enregistrés automatiquement sur cet appareil. Les aperçus contextuels montrent les styles sélectionnés ; ouvrez normalement votre dashboard pour les voir appliqués.
-
-Le ZIP manuel contient le dossier `custom_components`. Le ZIP `mha_theme_park.zip` a une structure différente attendue par le Marketplace. La distribution locale utilise l’archive manuelle. Après publication d’une release GitHub, ajoutez ce dépôt au Marketplace depuis un lien. Cette bêta ne figure pas encore au catalogue Marketplace par défaut. La disponibilité dans les catalogues nécessite une publication séparée. [Procédure Marketplace](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Personnaliser cet appareil
 
@@ -21,6 +21,12 @@ MHA enregistre automatiquement les surcharges explicites dans ce navigateur, sé
 Au premier chargement du modèle de préférences locales, MHA fusionne les anciennes préférences du dashboard par défaut avec celles de l’appareil, suivant l’ancienne priorité. Les anciennes données serveur et locales restent intactes. Les réglages spécifiques aux autres dashboards ne sont pas repris automatiquement. Une réinitialisation locale ne réexécute pas cette migration. Utilisez les presets JSON pour transférer les réglages à un autre navigateur.
 
 Dans **Cartes → Style des curseurs de tuile**, choisissez **Natif** pour le rendu Home Assistant, **OneUI** pour arrondir la piste en pilule ou **Material** pour la piste segmentée et la poignée verticale de Material Design 3. Avec Material, les curseurs à dégradé comme la température de couleur gardent leur rendu Home Assistant.
+
+Sur grand écran, ouvrez **En-tête et onglets → En-tête détachée** pour régler l’en-tête indépendamment de la barre latérale. Par défaut, il suit la barre latérale. Désactivez cette option pour conserver un en-tête pleine largeur avec une barre flottante.
+
+Activez **Global → Pages natives → Conteneurs de listes flottants** pour regrouper les listes compatibles, comme les entités et les automatisations, dans un panneau flottant. Les écrans étroits conservent la présentation native.
+
+Pour une image dans **Arrière-plan**, choisissez **Remplir** pour couvrir l’écran ou **Ajuster** pour afficher l’image entière à 100 %. Zoomez jusqu’à 300 %, puis faites glisser l’aperçu ou utilisez les réglages horizontal et vertical pour positionner l’image.
 
 Dans **Global → Pages natives**, activez **Mise en forme des listes de tâches** pour arrondir les listes, masquer leurs séparateurs et mettre en valeur la création d’une liste.
 
@@ -31,6 +37,8 @@ Les contrôles affichent leurs valeurs héritées : couleurs, rayons, bordures, 
 Dans **Global**, réglez le cadre flottant ; dans **Mise en forme**, le flou derrière les dialogues ; dans **En-tête**, le regroupement des actions. Les boutons de la barre latérale suivent le **Rayon des boutons** dans **Mise en forme**.
 
 Dans **Sidebar**, activez **Barre latérale flottante** pour détacher la barre des bords de l’écran. Le rayon des coins suit le thème actif tant que vous ne le personnalisez pas. Vous pouvez ajuster l’épaisseur et la couleur du contour, ainsi que l’ombre. Le **Titre de la barre latérale** s’affiche dans la barre déployée, avec ou sans mode flottant.
+
+Theme Park crée une gamme de couleurs pour les calendriers à partir de la couleur principale de la palette active. Le sélecteur propose les douze premières teintes. Si vous avez plus de douze calendriers, Theme Park en génère d’autres automatiquement. Dans **Palette → Couleurs individuelles → Calendriers**, sous **États**, cliquez sur la couleur d’un calendrier pour la personnaliser. Le choix du mode clair, sombre ou des deux s’applique aussi aux calendriers. Sélectionnez **Suivre la palette** pour retirer la couleur personnalisée du calendrier dans les modes sélectionnés.
 
 Dans **Global → Pages natives**, activez la mise en forme des Activités, de l’Historique, des tâches ou du calendrier, le lecteur médias flottant, les cartes des paramètres sur mobile, les icônes des paramètres ou les alertes repliables. Les cartes des paramètres retrouvent leurs coins arrondis et leurs marges jusqu’à 600 px de largeur. Le lecteur flottant reprend l’apparence et l’ombre des cartes. Dans **Animations**, activez le mouvement des icônes ou le fondu et le glissement des nouvelles activités. La durée est commune et les préférences de réduction des animations sont respectées. Les filtres, données et commandes restent natifs.
 

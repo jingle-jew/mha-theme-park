@@ -102,6 +102,7 @@ export class ShadowWatch {
         }
         if (changed) {
           this.dirty.add(root);
+          this.opened?.(root);
           this.#schedule();
         }
       });

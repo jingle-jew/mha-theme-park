@@ -134,14 +134,14 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await page.goto("/mha-theme-park");
     await page.locator('[data-mha-page="charts"]').click();
     await page.locator("#module-suspension").click();
-    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Plein","Barres verticales","Barres horizontales"]);
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Rempli","Barres verticales","Barres horizontales"]);
     await page.getByRole("button",{name:"Retour à Theme Park",exact:true}).click();
     if(gaugesAvailable){
     await page.locator('[data-mha-page="gauges"]').click();
     await page.locator("#module-suspension").click();
     await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Thermomètre","Capsule","Digital"]);
     await page.locator('ha-select[id="gauge-family"]').evaluate(e=>e.dispatchEvent(new CustomEvent("selected",{detail:{value:"generic"},bubbles:true,composed:true})));
-    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Anneau","Slider vertical","Slider horizontal"]);
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Anneau","Curseur vertical","Curseur horizontal"]);
     const demo=page.locator("#demo-gauge").getByRole("slider");
     await demo.press("End");
     for(let i=0;i<12;i++)await demo.press("ArrowLeft");

@@ -2,17 +2,17 @@
 
 [Français](usage.fr.md) · [Overview](../README.md)
 
-## Install the beta
+## Manual installation
 
-On a test instance, open the manual ZIP `mha-theme-park-0.1.0-beta.15-manual.zip` and extract its `custom_components/mha_theme_park` directory into the Home Assistant configuration directory. To update the beta, replace the previous version's directory and restart Home Assistant. The existing integration entry and saved preferences are reused.
+Look for the archive ending in `-manual.zip` under [GitHub Releases](https://github.com/jingle-jew/mha-theme-park/releases). Extract its `custom_components/mha_theme_park` folder into your Home Assistant configuration directory. To update, replace that folder and restart Home Assistant. Your saved settings carry over.
+
+Marketplace uses the separate `mha_theme_park.zip` archive.
 
 1. Restart the instance.
 2. Open **Settings → Devices & services → Add integration** and select **Theme Park**.
 3. Open **Theme Park** in the sidebar. Refresh the tab if the sidebar was already loaded.
 4. On the **Theme Park** home page, open the desired module. **Palette** and **Shapes** group colors and corner radii. **Both** applies colors to light and dark modes. Select **Light** or **Dark** to edit one mode at a time.
 5. Changes are saved automatically on this device. Contextual demonstrations show the selected styles; open your dashboard normally to see them applied.
-
-The manual ZIP contains the `custom_components` directory. The `mha_theme_park.zip` archive uses the structure expected by the Marketplace. Local distribution uses the manual archive. After a GitHub release is published, add this repository to the Marketplace from a link. This beta is not yet listed in the default Marketplace catalog. Catalog availability or installation from a link requires a separate publication. [Marketplace procedure](https://contributors.home-assistant.io/marketplace/guides/releases/)
 
 ## Customize this device
 
@@ -21,6 +21,12 @@ MHA automatically saves explicit overrides in this browser, separately for each 
 On the first load of the local-only preference model, MHA merges the previous default-dashboard preferences and device preferences using the former precedence rules. Existing server and local data remain intact. Settings specific to other dashboards are not migrated automatically. A local reset does not run the migration again. Use JSON presets to transfer settings to another browser.
 
 Under **Cards → Tile slider style**, choose **Native** for Home Assistant rendering, **OneUI** for a pill-shaped track or **Material** for the segmented track and vertical thumb of Material Design 3. In Material mode, gradient sliders such as color temperature retain their Home Assistant rendering.
+
+On wide screens, open **Header and tabs → Detached header** to control the header separately from the sidebar. Leave it unset to follow the sidebar, or turn it off to keep a full-width header above a floating sidebar.
+
+Enable **Global → Native pages → Floating list containers** to group supported lists such as Entities and Automations in one floating panel. Narrow screens keep the native list layout.
+
+For an image in **Background**, choose **Fill** to cover the screen or **Fit** to show the whole image at 100%. Zoom up to 300% and drag the preview or use the horizontal and vertical controls to position the image.
 
 Under **Global → Native pages**, enable to-do list styling to round lists, hide their separators and emphasize list creation.
 
@@ -31,6 +37,8 @@ Controls display inherited values: colors, radii, borders, background opacity, b
 Use **Global** to configure the floating frame, **Shapes** for dialog backdrop blur and **Header** to group actions. Sidebar buttons follow the button radius setting in Shapes.
 
 Under **Sidebar**, enable the floating sidebar to detach it from the screen edges. Corner radii follow the active theme until customized. Adjust the border thickness, color and shadow. The sidebar title is displayed when the sidebar is expanded, with or without floating mode.
+
+Theme Park generates calendar colors from your active palette’s primary color. The color picker offers the first twelve shades. Theme Park generates additional shades automatically for more than twelve calendars. Under **Palette → Individual colors → Calendars**, below **States**, select a calendar swatch to customize its color for light mode, dark mode or both. Choose **Follow palette** to remove that calendar’s override for the selected modes.
 
 Under **Global → Native pages**, enable Activity, History, task list and calendar styling, floating media player, mobile settings cards, settings icons or collapsible alerts. Mobile settings cards restore rounded groups with margins on the native Settings home page at widths up to 600 px. The floating media player inherits the card surface and shadow. Under **Animations**, enable sidebar/settings icon motion or fading and sliding of new live activities; duration is shared and reduced-motion preferences are respected. Home Assistant remains responsible for filters, data and commands.
 
@@ -65,4 +73,4 @@ The ClockFaces gallery offers fifteen clock faces: Classic, Air, Outline, Editor
 
 ## Support and limitations
 
-This is a beta custom integration. HA frontend internals can change; third-party cards, closed shadow roots and physical Companion devices may differ. Report reproducible issues with HA version, browser and relevant module settings, without tokens, private URLs or personal data. See [Compatibility](compatibility.md), [Roadmap](../ROADMAP.md), [Changelog](../CHANGELOG.md) and [Contributing](../CONTRIBUTING.md).
+This is an independent custom integration. HA frontend internals can change; third-party cards, closed shadow roots and physical Companion devices may differ. Report reproducible issues with HA version, browser and relevant module settings, without tokens, private URLs or personal data. See [Compatibility](compatibility.md), [Roadmap](../ROADMAP.md), [Changelog](../CHANGELOG.md) and [Contributing](../CONTRIBUTING.md).

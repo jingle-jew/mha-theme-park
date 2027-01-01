@@ -32,31 +32,33 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npm run package
-      - run: |
+      - name: Build and verify reproducible distribution archives
+        run: |
+          export RELEASE_TAG="v$(node -p 'require("./package.json").version')"
+          npm run package
+          cat dist/*.zip.sha256 > "$RUNNER_TEMP/theme-park-archives.sha256"
+          npm run package
           unzip -t dist/mha_theme_park.zip
           unzip -t dist/mha-theme-park-*-manual.zip
           cd dist
-          sha256sum -c ./*.zip.sha256
+          sha256sum -c "$RUNNER_TEMP/theme-park-archives.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: local-installation-archives
           path: dist/*.zip*
 
-  hassfest-and-storage:
+  python:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - run: |
-          docker run --rm -v "$PWD:/github/workspace:ro" ghcr.io/home-assistant/hassfest@sha256:5a218c94c1a9a4034993791eb11166174c1e86a24c9effcf5abe220e75a0ffe1
-      - run: |
-          docker run --rm --entrypoint python3 -w /work -v "$PWD:/work:ro" ghcr.io/home-assistant/home-assistant:2026.12.2 -m unittest discover -s tests -v
+          docker run --rm --entrypoint python3 -w /work -v "$PWD:/work:ro" ghcr.io/home-assistant/home-assistant:2026.12.3 -m unittest discover -s /work/tests -t /work/tests -v
 
   home-assistant:
     strategy:
       fail-fast: false
       matrix:
-        ha: ["2026.11.3", "2026.12.2"]
+        ha: ["2026.11.3", "2026.12.3"]
         browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     env:

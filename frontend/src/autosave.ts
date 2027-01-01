@@ -50,12 +50,12 @@ export class AutoSaveQueue extends EventTarget {
       if (job.timer||job.held) return; // more edits are still being coalesced
       job.running=true; this.#changed();
       try {
-        if (job.actor!==this.io.actor()) throw Error("Compte modifié");
+        if (job.actor!==this.io.actor()) throw Error("Account changed");
         if (draft.dirty) {
           const submitted=draft.document;
-          if (!job.validate(submitted)) throw Error("Référence CSS circulaire");
+          if (!job.validate(submitted)) throw Error("Circular CSS reference");
           const persisted=await this.io.save(submitted);
-          if (job.actor!==this.io.actor()) throw Error("Compte modifié");
+          if (job.actor!==this.io.actor()) throw Error("Account changed");
           draft.acknowledgeAll(submitted,persisted);
         }
         if (job.after && !draft.dirty) { await job.after(); job.after=undefined; }

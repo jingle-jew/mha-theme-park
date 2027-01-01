@@ -4,15 +4,15 @@ import { gaugesAvailable } from "../modules/availability";
 
 export const panelPath="/mha-theme-park";
 export const tools = {
-  transfer: {label:"Importer / exporter",icon:"mdi:swap-horizontal",description:"Presets JSON et thèmes YAML"},
-  diagnostic: {label:"Diagnostics",icon:"mdi:cog-outline",description:"État du moteur et compatibilité"},
+  transfer: {label:"Import / export",icon:"mdi:swap-horizontal",description:"JSON presets and YAML themes"},
+  diagnostic: {label:"Diagnostics",icon:"mdi:cog-outline",description:"Engine status and compatibility"},
 } as const;
 export type PageId="home"|ModuleId|keyof typeof tools;
 export const groups: readonly {label:string;pages:readonly Exclude<PageId,"home">[]}[]=[
-  {label:"Apparence",pages:["palette","shapes","cards","background"]},
+  {label:"Appearance",pages:["palette","shapes","cards","background"]},
   {label:"Interface",pages:["sidebar","header","global","animations","screensaver"]},
-  {label:"Visualisation",pages:gaugesAvailable?["charts","gauges"]:["charts"]},
-  {label:"Outils",pages:["advanced","transfer","diagnostic"]},
+  {label:"Visualization",pages:gaugesAvailable?["charts","gauges"]:["charts"]},
+  {label:"Tools",pages:["advanced","transfer","diagnostic"]},
 ];
 export function pageFromPath(pathname:string):PageId {
   const parts=pathname.replace(/\/+$/,"").split("/");
@@ -25,7 +25,7 @@ export const pageModules = (page:ModuleId): readonly ModuleId[] =>
   page==="header"||page==="tabs"?["header","tabs"]:[page];
 export const ownsPage = (page:ModuleId,key:string):boolean => pageModules(page).some(id=>owns(id,key));
 export function pageInfo(page:Exclude<PageId,"home">){
-  const info=page==="header"||page==="tabs"?{...modules.header,label:"En-tête et onglets",description:"Bandeau, actions et navigation des dashboards"}:Object.hasOwn(modules,page)?modules[page as ModuleId]:tools[page as keyof typeof tools];
+  const info=page==="header"||page==="tabs"?{...modules.header,label:"Header and tabs",description:"Header, actions and dashboard navigation"}:Object.hasOwn(modules,page)?modules[page as ModuleId]:tools[page as keyof typeof tools];
   return {...info,label:text(info.label),description:text(info.description)};
 }
 export function pageLink(page:PageId,search=""):string {

@@ -1,6 +1,7 @@
 import { cardShadow } from "./shadows";
 import type { Values } from "../registry";
 import { acrossShadow } from "./shadow";
+import { mobilePhone } from "./header";
 
 type MapDashboard = HTMLElement & {
   lovelace?: { editMode?: boolean; rawConfig?: { strategy?: { type?: string } } };
@@ -34,12 +35,31 @@ export function mapRules(root: ShadowRoot, values: Values): string {
     typeof width === "string" ? `border-width:${width}!important;border-style:solid;` : "",
     shadow === undefined ? "" : `box-shadow:${shadow}!important;`,
   ].join("");
-  if (host.localName === "hui-map-card" && floating && isNativeMapDashboard(host)) {
-    // HA's panel map already accounts for bleed and overlays when fitting
-    // bounds. Extend its native inset, without moving its controls or drawer.
+  if (host.localName === "hui-map-card" && floating && !mobilePhone() && isNativeMapDashboard(host)) {
+    // Keep the native map, drawer and controls together inside the panel.
+    // Removing bleed also lets HA calculate bounds using the visible map.
     return `@media (min-width:871px) {
-      #root.panel-layout:not(.rtl) { --map-bleed-left:calc(var(--view-container-inset-left,0px) + var(--ha-sidebar-width,0px))!important; }
-      #root.panel-layout.rtl { --map-bleed-right:calc(var(--view-container-inset-right,0px) + var(--ha-sidebar-width,0px))!important; }
+      :host { display:block; margin:var(--mha-sidebar-gap,8px);
+        width:calc(100% - 2 * var(--mha-sidebar-gap,8px));
+        height:calc(100% - 2 * var(--mha-sidebar-gap,8px))!important; }
+      #root { --map-bleed-left:0px!important; --map-bleed-right:0px!important; --map-bleed-bottom:0px!important; }
+      #card:has(#root) { overflow:hidden!important;
+        border-radius:${typeof radius === "string" ? radius : "var(--restore-card-border-radius,var(--ha-border-radius-lg))"}!important;
+        ${declarations} }
+      #root ha-map { border-radius:0!important; }
+      /* HA can render the native map without its panel-layout class. */
+      #root:not(.panel-layout) { padding-bottom:0!important; }
+      #root:not(.panel-layout) #buttons { left:auto; inset-inline-end:3px; }
+      #root:not(.panel-layout) ha-map {
+        --ha-map-left-inset:calc(var(--overview-width,0px) + 2 * var(--ha-space-3) + var(--map-bleed-left));
+        --ha-map-right-inset:var(--map-bleed-right);
+        --ha-map-bottom-inset:var(--map-bleed-bottom);
+      }
+      #root:not(.panel-layout).rtl ha-map,
+      #root:not(.panel-layout):dir(rtl) ha-map {
+        --ha-map-left-inset:var(--map-bleed-left);
+        --ha-map-right-inset:calc(var(--overview-width,0px) + 2 * var(--ha-space-3) + var(--map-bleed-right));
+      }
     }`;
   }
   if (host.localName === "hui-map-overview") {

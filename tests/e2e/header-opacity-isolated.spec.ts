@@ -30,7 +30,7 @@ for(const mobile of [false,true])test(`matching header obeys transparency on ${m
         rules.textContent=headerRules(prefs,floating,{surface:".header",divider:".header",dashboard});
         const color=!samePage?"#123456":dashboard&&kind==="solid"?"#abcdef":"#e2e8f1";
         expected.style.backgroundColor=transparency===100?"transparent":transparency===0?color:`color-mix(in srgb,${color} ${100-transparency}%,transparent)`;
-        const pseudo=dashboard&&floating&&innerWidth>870?"::before":null;
+        const pseudo=floating&&innerWidth>870?"::before":null;
         const style=getComputedStyle(header,pseudo);
         results.push({floating,dashboard,samePage,kind,transparency,actual:style.backgroundColor,expected:getComputedStyle(expected).backgroundColor,blur:style.backdropFilter});
       }

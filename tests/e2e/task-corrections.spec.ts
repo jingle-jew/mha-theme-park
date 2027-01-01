@@ -29,7 +29,10 @@ test("map and native settings use reversible MHA styles", async ({ page }) => {
     const nativeLeft = (await map.boundingBox())!.x;
     expect(nativeLeft).toBeGreaterThan(30);
     await save({"sidebar.floating": setting(true), "shape.cards": setting("22px"), "shape.buttons": setting("18px"), "cards.color": setting("#334455"), "native.settingsIcons": setting(true), "palette.accent": setting("#aabbcc")});
-    await expect.poll(async () => Math.round((await map.boundingBox())!.x)).toBeLessThanOrEqual(2);
+    await expect.poll(async () => {
+      const sidebar = (await page.locator("home-assistant-main ha-sidebar").boundingBox())!;
+      return (await map.boundingBox())!.x - sidebar.x - sidebar.width;
+    }).toBeGreaterThanOrEqual(8);
     await expect(overview).toHaveCSS("border-radius", "22px");
     await expect(overview).toHaveCSS("background-color", "rgb(51, 68, 85)");
     expect((await overview.boundingBox())!.x).toBeGreaterThan(30);

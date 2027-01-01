@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="brand/logo@2x.png" alt="myHA Theme Park — Your Home. Your Interface." width="768">
-</p>
-
 <h1 align="center">myHA Theme Park</h1>
 <p align="center"><strong>Un Home Assistant qui vous ressemble.</strong></p>
 <p align="center"><a href="README.md">English</a> · <a href="#premiers-pas">Premiers pas</a> · <a href="docs/usage.fr.md">Guide d’utilisation</a></p>
@@ -10,9 +6,84 @@
 
 myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. Donnez à votre interface une apparence qui vous ressemble, sans reconstruire vos dashboards, remplacer vos cartes ou écrire du YAML. Ouvrez **Theme Park** dans la barre latérale, choisissez un module et personnalisez-le.
 
-> Candidate à la bêta publique · Conçue pour Home Assistant 2026.12.2 · [Compatibilité](docs/compatibility.fr.md)
+> Home Assistant 2026.11.3 ou plus récent · [Dernière version](https://github.com/jingle-jew/mha-theme-park/releases/latest) · [Compatibilité](docs/compatibility.fr.md)
 
-<!-- SCREENSHOTS: vitrine dashboard / avant et après. Insérer ici les captures réelles anonymisées dès leur réception. -->
+## Avant et après Theme Park
+
+Sélectionnez une capture pour l’agrandir.
+
+| Avant | Après |
+| :---: | :---: |
+| [![Tableau de bord d’accueil – avant Theme Park](docs/images/screenshots/home-before.png)](docs/images/screenshots/home-before.png) | [![Tableau de bord d’accueil – après Theme Park](docs/images/screenshots/home-after.png)](docs/images/screenshots/home-after.png) |
+
+<details>
+<summary><strong>Voir 10 autres comparaisons et le panneau d’alertes</strong></summary>
+
+### Theme Park
+
+| Avant | Après |
+| :---: | :---: |
+| [![Modules de Theme Park – avant personnalisation](docs/images/screenshots/theme-park-before.png)](docs/images/screenshots/theme-park-before.png) | [![Modules de Theme Park – après personnalisation](docs/images/screenshots/theme-park-after.png)](docs/images/screenshots/theme-park-after.png) |
+
+### Calendrier
+
+| Avant | Après |
+| :---: | :---: |
+| [![Calendrier – avant Theme Park](docs/images/screenshots/calendar-before.png)](docs/images/screenshots/calendar-before.png) | [![Calendrier – après Theme Park](docs/images/screenshots/calendar-after.png)](docs/images/screenshots/calendar-after.png) |
+
+### Listes de tâches
+
+| Avant | Après |
+| :---: | :---: |
+| [![Listes de tâches – avant Theme Park](docs/images/screenshots/todo-before.png)](docs/images/screenshots/todo-before.png) | [![Listes de tâches – après Theme Park](docs/images/screenshots/todo-after.png)](docs/images/screenshots/todo-after.png) |
+
+### Sources multimédias
+
+| Avant | Après |
+| :---: | :---: |
+| [![Sources multimédias – avant Theme Park](docs/images/screenshots/media-before.png)](docs/images/screenshots/media-before.png) | [![Sources multimédias – après Theme Park](docs/images/screenshots/media-after.png)](docs/images/screenshots/media-after.png) |
+
+### Carte
+
+| Avant | Après |
+| :---: | :---: |
+| [![Carte – avant Theme Park](docs/images/screenshots/map-before.png)](docs/images/screenshots/map-before.png) | [![Carte – après Theme Park](docs/images/screenshots/map-after.png)](docs/images/screenshots/map-after.png) |
+
+### Activité
+
+| Avant | Après |
+| :---: | :---: |
+| [![Activité – avant Theme Park](docs/images/screenshots/activity-before.png)](docs/images/screenshots/activity-before.png) | [![Activité – après Theme Park](docs/images/screenshots/activity-after.png)](docs/images/screenshots/activity-after.png) |
+
+### Historique
+
+| Avant | Après |
+| :---: | :---: |
+| [![Historique – avant Theme Park](docs/images/screenshots/history-before.png)](docs/images/screenshots/history-before.png) | [![Historique – après Theme Park](docs/images/screenshots/history-after.png)](docs/images/screenshots/history-after.png) |
+
+### Profil
+
+| Avant | Après |
+| :---: | :---: |
+| [![Profil – avant Theme Park](docs/images/screenshots/profile-before.png)](docs/images/screenshots/profile-before.png) | [![Profil – après Theme Park](docs/images/screenshots/profile-after.png)](docs/images/screenshots/profile-after.png) |
+
+### Notifications
+
+| Avant | Après |
+| :---: | :---: |
+| [![Notifications – avant Theme Park](docs/images/screenshots/notification-panel-before.png)](docs/images/screenshots/notification-panel-before.png) | [![Notifications – après Theme Park](docs/images/screenshots/notification-panel-after.png)](docs/images/screenshots/notification-panel-after.png) |
+
+### Paramètres
+
+| Avant | Après |
+| :---: | :---: |
+| [![Paramètres – avant Theme Park](docs/images/screenshots/settings-before.png)](docs/images/screenshots/settings-before.png) | [![Paramètres – après Theme Park](docs/images/screenshots/settings-after.png)](docs/images/screenshots/settings-after.png) |
+
+### Panneau d’alertes des paramètres avec Theme Park
+
+[![Panneau d’alertes des paramètres avec Theme Park](docs/images/screenshots/settings-alert-panel-after.png)](docs/images/screenshots/settings-alert-panel-after.png)
+
+</details>
 
 ## Explorez votre style
 
@@ -23,24 +94,32 @@ myHA Theme Park est un studio de personnalisation visuelle pour Home Assistant. 
 | **Graphiques**<br>Transformez les graphiques compatibles en courbes pleines, barres verticales ou horizontales. Ajustez le quadrillage, les axes et plus encore. | **Pages natives**<br>Appliquez votre style aux paramètres, au calendrier, aux tâches, aux activités, à l’historique et aux médias compatibles. |
 | **Animations**<br>Ajoutez des mouvements discrets à la navigation et aux activités en direct, en respectant les préférences de réduction des animations. | **Écran de veille et ClockFaces**<br>Transformez un écran inactif en horloge parmi 15 cadrans, avec couleurs, fonds et météo facultative. |
 
-<!-- SCREENSHOTS: Palette / Mise en forme / pages natives / galerie ClockFaces. -->
-
 ## Conçu pour le Home Assistant que vous utilisez déjà
 
 - **Aucun YAML nécessaire.** Un éditeur visuel familier, des aperçus contextuels et la sauvegarde automatique.
-- **Le rendu natif comme point de départ.** Activez uniquement les modules souhaités ; désactivez-les pour retrouver l’apparence native sans perdre vos choix.
+- **Le rendu natif comme point de départ.** Activez uniquement les modules souhaités. Désactivez-les pour retrouver l’apparence native tout en conservant vos choix.
+- **Gardez votre thème actuel.** Theme Park hérite de ses couleurs et de ses styles tant que vous ne modifiez pas les réglages correspondants.
 - **Un style pour chaque écran.** Les préférences restent dans ce navigateur, pour votre compte Home Assistant. Personnalisez séparément votre ordinateur, tablette ou écran mural.
 - **Emportez votre style.** Exportez et importez vos presets pour retrouver vos réglages sur un autre appareil.
 
+<!-- ha-marketplace:exclude-start -->
 ## Premiers pas
 
-myHA Theme Park est actuellement une **candidate à la bêta**, pas encore publiée dans le catalogue Marketplace. Essayez-la d’abord sur une instance de test. Les archives et l’état des publications sont accessibles depuis [GitHub Actions](https://github.com/jingle-jew/mha-theme-park/actions) et [Releases](https://github.com/jingle-jew/mha-theme-park/releases).
+[![Ajouter à Home Assistant avec Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration)
 
-1. Installez le ZIP manuel selon le [guide d’installation](docs/usage.fr.md#installer-la-bêta), puis redémarrez Home Assistant.
-2. Accédez à **Paramètres → Appareils et services → Ajouter une intégration → Theme Park**.
-3. Ouvrez **Theme Park** dans la barre latérale, activez un module et explorez ses réglages.
+1. Cliquez sur [Ajouter à Home Assistant avec Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jingle-jew&repository=mha-theme-park&category=integration) pour ouvrir **myHA Theme Park**.
+2. Installez l’intégration, puis redémarrez Home Assistant.
+3. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et recherchez **Theme Park**.
+4. Dans la barre latérale, ouvrez **Theme Park** et activez votre premier module.
 
-Après publication d’une release, vous pourrez ajouter ce dépôt au Marketplace depuis un lien. L’inclusion au catalogue Marketplace est une étape distincte.
+Vous pouvez aussi coller `https://github.com/jingle-jew/mha-theme-park` dans **Paramètres → Marketplace → Ajouter à partir d’un lien** ou suivre le [guide d’installation manuelle](docs/usage.fr.md#installation-manuelle).
+<!-- ha-marketplace:exclude-end -->
+
+## Mettre à jour ou retirer Theme Park
+
+Installez les mises à jour dans **Paramètres → Marketplace**, puis redémarrez Home Assistant et actualisez les onglets ouverts. Pour une installation manuelle, utilisez le nouveau ZIP manuel pour remplacer le dossier de l’intégration avant de redémarrer. Les mises à jour conservent les préférences du navigateur.
+
+Pour désinstaller, supprimez **Theme Park** dans **Appareils et services**, puis désinstallez **myHA Theme Park** dans Marketplace ou retirez son dossier si l’installation était manuelle. Redémarrez Home Assistant et actualisez les onglets ouverts. Pour effacer les préférences d’apparence de cet appareil, réinitialisez-le d’abord dans les diagnostics de Theme Park.
 
 ## En savoir plus
 
