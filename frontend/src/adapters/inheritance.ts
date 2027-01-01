@@ -144,8 +144,6 @@ export function inheritedAppearance(tokens: ThemeTokens, values: Values): Record
       if(values["gauges.style"]==="graduated"){
         result["gauges.ticks"]="Yes";
         result["gauges.thickness"]="12px";
-      }else if(values["gauges.style"]==="vertical-slider"||values["gauges.style"]==="horizontal-slider"){
-        result["gauges.thickness"]="14px";
       }
       result["screensaver.delay"] = "120";
       result["screensaver.clock"] = "Yes";

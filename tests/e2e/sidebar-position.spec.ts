@@ -355,6 +355,11 @@ test("the clock has the same right inset across native header layouts", async ({
       await page.setViewportSize({ width, height: 840 });
       for (const path of ["/home/overview", "/calendar", "/logbook", "/config/integrations"]) {
         await page.goto(path);
+        if(width===390){
+          await expect(page.locator("home-assistant-main")).toBeVisible();
+          await expect(time).toHaveCount(0);
+          continue;
+        }
         await expect(time).toBeVisible();
         await expect.poll(() => time.evaluate(el => {
           const app = document.querySelector("home-assistant")!.shadowRoot!.querySelector("home-assistant-main")!;
@@ -424,9 +429,10 @@ test("header clock options update the date, separators and hands", async ({ page
     await page.locator("ha-sidebar #sidebar-panel-lab-main").click();
     await expect(page).toHaveURL(/\/lab-main/);
     await page.setViewportSize({ width: 390, height: 840 });
+    await expect(clock).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 840 });
     await expect(dial).toBeVisible();
     await expect(date).toBeVisible();
-    await expect.poll(async () => Math.round((await geometry(clock)).right)).toBe(386);
     await clock.click();
     await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toBeVisible();
   } finally { ws.close(); }

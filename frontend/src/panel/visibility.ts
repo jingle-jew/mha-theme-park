@@ -13,6 +13,7 @@ const zero=(value:unknown)=>value===0||typeof value==="string"&&/^0(?:\.0+)?(?:p
 /** Pure presentation rules. Never normalize or delete stored preferences here.
  * Uncertain native states must not hide controls that can still take effect. */
 export function settingVisible(key:string,{values:v,native:n={},mobile}:VisibilityContext):boolean {
+  if(mobile && (key==="header.actions" || key.startsWith("header.clock")))return false;
   const clock=v["screensaver.clock"]!==false;
   const saverKind=backgroundMode(v);
   const bgKind=v["background.kind"]??({"Solid color":"solid","Gradient":"gradient","Image":"image"} as Record<string,string>)[n["background.kind"]??""];
@@ -55,9 +56,9 @@ export function settingVisible(key:string,{values:v,native:n={},mobile}:Visibili
       // An unset interval can be activated by setting a method. Keep that
       // entry point available, including for native curves.
       return v["charts.barInterval"]!=="none";
-    case "gauges.ticks":return families.some(f=>["graduated","thermometer","tank"].includes(styleFor(f,v)));
+    case "gauges.ticks":return families.some(f=>["graduated","linear","thermometer"].includes(styleFor(f,v)));
     // Thickness, bounds, threshold colors and fallback color also affect
-    // the native gauge or the slider variants; never hide those.
+    // the native gauge and remain available independently.
     case "cards.border":return !zero(v["cards.borderWidth"]??n["cards.borderWidth"]);
     case "animations.duration":return v["animations.sidebarItems"]!==false||v["animations.settingsItems"]!==false||v["animations.newActivity"]!==false;
     default:return true;

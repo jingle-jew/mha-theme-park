@@ -27,14 +27,11 @@ documentation consistent.
 
 Contributions to this repository are under the [MIT license](LICENSE).
 
-## Branches and experimental modules
+## Branches and modules
 
-`main` is the public release line. `dev` is the experimental development line,
-with the gauge module available through `frontend/src/modules/availability.ts`.
-Merge public fixes into `dev`; bring reviewed experimental changes back through
-focused PRs without enabling experimental modules on `main`. Both branches run
-validation. Gauge-specific tests that exercise the renderer independently remain
-in the public test suite; UI-only scenarios exercise the appropriate branch.
+`main` is the public source of truth. Keep `dev` in sync with public fixes and bring
+new features back through focused reviews. Both branches validate the same
+opt-in gauge module and preserve native Home Assistant rendering by default.
 
 See [development notes](docs/development/) for historical design and test
 records, [architecture](docs/architecture.md) for the implementation, and

@@ -171,6 +171,11 @@ export function mobilePhone(): boolean {
   return /iphone|ipod|android.*mobile/i.test(navigator.userAgent);
 }
 
+/** Match the compact editor on narrow screens and keep phones compact in landscape. */
+export function mobileLayout(): boolean {
+  return mobilePhone() || window.matchMedia("(max-width:600px)").matches;
+}
+
 function get(values: Values, key: string): string | undefined {
   const value = values[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : undefined;

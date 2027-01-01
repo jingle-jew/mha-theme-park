@@ -2,7 +2,7 @@ import type { Hass } from "../ha";
 import { getLanguage, t } from "../i18n";
 import type { Values } from "../registry";
 import { inEdit } from "./dashboard";
-import { nativeHeaderHosts, panelHeaderSelector } from "./header";
+import { mobileLayout, nativeHeaderHosts, panelHeaderSelector } from "./header";
 import { acrossShadow, type ShadowWatch } from "./shadow";
 
 const hosts = [...nativeHeaderHosts, "ha-header-bar", "hui-root"];
@@ -115,7 +115,7 @@ export class HeaderClock {
   #timer = 0;
 
   apply(watch: ShadowWatch, main: HTMLElement | undefined, hass: Hass | undefined, values: Values): void {
-    const resolver = values["header.clock"] === true && !hass?.kioskMode && main?.shadowRoot?.querySelector("partial-panel-resolver");
+    const resolver = values["header.clock"] === true && !mobileLayout() && !hass?.kioskMode && main?.shadowRoot?.querySelector("partial-panel-resolver");
     const row = resolver ? activeRow(watch, resolver) : undefined;
     if (!row) { this.clear(); return; }
     const language = hass?.locale?.language ?? hass?.language ?? getLanguage();

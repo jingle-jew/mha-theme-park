@@ -1,5 +1,5 @@
 import { sameValue } from "../draft";
-import { setting, validValue, migrateScreensaverEntries, type Entries, type Entry } from "../registry";
+import { setting, validValue, migrateGaugeExceptions, migrateScreensaverEntries, type Entries, type Entry } from "../registry";
 import { moduleAvailable, moduleIds, moduleOf, type ModuleId } from "./registry";
 import type { DocumentKey } from "../preferences";
 import { cssNameForKey } from "../advanced/validation";
@@ -28,6 +28,15 @@ export function makePreset(name: string, entries: Entries, selected: readonly Mo
   return { format: "mha-theme-park-preset", schemaVersion: 1, name, modules };
 }
 
+const retiredGaugeStyles = new Map<string, string[]>([
+  ["gauges.style", ["vertical-slider", "horizontal-slider"]],
+  ["gauges.style.generic", ["vertical-slider", "horizontal-slider", "ring"]],
+  ["gauges.style.temperature", ["capsule","digital"]],
+  ["gauges.style.liquid", ["native","graduated","linear","immersion","tank","droplet"]],
+  ["gauges.style.battery", ["ring"]],
+  ["gauges.style.humidity", ["native","graduated","linear","ring","droplet"]],
+]);
+
 export function parsePreset(text: string): Preset {
   if (text.length > 500_000) throw Error("Preset too large");
   const data: unknown = JSON.parse(text);
@@ -36,6 +45,7 @@ export function parsePreset(text: string): Preset {
   const modules: Preset["modules"] = {};
   let count = 0, custom = 0;
   let migratedCardRadius = false;
+  let skippedGaugeStyle = false;
   for (const [id, section] of Object.entries(data.modules)) {
     if(id==="wall"){
       if(!object(section)||!object(section.preferences))throw Error("Invalid module: wall");
@@ -52,19 +62,28 @@ export function parsePreset(text: string): Preset {
       // Retired local screen-saver preference: ignore it in older exports.
       if (id === "screensaver" && key === "screensaver.wakeSensor") continue;
       const def = setting(key);
+      // Ignore only retired styles so older presets keep their other settings.
+      if (id === "gauges" && object(raw) && (key === "gauges.animateLiquid" ||
+          (typeof raw.value === "string" && retiredGaugeStyles.get(key)?.includes(raw.value)))) {
+        skippedGaugeStyle = true;
+        continue;
+      }
+      const value = object(raw) ? migrateGaugeExceptions(key, raw.value) : undefined;
       const legacyRadius = id === "cards" && key === "shape.cards";
       if (++count > 800 || !def || (!legacyRadius && moduleOf(key) !== id) || !object(raw) ||
           Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "value") ||
           (raw.apply !== "frontend" && raw.apply !== "dashboards") ||
-          (def.application && raw.apply !== def.application) || !validValue(def, raw.value) ||
+          (def.application && raw.apply !== def.application) || !validValue(def, value) ||
           (def.type === "css" && ++custom > 200)) throw Error("Invalid preference: " + key);
       const destination = legacyRadius ? "shapes" : module;
       migratedCardRadius ||= legacyRadius;
       const preferences = (modules[destination] ??= { preferences: {} }).preferences;
       if (Object.hasOwn(preferences, key)) throw Error("Duplicate preference: " + key);
-      preferences[key] = { value: raw.value, apply: raw.apply };
+      preferences[key] = { value, apply: raw.apply };
     }
   }
+  // A preset containing only removed styles must not reset the entire module.
+  if (skippedGaugeStyle && modules.gauges && !Object.keys(modules.gauges.preferences).length) delete modules.gauges;
   for (const id of moduleIds) if (!moduleAvailable(id)) delete modules[id];
   return { format: "mha-theme-park-preset", schemaVersion: 1, name: data.name, modules,
     ...(migratedCardRadius && !Object.hasOwn(data.modules, "shapes") ? { partialModules: ["shapes"] as ModuleId[] } : {}) };

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in styles for native gauges, automatic entity classification and per-entity exceptions.
+- Keep previews visible while scrolling and compact them on phones.
+- Extend custom panel headers and notification placement. Phones retain the native actions and omit the desktop header clock.
+
 ## 0.3.2
 
 - Adds the official HACS and Hassfest checks for Marketplace catalog submission.
@@ -53,4 +59,4 @@ Earlier private development iterations used server scopes and wall mode. The cur
 
 This release follows the 0.1.0-beta.15 candidate. GitHub distribution and inclusion in the default Marketplace catalog are separate steps.
 
-Experimental gauge development is isolated on `dev`; the public build preserves existing gauge preferences without applying them.
+In this release, gauge development was isolated on `dev` and the public build preserved existing gauge preferences without applying them.

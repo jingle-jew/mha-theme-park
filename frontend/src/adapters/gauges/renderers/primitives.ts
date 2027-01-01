@@ -35,14 +35,3 @@ export function bounds(parent:SVGElement,m:GaugeModel,x1=17,x2=183,y=116){
 export function rect(parent:SVGElement,x:number,y:number,w:number,h:number,r:number,fill:string){
  return el(parent,"rect",{x,y,width:Math.max(0,w),height:Math.max(0,h),rx:Math.max(0,r),fill});
 }
-export function capsule(parent:SVGElement,m:GaugeModel,vertical=false){
- const w=Math.max(16,m.thickness*1.4),length=vertical?99:164,x=vertical?32:18,y=vertical?9:75;
- rect(parent,x,y,vertical?w:length,vertical?length:w,w/2,m.track);
- const f=m.fraction*length;
- if(f>0){
- rect(parent,x,vertical?y+length-f:y,vertical?w:f,vertical?f:w,Math.min(w/2,f/2),m.color);
- if(f>9)rect(parent,vertical?x+w*.23:x+f-5,vertical?y+length-f+4:y+w*.23,vertical?w*.54:2.5,vertical?2.5:w*.54,1.5,"#ffffff88");
- }
- value(parent,m,vertical?129:100,vertical?55:38,vertical?106:148);
- bounds(parent,m);
-}

@@ -91,12 +91,23 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     await page.addInitScript(auth => { if (!localStorage.getItem("hassTokens")) localStorage.setItem("hassTokens", JSON.stringify(auth)); }, tokens);
     await write({});
     const dashboards = await ws.call<{url_path: string}[]>({type:"lovelace/dashboards/list"});
-    await page.goto(dashboards.some(d => d.url_path === "lab-main") ? "/lab-main/main" : "/lovelace/main");
+    const dashboardPath= dashboards.some(d => d.url_path === "lab-main") ? "/lab-main" : "/lovelace";
+    await page.goto(dashboardPath+"/main");
     const chart = page.locator("state-history-chart-line ha-chart-base").first();
     const gauge = page.locator("ha-gauge").first();
     await expect(chart).toBeVisible();
     await expect(gauge).toBeVisible();
     const nativeDisplay=await gauge.locator("svg.gauge").evaluate(e=>getComputedStyle(e).display);
+    await write(settings({"gauges.style":"auto-horizontal"}));
+    if(gaugesAvailable){
+      await expect(gauge.locator(".mha-gauge")).toHaveAttribute("data-gauge-style","thermometer");
+      await page.goto(dashboardPath+"/sensors");
+      await expect(gauge.locator(".mha-gauge")).toHaveAttribute("data-gauge-style","linear");
+      await write(settings({"gauges.style":"auto-circular"}));
+      await expect(gauge.locator(".mha-gauge")).toHaveAttribute("data-gauge-style","graduated");
+      await page.goto(dashboardPath+"/main");
+      await expect(chart).toBeVisible();
+    }else await expect(gauge.locator(".mha-gauge")).toHaveCount(0);
     const readChart = () => chart.evaluate(el => {
       const host = el as HTMLElement & { chart?: { getOption(): {series?: {type:string;areaStyle?:{opacity:number}}[];xAxis?:{type:string;splitLine?:{show:boolean}}[];yAxis?:{type:string}[]} } };
       const options = host.chart?.getOption();
@@ -104,8 +115,8 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     });
     for (const [chartStyle, gaugeStyle, expected] of [
       ["filled","graduated","line"],
-      ["vertical-bars","vertical-slider","bar"],
-      ["horizontal-bars","horizontal-slider","bar"],
+      ["vertical-bars","auto-circular","bar"],
+      ["horizontal-bars","auto-horizontal","bar"],
       ["native","native","line"],
     ] as const) {
       await write(settings({"charts.style":chartStyle,"gauges.style":gaugeStyle,"charts.grid":false}));
@@ -139,13 +150,29 @@ test("native visual variants, live values and suspension", async ({ page }) => {
     if(gaugesAvailable){
     await page.locator('[data-mha-page="gauges"]').click();
     await page.locator("#module-suspension").click();
-    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Thermomètre","Capsule","Digital"]);
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Thermomètre"]);
     await page.locator('ha-select[id="gauge-family"]').evaluate(e=>e.dispatchEvent(new CustomEvent("selected",{detail:{value:"generic"},bubbles:true,composed:true})));
-    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Graduée","Anneau","Curseur vertical","Curseur horizontal"]);
+    await expect(page.locator(".visual-catalog .preset-name")).toHaveText(["Natif","Circulaire graduée","Horizontale graduée"]);
     const demo=page.locator("#demo-gauge").getByRole("slider");
     await demo.press("End");
     for(let i=0;i<12;i++)await demo.press("ArrowLeft");
     await expect(page.locator(".visual-live")).toContainText(/88\s*%/);
+    const preview=page.locator('[data-preview="gauges"]');
+    const exceptions=page.locator(".module-section").filter({has:page.locator(".gauge-exceptions")});
+    for(const width of [1280,390]){
+      await page.setViewportSize({width,height:840});
+      await expect(preview).toBeVisible();
+      await expect(exceptions).toBeVisible();
+      const sections=page.locator('.settings-subsection');
+      await expect(sections).toHaveCount(2);
+      await expect(sections.first()).toHaveAttribute("data-section","section.appearance");
+      await expect(sections.last()).toHaveAttribute("data-section","section.colors");
+      await expect.poll(async()=>{
+        const colors=await sections.last().boundingBox(),next=await exceptions.boundingBox();
+        return !!colors && !!next && next.y>=colors.y+colors.height;
+      }).toBe(true);
+      await expect(page.locator(".settings-column > .module-section").last().locator(".gauge-exceptions")).toHaveCount(1);
+    }
     }else{
       await expect(page.locator('[data-mha-page="gauges"]')).toHaveCount(0);
     }

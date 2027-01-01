@@ -397,17 +397,30 @@ test("gauge family styles and manual exceptions are independently saved and rend
  await control(page,"module-suspension").check();
  const editor=page.locator("mha-theme-park-editor");
  await expect(control(page,"gauge-family")).toHaveValue("temperature");
+ for(const key of ["gauge-family","gauge-exception-family"]){
+  await expect(control(page,key).locator("option")).toHaveText(["Battery","Temperature","Generic"]);
+ }
+ await control(page,"gauge-default").selectOption("auto-horizontal");
+ const preview=editor.locator(".visual-live .gauge-sample");
+ await expect(preview).toHaveAttribute("data-gauge-style","thermometer");
+ await control(page,"gauge-family").selectOption("generic");
+ await expect(preview).toHaveAttribute("data-gauge-style","linear");
+ await editor.getByRole("button",{name:"Graduated dial",exact:true}).click();
+ await expect(preview).toHaveAttribute("data-gauge-style","graduated");
+ await editor.getByRole("button",{name:"Use automatic style",exact:true}).click();
+ await expect(preview).toHaveAttribute("data-gauge-style","linear");
+ await control(page,"gauge-family").selectOption("temperature");
  await editor.getByRole("button",{name:"Thermometer",exact:true}).click();
  await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","thermometer");
- await control(page,"gauge-family").selectOption("liquid");
- await editor.getByRole("button",{name:"Immersion",exact:true}).click();
- await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","immersion");
+ await control(page,"gauge-family").selectOption("generic");
+ await editor.getByRole("button",{name:"Graduated dial",exact:true}).click();
+ await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","graduated");
  await control(page,"gauge-exception-entity").selectOption("sensor.fuel_level");
- await control(page,"gauge-exception-family").selectOption("liquid");
+ await control(page,"gauge-exception-family").selectOption("generic");
  await editor.getByRole("button",{name:"Add exception",exact:true}).click();
- await expect.poll(async()=>(await read(page))["gauges.exceptions"]?.value).toEqual({"sensor.fuel_level":"liquid"});
+ await expect.poll(async()=>(await read(page))["gauges.exceptions"]?.value).toEqual({"sensor.fuel_level":"generic"});
  expect((await read(page))["gauges.style.temperature"]?.value).toBe("thermometer");
- expect((await read(page))["gauges.style.liquid"]?.value).toBe("immersion");
+ expect((await read(page))["gauges.style.generic"]?.value).toBe("graduated");
  await control(page,"gauge-family").selectOption("temperature");
  await expect(editor.locator(".visual-live .gauge-sample")).toHaveAttribute("data-gauge-style","thermometer");
  await page.evaluate(()=>window.visibilityLab.language("fr-CA"));

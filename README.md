@@ -92,6 +92,7 @@ Select a screenshot to enlarge it.
 | **Palette**<br>Choose Forest, Ocean, Clay or Lavender, create a palette from a favorite color, or fine-tune individual colors. Make light and dark mode your own. | **Shapes & cards**<br>From crisp edges to soft curves, adjust corners, borders, shadows, transparency, blur and tile sliders. |
 | **Sidebar, header & tabs**<br>Make navigation feel more spacious with floating surfaces, custom icons, layouts and pill-style tabs. | **Backgrounds**<br>Give your interface a unified atmosphere with solid colors, gradients or images, with optional blur and dimming. |
 | **Charts**<br>Give compatible graphs a new look with filled curves, vertical bars or horizontal bars. Adjust the grid, axes and more. | **Native pages**<br>Bring your style to compatible settings, calendar, tasks, activity, history and media surfaces. |
+| **Gauges**<br>Style native gauges with a graduated dial, a horizontal scale, a battery or a thermometer. Choose automatic matching or set exceptions by entity. | **Live previews**<br>Keep your changes in view while adjusting settings. On phones, previews shrink as you scroll. |
 | **Animations**<br>Add subtle motion to navigation and live activity, with respect for reduced-motion preferences. | **Screensaver & ClockFaces**<br>Turn an idle display into a clock with 15 designs, customizable colors, backgrounds and optional weather. |
 
 ## Designed for the Home Assistant you already use

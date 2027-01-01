@@ -3,16 +3,15 @@ import type {Hass} from "../../ha";
 import {classify,styleFor} from "./classification";
 import {gaugeContext} from "./context";
 import {gaugeFraction,model,type Level} from "./model";
-import {newGraphic,renderGauge,renderImmersion,waveCss} from "./renderers";
+import {newGraphic,renderGauge} from "./renderers";
 import {bounds,fitGaugeText} from "./renderers/primitives";
 import {fitGaugeBox,gaugeLayoutCss,nativeGaugeLayoutCss,gaugeViewBox} from "./layout";
 interface GaugeHost extends HTMLElement{min:number;max:number;value:unknown;valueText?:string;label?:string;levels?:Level[];updated?:(...args:unknown[])=>void}
-interface Binding{host:GaugeHost;style:HTMLStyleElement;fitStyle:HTMLStyleElement;resize?:ResizeObserver;graphic:SVGSVGElement;values:Values;hass?:Hass;signature:string;original:NonNullable<GaugeHost["updated"]>;patched:NonNullable<GaugeHost["updated"]>;descriptor?:PropertyDescriptor;card?:HTMLElement;layer?:SVGSVGElement;cardStyle?:HTMLStyleElement;observer?:IntersectionObserver;visible:boolean;paintKey?:string}
+interface Binding{host:GaugeHost;style:HTMLStyleElement;fitStyle:HTMLStyleElement;resize?:ResizeObserver;graphic:SVGSVGElement;values:Values;hass?:Hass;signature:string;original:NonNullable<GaugeHost["updated"]>;patched:NonNullable<GaugeHost["updated"]>;descriptor?:PropertyDescriptor;paintKey?:string}
 export const gaugeRequested=(values:Values)=>Object.keys(values).some(k=>k.startsWith("gauges."));
 const owned=<T extends Element>(e:T)=>{e.setAttribute("data-mha-owned","");return e;};
 export class NativeGauges{
  #bindings=new Map<HTMLElement,Binding>();
- #visibility=()=>{for(const b of this.#bindings.values())this.#motion(b);};
  apply(elements:ReadonlySet<HTMLElement>,values:Values,hass?:Hass):{count:number;fallback:number}{
  const active=gaugeRequested(values);for(const [element,b] of this.#bindings)if(!active||!elements.has(element)||!element.isConnected)this.#restore(b);
  let count=0,fallback=0;if(!active)return {count,fallback};
@@ -22,17 +21,15 @@ export class NativeGauges{
  if(!host.shadowRoot?.querySelector("svg.gauge")||typeof host.updated!=="function"){fallback++;continue;}
  let b=this.#bindings.get(host);
  if(!b){const original=host.updated,graphic=owned(newGraphic()),style=owned(document.createElement("style"));graphic.setAttribute("class","mha-gauge");
- const next:Binding={host,style,fitStyle:owned(document.createElement("style")),graphic,values:filtered,hass,signature,original,descriptor:Object.getOwnPropertyDescriptor(host,"updated"),visible:false,patched:(...args)=>{original.apply(host,args);this.#safePaint(next);}};
- try{host.updated=next.patched;if(!this.#bindings.size)document.addEventListener("visibilitychange",this.#visibility);this.#bindings.set(host,next);b=next;
+ const next:Binding={host,style,fitStyle:owned(document.createElement("style")),graphic,values:filtered,hass,signature,original,descriptor:Object.getOwnPropertyDescriptor(host,"updated"),patched:(...args)=>{original.apply(host,args);this.#safePaint(next);}};
+ try{host.updated=next.patched;this.#bindings.set(host,next);b=next;
  if(typeof ResizeObserver!=="undefined"){next.resize=new ResizeObserver(()=>this.#fit(next));next.resize.observe(host);}
- if(typeof IntersectionObserver!=="undefined"){next.observer=new IntersectionObserver(entries=>{next.visible=!!entries[0]?.isIntersecting;this.#motion(next);});next.observer.observe(host);}
  }catch{this.#restore(next);fallback++;continue;}
  }
  b.values=filtered;b.signature=signature;b.hass=hass;this.#safePaint(b);count++;
  }
  return {count,fallback};
  }
- #motion(b:Binding){const enabled=b.visible&&b.values["gauges.animateLiquid"]!==false&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches;for(const node of [b.graphic,b.layer])node?.toggleAttribute("data-mha-wave-active",enabled);}
  #fit(b:Binding){
   if(this.#bindings.get(b.host)!==b)return;
   const {width,height}=fitGaugeBox(b.host.clientWidth,b.host.clientHeight);
@@ -43,7 +40,6 @@ export class NativeGauges{
   fitGaugeText(b.graphic);
  }
  #safePaint(b:Binding){try{this.#paint(b);}catch{this.#restore(b);}}
- #clearCard(b:Binding){b.layer?.remove();b.cardStyle?.remove();b.layer=undefined;b.cardStyle=undefined;b.card=undefined;}
  #paint(b:Binding){
  const {host,values,graphic,style}=b,root=host.shadowRoot;if(!root)return;
  const f=gaugeFraction(host.value,host.min,host.max),ctx=gaugeContext(host,b.hass),family=classify(ctx,values),kind=styleFor(family,values);
@@ -54,11 +50,9 @@ export class NativeGauges{
  const formatted=(host.valueText??String(host.value)).replace(/&nbsp;/g,"\u00a0");
  const m=model(kind,family,Number(host.value),host.min,host.max,formatted,unit,values,thresholds?host.levels??[]:[],fallback);
  const native=kind==="native"||f===undefined;
- const immersion=!native&&kind==="immersion"&&!!ctx.card;
- const key=JSON.stringify([m,native,immersion,ctx.entity,ctx.attribute]);
- if(key===b.paintKey&&style.parentNode===root&&(!immersion||b.layer?.parentNode===ctx.card)){this.#motion(b);return;}
+ const key=JSON.stringify([m,native,ctx.entity,ctx.attribute]);
+ if(key===b.paintKey&&style.parentNode===root)return;
  b.paintKey=key;
- if(!immersion||b.card!==ctx.card)this.#clearCard(b);
  if(native){
  style.textContent=gaugeLayoutCss+nativeGaugeLayoutCss+(thickness!==undefined?".levels-base,.level,.value{stroke-width:"+thickness+"px!important}":"")+
  (!thresholds||explicit?".value{stroke:"+String(values["gauges.color"]??"var(--primary-color)")+"!important}":"");
@@ -69,23 +63,13 @@ export class NativeGauges{
   style.textContent+="svg.gauge{top:calc(50% - var(--mha-gauge-fit-height,100%) * .04)}svg.text{bottom:calc(50% - var(--mha-gauge-fit-height,100%) * .312)}";
  }else graphic.remove();
  }else{
- const css=gaugeLayoutCss+"svg.gauge,svg.text{display:none!important}"+waveCss;
+ const css=gaugeLayoutCss+"svg.gauge,svg.text{display:none!important}";
  if(style.textContent!==css)style.textContent=css;
  if(graphic.parentNode!==root)root.append(graphic);
- renderGauge(graphic,m,immersion);graphic.setAttribute("role","img");graphic.setAttribute("aria-label",[formatted,host.min+" – "+host.max].join(", "));
- if(graphic.parentNode!==root)root.append(graphic);
- if(immersion&&ctx.card){
- const card=ctx.card;
- if(!b.layer){b.card=card;b.layer=owned(newGraphic());b.layer.setAttribute("class","mha-liquid-card");b.layer.setAttribute("aria-hidden","true");
- b.cardStyle=owned(document.createElement("style"));
- b.cardStyle.textContent="ha-card:has(>.mha-liquid-card){position:relative;isolation:isolate;overflow:hidden} .mha-liquid-card{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}"+waveCss;
- card.getRootNode().appendChild(b.cardStyle);card.prepend(b.layer);
+ renderGauge(graphic,m);graphic.setAttribute("role","img");graphic.setAttribute("aria-label",[formatted,host.min+" – "+host.max].join(", "));
  }
- renderImmersion(b.layer,m);
+ if(style.parentNode!==root)root.append(style);this.#fit(b);
  }
- }
- if(style.parentNode!==root)root.append(style);this.#fit(b);this.#motion(b);
- }
- #restore(b:Binding){if(b.host.updated===b.patched){if(b.descriptor)Object.defineProperty(b.host,"updated",b.descriptor);else Reflect.deleteProperty(b.host,"updated");}b.observer?.disconnect();b.resize?.disconnect();this.#clearCard(b);b.fitStyle.remove();b.style.remove();b.graphic.remove();this.#bindings.delete(b.host);if(!this.#bindings.size)document.removeEventListener("visibilitychange",this.#visibility);}
+ #restore(b:Binding){if(b.host.updated===b.patched){if(b.descriptor)Object.defineProperty(b.host,"updated",b.descriptor);else Reflect.deleteProperty(b.host,"updated");}b.resize?.disconnect();b.fitStyle.remove();b.style.remove();b.graphic.remove();this.#bindings.delete(b.host);}
  clear(){for(const b of this.#bindings.values())this.#restore(b);}
 }

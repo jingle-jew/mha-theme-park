@@ -137,7 +137,7 @@ describe("native visual adapters", () => {
   });
   it("contains exactly four variants per module", () => {
     expect(definitions["charts.style"]!.choices).toEqual(["native","filled","vertical-bars","horizontal-bars"]);
-    expect(definitions["gauges.style"]!.choices).toEqual(["native","graduated","vertical-slider","horizontal-slider"]);
+    expect(definitions["gauges.style"]!.choices).toEqual(["native","graduated","auto-circular","auto-horizontal"]);
   });
   it("keeps native numeric data and independently controls axes and grid", () => {
     const out = styleChartOptions(options, { "charts.axisX": false, "charts.grid": true }, false);

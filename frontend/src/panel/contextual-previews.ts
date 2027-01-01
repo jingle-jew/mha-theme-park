@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { t } from "../i18n";
 import { wallpaperSize } from "../adapters/page-background";
@@ -29,17 +29,17 @@ export function cardsPreview(ui:NativeCompatibility, values:Values, level:number
   </div>`;
 }
 
-export function controlsPreview(ui:NativeCompatibility,state:DemoState,change:(state:Partial<DemoState>)=>void, compact=false) {
+export function controlsPreview(ui:NativeCompatibility,state:DemoState,change:(state:Partial<DemoState>)=>void) {
   const label=t("ui.demo_value_valeur_de_demonstration");
-  return html`<div class=${compact?"shape-controls":"contextual-demo controls-demo"} data-preview=${compact?"shapes":"controls"} aria-label=${t("ui.preview")}>
+  return html`<div class="shape-controls" data-preview="controls" aria-label=${t("ui.preview")}>
     <div class="demo-controls-row">
       ${button(ui,t("ui.demo_button"),()=>change({checked:!state.checked}),false,true)}
       ${customElements.get("ha-assist-chip")?html`<ha-assist-chip .label=${t("ui.demo_chip")} .active=${state.checked} @click=${()=>change({checked:!state.checked})}></ha-assist-chip>`:button(ui,t("ui.demo_chip"),()=>change({checked:!state.checked}))}
       ${customElements.get("ha-badge")?html`<ha-badge><ha-icon slot="icon" .icon=${"mdi:thermometer"}></ha-icon>${state.level}%</ha-badge>`:html`<span class="demo-badge">${state.level}%</span>`}
-      ${compact?nothing:toggle(ui,{id:"demo-control-switch",label:t("ui.demo_switch"),value:state.checked,changed:checked=>change({checked})})}
+      ${toggle(ui,{id:"demo-control-switch",label:t("ui.demo_switch"),value:state.checked,changed:checked=>change({checked})})}
     </div>
-    ${compact?nothing:slider(ui,{id:"demo-control-slider",label,min:0,max:100,value:state.level,changed:level=>change({level})})}
-    ${input(ui,{id:compact?"shape-control-input":"demo-control-input",label:t("ui.demo_field"),placeholder:t("ui.demo_field"),value:state.text,changed:text=>change({text})})}
+    ${slider(ui,{id:"demo-control-slider",label,min:0,max:100,value:state.level,changed:level=>change({level})})}
+    ${input(ui,{id:"demo-control-input",label:t("ui.demo_field"),placeholder:t("section.text"),value:state.text,changed:text=>change({text})})}
   </div>`;
 }
 
@@ -77,7 +77,7 @@ export function backgroundPreview(editor:Element, values:Values, move:Move) {
     const ratio=width/height;
     return html`<div class="wallpaper-editor background-demo" data-preview="background" role="img"
       aria-label=${t("ui.background")} @pointerdown=${(e:PointerEvent)=>startDrag(e,frame,move)}
-      style=${styleMap({aspectRatio:String(ratio),width:`min(100%, ${320*ratio}px)`})}>
+      style=${styleMap({aspectRatio:String(ratio),width:`min(100%, ${320*ratio}px, calc(var(--preview-height, 24dvh) * ${ratio}))`})}>
       <img src=${source} alt="" draggable="false" style=${styleMap({
         objectFit:frame.fit,objectPosition:frame.position,transformOrigin:frame.position,
         transform:`scale(${frame.zoom})`,filter:`blur(calc(100cqw * ${blur/(width*frame.zoom)}))`

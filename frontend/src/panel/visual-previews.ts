@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { html, svg, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { demoModel } from "../adapters/gauges/model";
-import { renderGauge, waveCss } from "../adapters/gauges/renderers";
+import { renderGauge } from "../adapters/gauges/renderers";
 import type { Family,GaugeStyle } from "../adapters/gauges/classification";
 import type { Values } from "../registry";
 import { aggregationRequested, barPlan } from "../adapters/bar-aggregation";
@@ -39,18 +39,13 @@ export function chartPreview(kind: string, values: Values = {}, demo = false) {
   </svg>${plan?html`<small>${t("ui.aggregate_demo",{count:plan.data[0]!.length,kind:bars?t("ui.bars"):t("ui.points"),minutes:plan.minutes})}</small>`:nothing}`;
 }
 // Both real cards and the editor use exactly the same SVG renderer.
-export function gaugePreview(kind: string, values: Values = {}, value = 74, family:Family="generic",animate=false) {
- const m=demoModel(kind as GaugeStyle,family,value,values,animate);
- let observer:IntersectionObserver|undefined;
+export function gaugePreview(kind: string, values: Values = {}, value = 74, family:Family="generic") {
+ const m=demoModel(kind as GaugeStyle,family,value,values);
  return html`<svg class="visual-sample gauge-sample" aria-hidden="true" ${ref(element=>{
-  if(!(element instanceof SVGSVGElement)){observer?.disconnect();return;}
+  if(!(element instanceof SVGSVGElement))return;
   const signature=JSON.stringify(m);
   if(element.dataset.mhaPreview!==signature){
    element.dataset.mhaPreview=signature;renderGauge(element,m);
-   const style=document.createElementNS("http://www.w3.org/2000/svg","style");style.textContent=waveCss;element.prepend(style);
   }
-  if(m.animated&&typeof IntersectionObserver!=="undefined"){
-   observer=new IntersectionObserver(entries=>element.toggleAttribute("data-mha-wave-active",!!entries[0]?.isIntersecting));observer.observe(element);
-  }else element.removeAttribute("data-mha-wave-active");
  })}></svg>`;
 }

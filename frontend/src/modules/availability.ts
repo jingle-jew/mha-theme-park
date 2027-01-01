@@ -1,3 +1,2 @@
-// Public builds retain experimental preferences but never apply their effects.
-// The dev branch enables the experimental gauge module here.
-export const gaugesAvailable = false as boolean;
+// Gauges are available on both lines. The module still requires explicit activation.
+export const gaugesAvailable = true as boolean;

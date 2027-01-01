@@ -1,15 +1,26 @@
+import {finish,tick} from "./instruments";
 import type {GaugeModel} from "../model";
-import {el,rect,value,bounds,capsule} from "./primitives";
+import {el,rect,value} from "./primitives";
 export function temperature(parent:SVGElement,m:GaugeModel){
- if(m.kind==="capsule"){capsule(parent,m,true);return;}
- if(m.kind==="digital"){
- value(parent,m,100,38);
- for(let i=0;i<20;i++)rect(parent,17+i*8.4,73,5.5,22,2.75,i/20<m.fraction?m.color:m.track);
- bounds(parent,m);return;
+ const cx=47, radius=3+m.thickness*.15, top=87-70*m.fraction;
+ const rim="color-mix(in srgb,var(--primary-text-color) 42%,transparent)";
+ el(parent,"path",{d:"M36 85 V17 A11 11 0 0 1 58 17 V85 A17 17 0 1 1 36 85Z",
+   fill:m.track,stroke:rim,"stroke-width":1.5});
+ const fill=finish(parent,m.color,true);
+ rect(parent,cx-radius,top,2*radius,98-top,radius,fill);
+ el(parent,"circle",{cx,cy:98,r:11.5,fill:m.color});
+ el(parent,"path",{d:"M40 98 Q40 93 44 92",stroke:"#ffffff88","stroke-width":2.5,"stroke-linecap":"round",fill:"none"});
+ if(m.ticks)for(let i=0;i<=20;i++){
+   const y=17+i*3.5;
+   tick(parent,66,y,i%5===0?79:71,y,i%5===0);
  }
- rect(parent,40,10,23,78,11.5,m.track);
- el(parent,"circle",{cx:51.5,cy:91,r:17,fill:m.track});
- const h=72*m.fraction;rect(parent,46,88-h,11,h+4,5.5,m.color);el(parent,"circle",{cx:51.5,cy:91,r:11,fill:m.color});
- if(m.ticks)for(let i=0;i<6;i++)el(parent,"line",{x1:68,x2:i%2?74:79,y1:12+i*14,y2:12+i*14,stroke:"var(--secondary-text-color)","stroke-width":1.2});
- value(parent,m,135,58,100);bounds(parent,m);
+ el(parent,"path",{d:`M64 ${top} l-5 -3 v6Z`,fill:m.color});
+ value(parent,m,137,63,104);
+ if(m.bounds){
+   for(const [n,y] of [[m.max,17],[m.min,87]] as const){
+     const label=el(parent,"text",{x:85,y,"dominant-baseline":"middle","font-size":10,
+       fill:"var(--secondary-text-color)","data-mha-text-width":95});
+     label.textContent=String(n);
+   }
+ }
 }

@@ -10,13 +10,14 @@ export function gaugeColor(value:number,levels:readonly Level[],fallback:string)
  let color=fallback;for(const level of [...levels].sort((a,b)=>a.level-b.level))if(value>=level.level&&typeof level.stroke==="string")color=level.stroke;
  return color;
 }
-export interface GaugeModel {kind:GaugeStyle;family:Family;fraction:number;value:number;min:number;max:number;text:string;unit:string;color:string;track:string;thickness:number;ticks:boolean;bounds:boolean;animated:boolean;levels:readonly Level[]}
-export function model(kind:GaugeStyle,family:Family,value:number,min:number,max:number,text:string,unit:string,values:Values,levels:readonly Level[]=[],fallback="var(--primary-color)",motion=true):GaugeModel{
+export interface GaugeModel {kind:GaugeStyle;family:Family;fraction:number;value:number;min:number;max:number;text:string;unit:string;color:string;track:string;thickness:number;ticks:boolean;bounds:boolean;levels:readonly Level[]}
+export function model(kind:GaugeStyle,family:Family,value:number,min:number,max:number,text:string,unit:string,values:Values,levels:readonly Level[]=[],fallback="var(--primary-color)"):GaugeModel{
  const color=String(values["gauges.color"]??fallback);
  const activeLevels=values["gauges.thresholdColors"]===false?[]:levels;
- return {kind,family,value,min,max,text,unit,fraction:gaugeFraction(value,min,max)??0,color:gaugeColor(value,activeLevels,color),track:"color-mix(in srgb,var(--primary-color) 17%,var(--card-background-color))",thickness:typeof values["gauges.thickness"]==="number"?values["gauges.thickness"]:20,ticks:values["gauges.ticks"]!==false,bounds:values["gauges.minMax"]===true,animated:motion&&values["gauges.animateLiquid"]!==false,levels:activeLevels};
+ const progress=gaugeColor(value,activeLevels,color);
+ return {kind,family,value,min,max,text,unit,fraction:gaugeFraction(value,min,max)??0,color:progress,track:`color-mix(in srgb,${progress} 17%,var(--card-background-color))`,thickness:typeof values["gauges.thickness"]==="number"?values["gauges.thickness"]:20,ticks:values["gauges.ticks"]!==false,bounds:values["gauges.minMax"]===true,levels:activeLevels};
 }
-export function demoModel(kind:GaugeStyle,family:Family,percent:number,values:Values,motion=false):GaugeModel{
+export function demoModel(kind:GaugeStyle,family:Family,percent:number,values:Values):GaugeModel{
  const temp=family==="temperature",value=temp?Math.round(percent*.4*10)/10:percent;
- return model(kind,family,value,0,temp?40:100,new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value),temp?"°C":"%",values,[],"var(--primary-color)",motion);
+ return model(kind,family,value,0,temp?40:100,new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value),temp?"°C":"%",values,[],"var(--primary-color)");
 }

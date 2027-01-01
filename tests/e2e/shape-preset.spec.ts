@@ -15,7 +15,8 @@ test("three-position shape preset slider previews, saves and handles custom radi
     const slider=visualSlider(page,"shape-preset");
     const section=editor.locator('section[aria-labelledby="shapes-title"]');
     const status=section.getByRole("status");
-    const card=section.locator("ha-card.demo-card:not(.demo-tile)");
+    const preview=editor.locator(".sticky-preview .shape-sample");
+    const card=preview.locator("ha-card.demo-card:not(.demo-tile)");
 
     await expect(slider).toBeVisible();
     await expect(slider).toHaveAttribute("aria-valuemin","0");
@@ -53,13 +54,9 @@ test("three-position shape preset slider previews, saves and handles custom radi
     await expect(card).toHaveCSS("border-radius","20px");
     for (const width of [1440, 320, 390]) {
       await page.setViewportSize({width, height:844});
-      await section.screenshot({path:test.info().outputPath("shapes-"+width+".png")});
-      const preview = section.locator(".shape-sample");
-      await expect.poll(() => preview.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        return el.nextElementSibling!.getBoundingClientRect().top - rect.bottom;
-      })).toBeGreaterThanOrEqual(24);
-      for (const item of [card, section.locator("ha-card.demo-tile")]) {
+      await preview.screenshot({path:test.info().outputPath("shapes-"+width+".png")});
+      await expect(preview).toBeVisible();
+      for (const item of [card, preview.locator("ha-card.demo-tile")]) {
         expect(await item.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(112);
         expect(await item.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       }

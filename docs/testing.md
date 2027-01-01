@@ -23,13 +23,21 @@ The 499 distinct successful browser/Core combinations include real HA scenarios 
 
 The complete suite was not rerun after every test correction. The older Core received essential coverage, not a complete matrix. Real Safari and physical Companion devices remain untested. Sections below are historical development snapshots, not the beta 15 matrix.
 
+## Mobile previews and header settings
+
+The sticky preview scenario checks seven active modules at 320, 390 and 1280 px.
+On phones the region shrinks when pinned and expands again at the top. The
+header scenario checks the native action menu, desktop clock preferences and
+landscape phone behavior. Run both against a loopback lab with
+`npm run test:e2e -- tests/e2e/sticky-previews.spec.ts tests/e2e/combined-header-tabs.spec.ts`.
+
 ## Modular redesign: charts and gauges
 
 More-info fix: the specialized adapter only activates under `ha-more-info-dialog > … > statistics-chart`. It recognizes the min/mean/max band and aggregates the actual minimum or maximum (not the stacked difference), or means according to the selected method. The mean of means is not duration-weighted; last value and sum operate on available means here. The generic History and Lovelace card path is unchanged. The dedicated scenario tests the native dialog and 288 demonstration values temporarily injected into its component, producing six bars over 24 hours with a four-hour interval, in both orientations.
 
 Bar aggregation: 31 TypeScript tests pass, including 288 points over 24 hours reduced to 24 hourly bars for 480 usable pixels. On Core 2026.12.0 lab port 18136, the Chromium scenario for all eight variants passes. An ECharts probe on a native component temporarily supplied with 288 demonstration values verifies 12 automatic bars at 350 px, 96 manual 15-minute bars using maximum, 24 horizontal 60-minute bars, and retention of 288 points in Filled mode. The test does not modify Recorder. This improvement has not yet been retested in Firefox/WebKit.
 
-The registry offers exactly four chart styles (Native, Filled, Vertical bars, Horizontal bars) and four gauge styles (Native, Graduated, Vertical slider, Horizontal slider). Thumbnails are demonstrations, not entity data.
+The registry offers exactly four chart styles (Native, Filled, Vertical bars, Horizontal bars) and family-specific gauge styles. Automatic modes use a thermometer, a battery or the selected graduated scale. Thumbnails are demonstrations, not entity data.
 
 Adapters operate on native `ha-chart-base` and `ha-gauge` components per instance, without replacing Lovelace cards or modifying entities. Charts retain numeric series; gauges retain values, units and bounds. Suspension and override removal restore native methods and styles. Categorical state timelines remain native. Horizontal transposition of simple series temporarily disables HA horizontal zoom; range selection, complex formats and unrecognized formatters retain native rendering.
 
@@ -213,7 +221,7 @@ All 30 targeted browser scenarios pass, ten per engine: dialog filter inheritanc
 
 Pixel checks for actual backdrop blur run on Chromium; Linux headless Firefox and WebKit validate computed filters, transparency and unaffected content instead. Local WebKit uses the existing portable Playwright launcher and temporary Noble libraries without changing system libraries. An initial local run could not load copied assets because of SELinux labels; labels were restored to the laboratory context and the lab integration was reloaded before repeating validation. The default WebKit launch also lacked host dependencies, so its application tests were repeated with the portable launcher. These environment failures are not counted as passing tests. Physical Companion devices and Safari on Apple hardware remain unverified.
 
-The complete CI matrix separately covers Core 2026.11.3 and 2026.12.2 with Chromium, Firefox and WebKit, plus Hassfest, Python preference tests, packaging and Chromium persistence checks. Experimental gauge availability remains disabled on the public line and enabled on `dev`. No release or production deployment is part of this stabilization.
+The complete CI matrix separately covers Core 2026.11.3 and 2026.12.2 with Chromium, Firefox and WebKit, plus Hassfest, Python preference tests, packaging and Chromium persistence checks. At the time of this stabilization only `dev` exposed gauges. No release or production deployment is part of this stabilization.
 
 The full CI matrix exposed one older combined-effects assertion that still expected dialog surface blur to stack with backdrop blur. The combined dashboard test now checks the independent 8px surface and 12px backdrop explicitly, and also verifies that removing backdrop blur retains the 8px surface blur. This additional combined scenario passes on Chromium, Firefox and WebKit in the 2026.12.2 lab, bringing targeted coverage to 33 passing cases. No tolerance or timeout was increased.
 

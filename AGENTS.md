@@ -9,4 +9,4 @@
 - Develop and validate against the latest stable Home Assistant release; verify the current release before deployment.
 - Test changes against project-owned loopback-only HA laboratories, never production. Record versions, test results and limitations. Do not publish or deploy without owner authorization.
 - Public branding is myHA Theme Park; in Home Assistant the integration and sidebar label are Theme Park. Keep technical identifiers stable.
-- Keep experimental gauges unavailable on the public line; `dev` enables them in `frontend/src/modules/availability.ts`. Preserve existing gauge preferences, native fallback, and tests on both lines. Never enable the public flag by merging `dev` wholesale.
+- Gauges are available on both `main` and `dev`. Preserve opt-in activation, existing preferences, native fallback and renderer tests on both lines.
