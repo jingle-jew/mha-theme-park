@@ -4,7 +4,7 @@ import type { PreferenceMap } from "../registry";
 import type { ScreenSaverController } from "../screensaver/controller";
 import { DashboardControls } from "./dashboard";
 import { DialogScrims } from "./dialog-scrim";
-import { NativeHeaderBand, nativeHeaderHosts } from "./header";
+import { mobileLayout, NativeHeaderBand, nativeHeaderHosts } from "./header";
 import { HeaderClock } from "./header-clock";
 import { NativeBackgroundHeader } from "./native-background";
 import { MenuLabels } from "./icon-targets";
@@ -69,6 +69,7 @@ export class Effects {
   #scheduled = 0;
   #themeVersion = 0;
   #styleVersion = -1;
+  #styledMobile?: boolean;
   #cssEnabled = false;
   #pickerOffsets = new Map<HTMLElement & { distance: number }, number>();
 
@@ -149,12 +150,17 @@ export class Effects {
     const enabled = Object.values(flags).some(Boolean);
     if (!enabled && this.#cssEnabled) this.#styles.prune();
     if (enabled) {
-      const roots = this.#themeVersion !== this.#styleVersion ? watch.roots.keys() : watch.dirty;
+      // Clock and action rules depend on the breakpoint. HA can reuse the
+      // same toolbar across a resize without marking its shadow root dirty.
+      const mobile = mobileLayout();
+      const refresh = this.#themeVersion !== this.#styleVersion || mobile !== this.#styledMobile;
+      const roots = refresh ? watch.roots.keys() : watch.dirty;
       for (const root of roots) {
         try { this.#styles.apply(root, rulesFor(root, env.values, flags)); }
         catch { this.runtime.report("Styles", "error"); }
       }
       this.#styleVersion = this.#themeVersion;
+      this.#styledMobile = mobile;
       this.#styles.prune(watch.roots);
     }
     this.#cssEnabled = enabled;

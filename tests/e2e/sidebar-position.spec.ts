@@ -437,3 +437,26 @@ test("header clock options update the date, separators and hands", async ({ page
     await expect(page.locator("notification-drawer wa-drawer [part=dialog]")).toBeVisible();
   } finally { ws.close(); }
 });
+
+test("the analog clock returns across the compact breakpoint with the same HA toolbar", async ({ page }) => {
+  const auth = await login(), ws = await connect(auth);
+  try {
+    const { write } = await localLab(page, auth, ws);
+    await write({
+      "header.clock": { value: true, apply: "frontend" },
+      "header.clockStyle": { value: "analog", apply: "frontend" },
+    });
+    // Cross Theme Park's 600px breakpoint while HA keeps its narrow toolbar.
+    await page.setViewportSize({ width: 590, height: 840 });
+    await page.goto("/lab-main");
+    const toolbar = page.locator("hui-root .header .toolbar");
+    const clock = toolbar.locator("button[data-mha-header-clock]");
+    await expect(toolbar).toBeVisible();
+    await expect(page.locator("hui-root ha-card").first()).toBeVisible();
+    await expect(clock).toHaveCount(0);
+    await page.setViewportSize({ width: 620, height: 840 });
+    const dial = clock.locator(".mha-clock-dial");
+    await expect(dial).toBeVisible();
+    await expect(dial).toHaveCSS("width", "20px");
+  } finally { ws.close(); }
+});
