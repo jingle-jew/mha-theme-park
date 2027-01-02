@@ -3,6 +3,7 @@ import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyl
 import { chartDefaults } from "../modules/chart-defaults";
 import { t, text, settingLabel, onLanguageChange, setLanguage, translateError } from "../i18n";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { watchPreviewScroll } from "../adapters/preview-scroll";
 import { mobileLayout } from "../adapters/header";
 import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -336,6 +337,16 @@ class ThemeParkEditor extends LitElement {
     const mobile = mobileLayout();
     if (mobile !== this.#mobile || this.#tab === "background" || this.#tab === "global") this.requestUpdate();
     this.#mobile = mobile;
+  };
+
+  #stopPreviewScroll?: () => void;
+  #previewRef = (preview?: Element) => {
+    this.#stopPreviewScroll?.();
+    this.#stopPreviewScroll = undefined;
+    // Lit calls ref before inserting the section into its scroll container.
+    if (preview) queueMicrotask(() => {
+      if (preview.isConnected) this.#stopPreviewScroll = watchPreviewScroll(preview);
+    });
   };
 
   // Observe a fixed point in the document flow. The preview's own bounds
@@ -1114,7 +1125,7 @@ class ThemeParkEditor extends LitElement {
       </div>
     `)}</section>`;
     return html`<div class="layout" ?data-module-inactive=${!activePage}>
-      ${preview===nothing?nothing:html`<section class="sticky-preview" aria-label=${t("ui.preview")}>${preview}</section>
+      ${preview===nothing?nothing:html`<section ${ref(this.#previewRef)} class="sticky-preview" aria-label=${t("ui.preview")}>${preview}</section>
         ${this.#mobile?html`<span class="preview-marker" aria-hidden="true" ${ref(this.#watchPreview)}></span>`:nothing}`}
       <div class="settings-column">
         ${combined?nothing:html`<section class="module-section" aria-label=${t("ui.module_status")}>${this.#moduleCard(html`<div class="module-state">

@@ -22,6 +22,8 @@ test("each active preview is first and stays below the HA bar while scrolling", 
         window.dispatchEvent(new CustomEvent("location-changed",{detail:{replace:false}}));
       },id);
       await expect(pinned.locator('[data-preview="'+id+'"]')).toBeVisible();
+      await expect(pinned).toHaveCSS("background-image","none");
+      await expect(pinned).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
       for(const width of [1280,390,320]){
         await page.setViewportSize({width,height:width===1280?720:844});
         const geometry=await pinned.evaluate(async preview=>{
@@ -54,6 +56,8 @@ test("each active preview is first and stays below the HA bar while scrolling", 
           expect(pos.top,tag).toBeGreaterThanOrEqual(pos.bar-1);
           if(pos.scroll>=120)expect(pos.top,tag).toBeLessThanOrEqual(pos.bar+1);
         }
+        await expect(pinned).toHaveCSS("box-shadow","none");
+        await expect(editor.locator(".settings-column")).not.toHaveCSS("clip-path","none");
         if(width===390)await page.screenshot({path:info.outputPath(id+".png")});
         await pinned.evaluate(preview=>{
           const bar=preview.closest("ha-top-app-bar-fixed")?.shadowRoot;

@@ -143,7 +143,7 @@ export const panelStyles = css`
     overflow:auto;
     scrollbar-width:thin;
     padding-block:8px;
-    background:linear-gradient(var(--primary-background-color),var(--primary-background-color)),Canvas;
+    background:transparent;
   }
   .sticky-preview ~ .settings-column :is([id],button,input,select,textarea,ha-button,ha-switch,ha-select,ha-slider) {
     scroll-margin-block-start:calc(36dvh + 8px);
@@ -322,7 +322,6 @@ export const panelStyles = css`
       --preview-height:clamp(56px,12dvh,100px);
       padding-block:4px;
       max-height:clamp(116px,20dvh,164px);
-      box-shadow:0 4px 8px -8px var(--primary-text-color);
     }
     & .contextual-demo { padding:6px 8px; }
     & .active-palette-demo { padding:6px 12px; }
