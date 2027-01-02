@@ -274,6 +274,8 @@ function nativeHeaderTarget(root: ShadowRoot): HeaderTarget | undefined {
   const { host } = root;
   if (acrossShadow(host, "ha-dialog,ha-bottom-sheet,hui-root")) return;
   switch (host.localName) {
+    case "mha-theme-park-editor":
+      return { surface: ".native-fallback-header", divider: ".native-fallback-header" };
     case "ha-top-app-bar-fixed":
     case "ha-two-pane-top-app-bar-fixed":
       return { surface: ".top-app-bar", divider: ".top-app-bar:not(.has-sub-row) .row, .top-app-bar .sub-row:not([hidden])" };

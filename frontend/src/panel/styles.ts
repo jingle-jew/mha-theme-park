@@ -145,6 +145,46 @@ export const panelStyles = css`
     padding-block:8px;
     background:transparent;
   }
+  /* Keep the rounded surface attached to the animated height while its
+     contents move independently between the two grid layouts. */
+  .sticky-preview[data-moving] { overflow:clip; }
+  .sticky-preview[data-moving]:has(.visual-live,.card-demo,.active-palette-demo)::before {
+    content:""; position:absolute; inset:var(--preview-inset,8px) 0;
+    border-radius:var(--ha-card-border-radius,12px);
+    background:var(--secondary-background-color);
+  }
+  .sticky-preview[data-moving]:has(.active-palette-demo)::before { background:var(--card-background-color); }
+  .sticky-preview[data-moving] :is(.visual-live,.card-demo,.active-palette-demo) { position:relative; background:transparent; }
+  /* Let the fade extend beyond the column to preserve card shadows. */
+  .sticky-preview ~ .settings-column > .module-section > *,
+  .sticky-preview ~ .settings-column > .mha-module-actions {
+    /* HA cards transition all properties for 300ms. Never tween the scroll edge. */
+    transition-property:background-color,border-color,box-shadow,color;
+
+    mask-clip:no-clip;
+    mask-size:calc(100% + 96px) calc(100% + 48px);
+    mask-position:center top;
+    mask-repeat:no-repeat;
+  }
+  @supports (animation-timeline:view(block 0px 0px)) and (animation-range:exit-crossing -28px exit-crossing 100%) {
+    /* The mask travels one card height plus the 28px feather. Its opaque
+       half follows the clip, which also excludes hidden controls from taps. */
+    .sticky-preview ~ .settings-column > .module-section > *,
+    .sticky-preview ~ .settings-column > .mha-module-actions {
+      mask-size:calc(100% + 96px) calc(200% + 28px);
+      animation:preview-edge linear forwards;
+      animation-timeline:view(block var(--preview-edge,0px) 0px);
+      animation-range:exit-crossing -28px exit-crossing 100%;
+    }
+    @keyframes preview-edge {
+      from, to {
+        mask-image:linear-gradient(transparent calc(50% - 14px),
+          rgba(0,0,0,.16) calc(50% - 7px),rgba(0,0,0,.84) calc(50% + 7px),black calc(50% + 14px));
+      }
+      from { clip-path:inset(-28px -100vw -100vh); mask-position:center 100%; }
+      to { clip-path:inset(100% -100vw -100vh); mask-position:center 0%; }
+    }
+  }
   .sticky-preview ~ .settings-column :is([id],button,input,select,textarea,ha-button,ha-switch,ha-select,ha-slider) {
     scroll-margin-block-start:calc(36dvh + 8px);
   }
@@ -319,6 +359,7 @@ export const panelStyles = css`
     grid-template-rows:auto 1fr;
     & > .settings-column { align-content:start; }
     & > .sticky-preview {
+      --preview-inset:4px;
       --preview-height:clamp(56px,12dvh,100px);
       padding-block:4px;
       max-height:clamp(116px,20dvh,164px);
@@ -373,8 +414,17 @@ export const panelStyles = css`
   .native-list-fallback { display: grid; }
   .module-link { display: flex; align-items: center; gap: 16px; padding: 12px 16px; text-decoration: none; color: var(--primary-text-color); }
   .module-link > span:not(.module-icon) { flex: 1; min-width: 0; display: grid; gap: 4px; }
-  .native-fallback-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
-  .native-fallback-header h1 { flex: 1; font-size: var(--ha-font-size-xl, 1.25em); font-weight: var(--ha-font-weight-medium, 500); }
+  .native-fallback-header {
+    --inset:var(--safe-area-inset-top,var(--app-safe-area-inset-top,env(safe-area-inset-top,0px)));
+    display:flex; align-items:center; gap:8px;
+    height:calc(var(--header-height,56px) + var(--inset));
+    padding:var(--inset) 12px 0;
+    background:var(--app-header-background-color,var(--primary-background-color));
+    color:var(--app-header-text-color,var(--primary-text-color));
+    backdrop-filter:var(--app-header-backdrop-filter,none);
+    border-bottom:var(--app-header-border-bottom,none);
+  }
+  .native-fallback-header h1 { flex: 1; font-weight:var(--ha-font-weight-normal,400); font-size: var(--ha-font-size-xl, 1.25em); }
   .fallback-setting { display: grid; align-items: center; gap: 8px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .fallback-setting[data-layout="stacked"] { grid-template-columns: minmax(0,1fr); }
   .fallback-setting:is([data-control-type="boolean"],[data-control-type="color"]) { grid-template-columns: minmax(0,1fr) minmax(0,64px); }

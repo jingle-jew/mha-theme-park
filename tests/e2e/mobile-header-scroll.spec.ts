@@ -93,3 +93,40 @@ test("translucent native tabbed pages keep their content directly below the mobi
     await expect.poll(gap,{message:path}).toBe(0);
   }
 });
+
+test("late header registration preserves the mobile safe area and color",async({page})=>{
+  await page.addInitScript(a=>localStorage.setItem("hassTokens",JSON.stringify(a)),await login());
+  await page.goto("/mha-theme-park");
+  const editor=page.locator("mha-theme-park-editor");
+  const native=editor.locator("ha-top-app-bar-fixed .top-app-bar");
+  await expect(native).toBeVisible();
+  await prefs(page,{"module.header.suspended":false,"header.sameAsPage":false,"header.color":"#112233","header.opacity":100});
+  await insets(page,34,24);
+  await editor.evaluate(async el=>{
+    const registry=customElements;
+    const get=registry.get.bind(registry),whenDefined=registry.whenDefined.bind(registry);
+    const name="ha-top-app-bar-fixed";
+    let release!:(ctor:CustomElementConstructor)=>void;
+    const waiting=new Promise<CustomElementConstructor>(resolve=>release=resolve);
+    registry.get=key=>key===name?undefined:get(key);
+    registry.whenDefined=key=>key===name?waiting:whenDefined(key);
+    const parent=el.parentNode!;
+    el.remove();
+    parent.appendChild(el);
+    (el as any).requestUpdate();
+    await (el as any).updateComplete;
+    (window as any).releaseHeader=()=>{
+      Object.assign(registry,{get,whenDefined});
+      release(get(name)!);
+    };
+  });
+  const fallback=editor.locator(".native-fallback-header");
+  for(const bar of [fallback,native]){
+    if(bar===native) await page.evaluate(()=>(window as any).releaseHeader());
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveCSS("padding-top","34px");
+    await expect(bar).toHaveCSS("height","90px");
+    await expect(bar).toHaveCSS("background-color","rgb(17, 34, 51)");
+    await expect.poll(()=>editor.locator("main").evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(90);
+  }
+});

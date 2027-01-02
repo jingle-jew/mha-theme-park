@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 export type NativeStatus = "native" | "loading" | "fallback";
-export type NativeRegistry = Pick<CustomElementRegistry, "get">;
+export type NativeRegistry = Pick<CustomElementRegistry, "get"> & Partial<Pick<CustomElementRegistry, "whenDefined">>;
 export type SelectorKind = "color_rgb" | "time" | "text" | "number" | "select" | "boolean" | "icon" | "entity" | "file";
 
 // Probe public element contracts rather than parsing frontend version strings.
@@ -37,7 +37,7 @@ export function supportsNative(registry: NativeRegistry, tag: NativeTag): boolea
  * A render-session capability controller. Missing/incompatible eager controls
  * fall back without waiting. A native selector may register its implementation
  * asynchronously; monitor that registration with one bounded, cancellable poll.
- * Once a fallback is shown, keep it stable until the next connection so a late
+ * Once an input fallback is shown, keep it stable until the next connection so a late
  * definition cannot replace an input that the user is editing.
  */
 export class NativeCompatibility implements ReactiveController {
@@ -67,7 +67,21 @@ export class NativeCompatibility implements ReactiveController {
   }
 
   available(tag: NativeTag): boolean {
-    if (!this.status.has(tag)) this.status.set(tag, supportsNative(this.registry, tag) ? "native" : "fallback");
+    if (!this.status.has(tag)) {
+      const available = supportsNative(this.registry, tag);
+      this.status.set(tag, available ? "native" : "fallback");
+      // The fixed app bar can arrive after a direct panel load. Do not retain
+      // a disconnected editor if this HA build never registers the element.
+      if (!available && tag === "ha-top-app-bar-fixed" && !this.registry.get(tag)) {
+        const owner = new WeakRef(this);
+        this.registry.whenDefined?.(tag).then(() => {
+          const ui = owner.deref();
+          if (!ui?.connected || ui.status.get(tag) !== "fallback" || !supportsNative(ui.registry, tag)) return;
+          ui.status.set(tag, "native");
+          ui.host.requestUpdate();
+        });
+      }
+    }
     return this.status.get(tag) === "native";
   }
 

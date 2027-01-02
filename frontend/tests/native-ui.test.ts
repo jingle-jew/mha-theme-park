@@ -35,6 +35,19 @@ describe("native availability",()=>{
     ui.hostDisconnected();ui.hostConnected();
     expect(ui.available("ha-input")).toBe(true);
   });
+  it("adopts a late compatible app bar only while connected",async()=>{
+    for(const connected of [true,false]){
+      const {ui,registry,define,requestUpdate}=session();
+      const name="ha-top-app-bar-fixed";
+      Object.assign(registry,{whenDefined:()=>Promise.resolve()});
+      expect(ui.available(name)).toBe(false);
+      if(!connected) ui.hostDisconnected();
+      define(name,["narrow"]);
+      await Promise.resolve();
+      expect(requestUpdate).toHaveBeenCalledTimes(connected?1:0);
+      if(connected) expect(ui.available(name)).toBe(true);
+    }
+  });
   it("observes HA lazy registration",()=>{
     vi.useFakeTimers();
     const {ui,define,requestUpdate}=session();

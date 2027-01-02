@@ -1,3 +1,4 @@
+import { observePreview } from "./preview-motion";
 import { calendarColors, calendarKey, calendarPalette } from "../calendar-colors";
 import { families,catalog,familyKey,styleFor,classify,type Family,type GaugeStyle } from "../adapters/gauges/classification";
 import { chartDefaults } from "../modules/chart-defaults";
@@ -351,15 +352,10 @@ class ThemeParkEditor extends LitElement {
 
   // Observe a fixed point in the document flow. The preview's own bounds
   // change when it shrinks, so observing it would feed back into its size.
-  #previewObserver?: IntersectionObserver;
+  #stopPreviewMotion?: () => void;
   #watchPreview = (marker?: Element) => {
-    this.#previewObserver?.disconnect();
-    if (!marker) return;
-    this.#previewObserver = new IntersectionObserver(entries => {
-      const entry = entries[entries.length - 1]!;
-      marker.toggleAttribute("data-pinned", !entry.isIntersecting);
-    });
-    this.#previewObserver.observe(marker);
+    this.#stopPreviewMotion?.();
+    this.#stopPreviewMotion = marker ? observePreview(marker) : undefined;
   };
 
   connectedCallback(): void {
@@ -1228,8 +1224,12 @@ class ThemeParkEditor extends LitElement {
           configTab(tab) ? this.#settings(tab, draft) : tab === "home" ? this.#library() : tab === "transfer" ? this.#transfer(draft) : html`<section class="module-section wide">${this.#diagnostics()}</section>`}
         ${runtime.loaded && tab === "transfer" ? this.#footer(draft, tabName(tab)) : nothing}
       </main>`;
+    // Avoid replacing the settings subtree during an edit or mid-scroll.
+    const fallback = this.renderRoot.querySelector(".native-fallback-header + main");
+    const useNativeBar = this.#ui.available("ha-top-app-bar-fixed") &&
+      !(fallback && (fallback.scrollTop > 0 || fallback.matches(":focus-within")));
     return html`<div class="shell" data-mode=${runtime.mode} ?data-narrow=${this.narrow}>
-      ${this.#ui.available("ha-top-app-bar-fixed") ? html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
+      ${useNativeBar ? html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
         ${tab !== "home" ? back : nothing}<h1 slot="title">${title}</h1>${content}
       </ha-top-app-bar-fixed>` : html`<header class="native-fallback-header">${tab !== "home" ? back : html`<ha-menu-button></ha-menu-button>`}<h1>${title}</h1></header>${content}`}
     ${this.#specialDialog()}</div>`;
